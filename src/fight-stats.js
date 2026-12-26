@@ -7,12 +7,15 @@
  * FBNeo runs no Lua during online matches, so a small reader looks at the emulator's memory from
  * outside, the way stream overlays do. It is READ-ONLY: it opens fcadefbneo.exe with
  * PROCESS_VM_READ only and never writes to it, so it can't change the game or cause a desync.
- * It runs only while you play a 3rd Strike set and only when you have a goal that needs it.
+ * It runs only while you play a 3rd Strike set and only when you have a goal that needs it, or
+ * the set review (set-review.js, 4.4), the callouts over the game (game-overlay.js, 4.4) or the set
+ * stats in the OBS overlay (streamer.js, 4.4) switched on.
  *
  * The reader is C# compiled in memory by Windows PowerShell's Add-Type (every Windows has it), so
  * Fightcord ships no program. The memory map is the one the 3rd Strike training script uses.
  *
- * Event: fight:event { kind: 'parry' | 'red' | 'super' | 'perfect', at, quark }
+ * Events: fight:event { kind: 'parry' | 'red' | 'super' | 'perfect', at, quark }
+ *         fight:set { quark, side, rounds } when the set is over: both players, round by round (4.4)
  */
 'use strict';
 
@@ -62,6 +65,35 @@ function sideOf(m, me) {
     if (m.p1 && String(m.p1.name || '').toLowerCase() === k) return 1;
     if (m.p2 && String(m.p2.name || '').toLowerCase() === k) return 2;
     return 0;
+}
+
+/* ------------------------------------------------------- round by round (4.4) */
+
+const TIMEOUT_FRAMES = 4500;           // the clock can't have run out before this (60 frames a second)
+const MAX_ROUNDS = 200;
+const tallies = () => [[0, 0, 0, 0], [0, 0, 0, 0]];                 // [player][KINDS]
+
+// What the reader says, line by line -> the set's rounds: { l: [life1, life2], n: frames, w: seen from the start,
+// k: [[parries, reds, supers, perfects] for player 1, the same for player 2] }
+function Rounds() {
+    let k = tallies(), any = false, frames = 0, whole = null;
+    const list = [];
+    return {
+        list,
+        event(kind, p) { const i = KINDS.indexOf(kind); if (i >= 0 && (p === 1 || p === 2)) { k[p - 1][i]++; any = true; } },
+        round(o) {
+            const l = [+o.l1 || 0, +o.l2 || 0], n = +o.n || 0;
+            // found the game between two rounds: the reader reports the end of a round it never saw
+            if (!n && !any && !frames) return;
+            frames += Math.max(0, n);
+            if (whole === null) whole = !!o.w;
+            // nobody is out and the clock can't be: the round goes on, or the players left. Kept open, so its
+            // counts go to the round it belongs to, and a set someone quit has no made-up last round
+            if (l[0] > 0 && l[1] > 0 && frames < TIMEOUT_FRAMES) return;
+            if (list.length < MAX_ROUNDS) list.push({ l, n: frames, w: whole, k });
+            k = tallies(); any = false; frames = 0; whole = null;
+        }
+    };
 }
 
 /* ------------------------------------------------------------------ reader */
@@ -215,6 +247,7 @@ public static class FcFightReader {
         var pl = new[] { new Pl(), new Pl() };
         // starts as "in a round" so a round already under way isn't taken as a fresh one (no false perfects)
         uint lastFrame = 0; bool inMatch = true; int[] lives = { 0, 0 };
+        int begun = -1; bool whole = false;                      // the round's first frame we saw, and whether it was its real start
         while (true) {
             var fr = Read(ram + (FRAME - RAM), 4);
             if (fr == null) return;                              // the emulator closed
@@ -254,12 +287,14 @@ public static class FcFightReader {
                     if (!me.superHit && f - me.superAt >= 0 && f - me.superAt <= 90 && them.tookHit) { me.superHit = true; Emit(2, i, me.superAt); }
                 }
             }
-            if (now && !inMatch) { pl[0].startLife = pl[0].life; pl[1].startLife = pl[1].life; }
+            if (now && !inMatch) { pl[0].startLife = pl[0].life; pl[1].startLife = pl[1].life; begun = f; whole = true; }
+            else if (now && begun < 0) begun = f;
             if (!now && inMatch) {
                 // the round just ended: a win at the life you started it with is a perfect round
                 int a = lives[0], b = lives[1];
                 if (a != b) { int w = a > b ? 0 : 1; if (pl[w].startLife > 0 && lives[w] == pl[w].startLife) Emit(3, w, f); }
-                Say("{\"e\":\"round\",\"l1\":" + a + ",\"l2\":" + b + "}");
+                Say("{\"e\":\"round\",\"l1\":" + a + ",\"l2\":" + b + ",\"n\":" + (begun < 0 ? 0 : f - begun) + ",\"w\":" + (whole ? 1 : 0) + "}");
+                begun = -1; whole = false;
             }
             if (now) { lives[0] = pl[0].life; lives[1] = pl[1].life; }
             inMatch = now;
@@ -272,7 +307,7 @@ public static class FcFightReader {
 
 let child = null, cur = null;          // cur = { quark, side, pending: [], at }
 // seen = the reader found the emulator; note = the last thing it said went wrong; theirs = your opponent's events
-const fresh = (quark) => ({ quark, side: 0, pending: [], at: Date.now(), events: 0, theirs: 0, rounds: 0, dropped: 0, names: '', ready: false, seen: false, note: '', err: '', failed: false });
+const fresh = (quark) => ({ quark, side: 0, pending: [], at: Date.now(), events: 0, theirs: 0, rounds: 0, dropped: 0, names: '', ready: false, seen: false, note: '', err: '', failed: false, log: Rounds() });
 
 function exePath() { return path.resolve(__dirname, '..', '..', '..', '..', '..', 'emulator', 'fbneo', 'fcadefbneo.exe'); }
 function exeKey() { try { const st = fs.statSync(exePath()); return st.size + ':' + Math.round(st.mtimeMs); } catch (e) { return ''; } }
@@ -291,6 +326,7 @@ function setStatus(ok, msg, detail, extra) {
     if (!ok && detail) cfg.status.detail = String(detail).replace(/\s+/g, ' ').trim().slice(0, 220);
     store.save();
     fc.settings.refresh('goals');
+    fc.settings.refresh('set-review');
 }
 
 function stop(why) {
@@ -309,6 +345,7 @@ function endMatch() {
     flush(true);
     const m = cur;
     cur = null;
+    if (m.side && m.log.list.length) fc.emit('fight:set', { quark: m.quark, side: m.side, rounds: m.log.list });     // (all of them; the listeners say when some are missing)
     if (!m.ready) {
         // never found the game. The reader's own error (set during this match) already says why;
         // (3.14.3) if it said nothing -- still looking, or stuck retrying -- say that, with its last note
@@ -323,8 +360,10 @@ function endMatch() {
 function wanted() {
     if (!SUPPORTED) return false;
     if (!cfg.enabled) return false;
-    const g = fc.modules.get('goals');
-    return !!(g && g.wantsFight && g.wantsFight());
+    const g = fc.modules.get('goals'), r = fc.modules.get('set-review');
+    // 4.4: and the callouts over the game, or the set stats in the OBS overlay
+    const o = fc.modules.get('game-overlay'), st = fc.modules.get('streamer');
+    return !!((g && g.wantsFight && g.wantsFight()) || (r && r.on && r.on()) || (o && o.wantsFight && o.wantsFight()) || (st && st.wantsFight && st.wantsFight()));
 }
 
 function begin(ev) {
@@ -380,10 +419,13 @@ function onLine(o, key) {
         fc.log('reader note', cur.note);
     } else if (o.e === 'round') {
         cur.rounds++;
+        cur.log.round(o);
+        flush(false);                                         // (a round without any event: still find out your side)
     } else if (o.e === 'err') {
         cur.failed = true;
         setStatus(false, o.m || 'err');
     } else if (KINDS.indexOf(o.e) >= 0 && (o.p === 1 || o.p === 2)) {
+        cur.log.event(o.e, o.p);
         cur.pending.push({ k: o.e, p: o.p, at: Date.now() });
         flush(false);
     }
@@ -391,11 +433,11 @@ function onLine(o, key) {
 
 // events wait until we know which side you are (the emulator writes its files a moment after the start)
 function flush(final) {
-    if (!cur || !cur.pending.length) return;
+    if (!cur || (!cur.pending.length && (cur.side || !cur.log.list.length))) return;
     const mf = cur.side ? null : fc.emu.match(cur.quark);
     if (!cur.side) cur.side = sideOf(mf, fc.app.me());
     if (!cur.side) {
-        if (final) {
+        if (final && cur.pending.length) {
             fc.log('dropped', cur.pending.length, 'fight events: side unknown');
             cur.dropped += cur.pending.length;
             cur.pending = [];
@@ -427,7 +469,7 @@ function start(f) {
     fc.on('match:start', (ev) => begin(ev));
     // a little later, so the last round's end still counts; not if the next set has started
     fc.on('match:end', () => { const c = child; setTimeout(() => { if (c && child === c) stop('match over'); }, 4000); });
-    fc.tick(() => { if (cur && cur.pending.length) flush(false); }, 2000);
+    fc.tick(() => { if (cur && (cur.pending.length || !cur.side)) flush(false); }, 2000);
     fc.own(() => stop('Fightcord stopped'));
     return api;
 }
@@ -443,7 +485,7 @@ const api = {
         const g = fc.modules.get('goals');
         const by = {};
         cfg.events.forEach(e => { by[e.k] = (by[e.k] || 0) + 1; });
-        return ['Fight stats: ' + (cfg.enabled ? 'on' : 'OFF') + ', 3rd Strike goal ' + (g && g.wantsFight && g.wantsFight() ? 'yes' : 'no') + ', reader ' + (child ? 'running' : 'stopped'),
+        return ['Fight stats: ' + (cfg.enabled ? 'on' : 'OFF') + ', 3rd Strike goal ' + (g && g.wantsFight && g.wantsFight() ? 'yes' : 'no') + ', set review ' + ((r) => (r && r.on && r.on() ? 'on' : 'off'))(fc.modules.get('set-review')) + ', reader ' + (child ? 'running' : 'stopped'),
             '  last: ' + JSON.stringify(cfg.status || null),
             '  offset: ' + JSON.stringify(cfg.base || null) + ', exe ' + (exeKey() || 'not found'),
             '  events this week: ' + JSON.stringify(by)];
@@ -454,5 +496,5 @@ const api = {
     _end: () => endMatch()
 };
 
-module.exports = { id: 'fight-stats', name: 'Fight stats', start, count, prune, parseLine, sideOf, KINDS, IS_3S, supported: SUPPORTED };
+module.exports = { id: 'fight-stats', name: 'Fight stats', start, count, prune, parseLine, sideOf, Rounds, KINDS, IS_3S, supported: SUPPORTED };
 Object.keys(api).forEach(k => { if (!(k in module.exports)) Object.defineProperty(module.exports, k, Object.getOwnPropertyDescriptor(api, k)); });

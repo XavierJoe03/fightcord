@@ -124,8 +124,80 @@ function settingsSwitch(manifest) {
 }
 
 // FightCord splash: from page load until Fightcade has logged in (or shows its login
-// screen). Plain DOM -- it runs before Fightcade's app exists. Click to skip.
-const splashCtl = { text: '', hold: false };
+// screen). Plain DOM -- it runs before Fightcade's app exists. It stays for as long as Fightcade is
+// loading: after a while it says so and offers a Skip button (a click elsewhere does nothing, so
+// bringing the window to the front doesn't throw it away).
+const splashCtl = { text: '', hold: false, loaded: false, stuck: false };
+
+// Before it logs in, Fightcade asks its server where you are (POST /api/ {"req":"location"}). It waits for
+// that answer without a time limit and without trying again: one lost answer and it shows "Initializing..."
+// until you restart it. So a late or broken answer is asked for again, and the first good one is used.
+// The third try goes without cookies, which makes the browser use a new connection.
+function rescueFirstRequest() {
+    const real = window.fetch;
+    if (typeof real !== 'function') return;
+    const isIt = (url, o) => {
+        try {
+            const u = new URL(url, location.href), b = o && o.body;
+            if (u.host !== location.host || u.pathname !== '/api/' || String(o.method).toUpperCase() !== 'POST' || !b) return false;
+            const text = typeof b === 'string' ? b : b.byteLength < 200 ? new TextDecoder().decode(b) : '';
+            return JSON.parse(text).req === 'location';
+        } catch (e) { return false; }
+    };
+    const WAIT = window.__fcordApiTimes || [4000, 7000, 12000, 20000]; // 2nd, 3rd, 4th try; then say so
+    const ask = (url, o) => new Promise(resolve => {
+        const notes = [], timers = [], stops = [];
+        let done = false, bad = 0, sent = 0;
+        const note = () => saveStart({ api: notes.slice(0, 6) });
+        const send = () => {
+            if (done || sent >= WAIT.length) return;
+            const n = sent++, at = performance.now(), stop = new AbortController(), row = [Math.round(at), 'no answer', 0];
+            notes.push(row); stops.push(stop);
+            const end = (what) => { row[1] = what; row[2] = Math.round(performance.now() - at); };
+            const failed = (what) => {
+                if (done) return;
+                end(what);
+                // every try came back broken: no need to wait for the clock
+                if (++bad >= WAIT.length) stuck(); else if (bad === sent) timers.push(setTimeout(send, 1000));
+            };
+            real.call(window, url, Object.assign({}, o, { signal: stop.signal }, n === 2 ? { credentials: 'omit' } : null)).then(r => r.text().then(text => {
+                if (done) return;
+                let ok = false;
+                try { ok = !!JSON.parse(text); } catch (e) { /* an error page */ }
+                if (!ok) return failed('http ' + r.status + ', not an answer');
+                done = true;
+                end('ok');
+                timers.forEach(clearTimeout);
+                stops.forEach(x => { if (x !== stop) x.abort(); });
+                splashCtl.stuck = false;
+                note();
+                resolve(new Response(text, { status: r.status, statusText: r.statusText, headers: r.headers }));
+            })).catch(e => failed(String(e && e.message || e).slice(0, 60)));
+        };
+        const stuck = () => { if (!done) { splashCtl.stuck = true; note(); } };
+        send();
+        WAIT.slice(0, -1).forEach((ms, i) => timers.push(setTimeout(() => { if (sent < i + 2) send(); }, ms)));
+        timers.push(setTimeout(stuck, WAIT[WAIT.length - 1]));
+    });
+    window.fetch = function (url, o) { return isIt(url, o) ? ask(url, o) : real.apply(window, arguments); };
+}
+
+// The last 20 starts, on this PC only: when this file ran, when the splash left and why, what was slow.
+// Fightcade runs us once its page is complete, so a late `ran` means its own page was slow to arrive.
+const START_LOG = path.join(DIR, 'start-log.json');
+const startInfo = { at: new Date().toISOString(), ran: Math.round(performance.now()) };
+function saveStart(more) {
+    Object.assign(startInfo, more);
+    try {
+        const slow = performance.getEntriesByType('resource').filter(r => r.duration > 1500).sort((a, b) => b.duration - a.duration).slice(0, 4)
+            .map(r => [r.name.split(/[?#]/)[0].slice(0, 120), Math.round(r.startTime), Math.round(r.duration)]);
+        if (slow.length) startInfo.slow = slow;
+        let list = [];
+        try { list = JSON.parse(fs.readFileSync(START_LOG, 'utf8')); } catch (e) { /* first start */ }
+        list = (Array.isArray(list) ? list : []).filter(x => x && x.at !== startInfo.at).concat(startInfo).slice(-20);
+        fs.writeFileSync(START_LOG, JSON.stringify(list, null, 1));
+    } catch (e) { /* only a note */ }
+}
 
 function splash(manifest) {
     if (manifest.splash === false || !document.body) return;
@@ -133,8 +205,9 @@ function splash(manifest) {
     try { art = require(path.join(DIR, 'splash-art.js')).ART || ''; } catch (e) { /* no art: the name instead */ }
     const st = document.createElement('style');
     st.id = 'fcordSplashStyle';
+    // the highest there is: Fightcade's own "Initializing..." uses it too, and of two equals the later one in the page is on top
     st.textContent = `
-#fcordSplash { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 2147483646; overflow: hidden; cursor: pointer;
+#fcordSplash { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 2147483647; overflow: hidden; cursor: default;
     display: flex; align-items: center; justify-content: center; background: #0a0c1a;
     font-family: 'gg sans', 'Noto Sans', 'Segoe UI', sans-serif; transition: opacity .5s ease, transform .5s ease; }
 #fcordSplash.out { opacity: 0; transform: scale(1.04); pointer-events: none; }
@@ -154,40 +227,70 @@ function splash(manifest) {
     background: linear-gradient(90deg, transparent, #22e3f2, #4f63f0, #8b5cf6, transparent); animation: fcsdBar 1.3s ease-in-out infinite; }
 @keyframes fcsdBar { from { left: -40%; } to { left: 100%; } }
 #fcordSplash .msg { margin-top: 14px; font-size: 14px; font-weight: 600; letter-spacing: .04em; color: #a9b0dc; }
+#fcordSplash .slow { height: 20px; margin-top: 6px; font-size: 13px; line-height: 20px; color: rgba(169,176,220,.75); opacity: 0; transition: opacity .3s; }
+#fcordSplash .btns { display: flex; margin-top: 14px; }
+#fcordSplash button { padding: 7px 18px; border: 1px solid rgba(169,176,220,.35); border-radius: 4px; background: transparent; font-family: inherit; font-size: 13px; font-weight: 600; line-height: 18px;
+    color: #dfe3ff; cursor: pointer; visibility: hidden; opacity: 0; transition: opacity .3s, background .15s; }
+#fcordSplash button:hover { background: rgba(169,176,220,.14); }
+#fcordSplash button:focus { outline: 2px solid #4f63f0; outline-offset: 2px; }
+#fcordSplash .again { display: none; margin-right: 10px; border-color: #4f63f0; background: #4f63f0; color: #fff; }
+#fcordSplash .again:hover { background: #5d70f5; }
+#fcordSplash .again:focus { outline-color: #fff; }
+#fcordSplash.stuck .again { display: block; visibility: visible; opacity: 1; }
+#fcordSplash.stuck .skip, #fcordSplash.stuck .slow { visibility: visible; opacity: 1; }
+#fcordSplash.long .slow { opacity: 1; }
+#fcordSplash.long .skip { visibility: visible; opacity: 1; }
 #fcordSplash .v { position: absolute; bottom: 18px; right: 22px; font-size: 12px; color: rgba(169,176,220,.45); }
 #fcordSplash .sm { position: absolute; bottom: 18px; left: 22px; font-size: 12px; color: rgba(169,176,220,.3); }`;
     document.head.appendChild(st);
     const el = document.createElement('div');
     el.id = 'fcordSplash';
-    el.title = 'Click to skip';
     el.innerHTML = '<div class="g g1"></div><div class="g g2"></div><div class="g g3"></div><div class="c">' +
         (art ? '<img src="' + art + '" alt="">' : '<div class="t">FightCord</div>') +
-        '<div class="bar"><i></i></div><div class="msg">Starting Fightcade\u2026</div></div>' +
+        '<div class="bar"><i></i></div><div class="msg">Starting Fightcade\u2026</div>' +
+        '<div class="slow">Fightcade is taking longer than usual</div>' +
+        '<div class="btns"><button type="button" class="again">Try again</button><button type="button" class="skip">Skip</button></div></div>' +
         '<div class="v">Fightcord v' + String(manifest.version || '').replace(/[^0-9.]/g, '') + '</div>' +
         '<div class="sm">Hold Shift for safe mode</div>';
     document.body.appendChild(el);
-    const t0 = Date.now();
+    const t0 = Date.now(), T = Object.assign({ long: 12000, max: 120000 }, window.__fcordSplashTimes);
     const msg = el.querySelector('.msg');
-    let done = false, timer = 0;
-    const finish = () => {
+    let done = false, timer = 0, last = '';
+    const steps = [];
+    const finish = (why) => {
         if (done) return;
         done = true;
+        saveStart({ splash: Math.round(performance.now()), left: why, steps });
         clearInterval(timer);
         el.classList.add('out');
         setTimeout(() => { el.remove(); st.remove(); }, 600);
     };
-    el.addEventListener('click', finish);
+    el.querySelector('.skip').addEventListener('click', () => finish('skipped'));
+    el.querySelector('.again').addEventListener('click', () => { saveStart({ splash: Math.round(performance.now()), left: 'tried again', steps }); location.reload(); });
+    const slow = el.querySelector('.slow');
     timer = setInterval(() => {
         const v = document.querySelector('#app') && document.querySelector('#app').__vue__;
         let text = 'Starting Fightcade\u2026', ready = false;
+        // Early on both flags are still false while Fightcade shows "Initializing...", so they only count once
+        // our modules run: those wait for Fightcade's globals, which come when it is really up.
         if (v && v._data) {
             if (v.autoLoginning) text = 'Logging in\u2026';
             else if (v.initializingApp) text = 'Loading your channels\u2026';
-            else { text = 'Ready'; ready = true; }
+            else if (splashCtl.loaded) { text = 'Ready'; ready = true; }
         }
+        const stage = [v ? 'page' : '', v && v.autoLoginning ? 'login' : '', v && v.initializingApp ? 'channels' : '', splashCtl.loaded ? 'modules' : ''].filter(Boolean).join('+') || 'nothing';
+        if (stage !== last && steps.length < 12) { last = stage; steps.push([Math.round(performance.now()), stage]); }
         if (splashCtl.text) text = splashCtl.text;
         if (msg.textContent !== text) msg.textContent = text;
-        if ((ready && !splashCtl.hold && Date.now() - t0 > 800) || Date.now() - t0 > (window.__fcordSplashMax || 30000)) finish();
+        const ms = Date.now() - t0;
+        if (ms > T.long) el.classList.add('long');
+        // no answer from Fightcade's server after every try: say so and stay, there's nothing behind us yet
+        if (splashCtl.stuck !== el.classList.contains('stuck')) {
+            el.classList.toggle('stuck', splashCtl.stuck);
+            slow.textContent = splashCtl.stuck ? "Fightcade's server isn't answering" : 'Fightcade is taking longer than usual';
+        }
+        if (ready && !splashCtl.hold && ms > 800) finish('ready');
+        else if (ms > T.max && !splashCtl.stuck) finish('gave up');
     }, 150);
 }
 
@@ -220,12 +323,17 @@ function startupUpdate(manifest) {
         return;
     }
     const unwatch = watchShift();
+    saveStart();
+    rescueFirstRequest();
     splash(manifest);
     const updated = startupUpdate(manifest);
     whenReady((FCADE) => {
         updated.then(() => {
             unwatch();
-            loadPlugins(FCADE, readManifest().version ? Object.assign(manifest, { version: readManifest().version }) : manifest, shiftHeld || manifest.safeMode === true);
+            try {
+                loadPlugins(FCADE, readManifest().version ? Object.assign(manifest, { version: readManifest().version }) : manifest, shiftHeld || manifest.safeMode === true);
+            } finally { splashCtl.loaded = true; }
+            saveStart({ modules: Math.round(performance.now()) });
         });
     });
 })();

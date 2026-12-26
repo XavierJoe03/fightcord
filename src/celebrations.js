@@ -6,6 +6,7 @@
  *   - a new best ELO in a game (progress.js: elo:best)
  *   - a goal done (goals.js: goal:done)
  *   - a badge earned (100 / 500 / 1,000 sets, a 5 / 10 / 20 set win streak): the full-screen one
+ *   - your first set win of a new year, in January (4.4)
  *   - your first set win against someone who had beaten you 3 times or more
  *
  * One per set (the biggest), never mid-match: they wait for the result screen to close. Rank-ups have
@@ -23,7 +24,7 @@ const lc = (s) => String(s || '').toLowerCase();
 /* ------------------------------------------------------------------ the rules */
 
 // the bigger moment wins when one set brings several
-const SIZE = { badge: 50, nemesis: 40, elo: 30, streak: 20, goal: 10 };
+const SIZE = { badge: 50, nemesis: 40, newyear: 35, elo: 30, streak: 20, goal: 10 };
 const STREAK_AT = (n) => n === 3 || n === 5 || n === 10 || (n > 10 && n % 5 === 0);
 
 // wins in a row at the end of these sets (a set with no result doesn't break it, a loss or draw does)
@@ -46,6 +47,15 @@ function nemesisMoment(before, set) {
     return lost >= 3 && !vs.some(s => s.result === 'won') ? { kind: 'nemesis', opp: set.opp, lost } : null;
 }
 
+// the first set you win in a new year. Only in January: a first win in June isn't one to celebrate the year with
+function newYearMoment(before, set) {
+    if (!set || set.result !== 'won' || !set.at) return null;
+    const d = new Date(set.at), y = d.getFullYear();
+    if (d.getMonth() !== 0) return null;
+    const from = new Date(y, 0, 1).getTime();
+    return (before || []).some(s => s && s.result === 'won' && s.at >= from) ? null : { kind: 'newyear', year: y, opp: set.opp || '' };
+}
+
 // a badge you didn't have before this set
 function badgeMoment(before, after) {
     const id = (after || []).find(b => (before || []).indexOf(b) < 0);
@@ -58,11 +68,12 @@ function momentsFor(c) {
     const on = c.on || {}, out = [];
     if (on.badge !== false) { const b = badgeMoment(c.badgesBefore, c.badgesAfter); if (b) out.push(b); }
     if (on.nemesis !== false) { const n = nemesisMoment(c.before, c.set); if (n) out.push(n); }
+    if (on.newyear !== false) { const y = newYearMoment(c.before, c.set); if (y) out.push(y); }
     if (on.streak !== false) { const s = streakMoment(c.session); if (s) out.push(s); }
     return out.sort((a, b) => SIZE[b.kind] - SIZE[a.kind]);
 }
 
-module.exports = { id: 'celebrations', name: 'Celebrations', start: (f) => start(f), winRun, streakMoment, nemesisMoment, badgeMoment, momentsFor, SIZE, streakCss,
+module.exports = { id: 'celebrations', name: 'Celebrations', start: (f) => start(f), winRun, streakMoment, nemesisMoment, newYearMoment, badgeMoment, momentsFor, SIZE, streakCss,
     streakNow: () => streakNow() };
 
 /* ================================================================== browser */
@@ -131,6 +142,11 @@ function show(m) {
             big: T('Nemesis down'), mid: E(m.opp), sub: T('Your first set win vs them, after {n} losses', { n: m.lost }) });
         return;
     }
+    if (m.kind === 'newyear') {
+        fc.ui.celebrate({ small: true, icon: 'star', glow: '#c98a1b', colors: ['#ffd27a', '#ff4d5e', '#ffffff', '#5cc8ff'],
+            big: T('First win of {year}', { year: m.year }), mid: m.opp ? E(T('vs {name}', { name: m.opp })) : '', sub: T('A good start to the year') });
+        return;
+    }
     if (m.kind === 'streak') {
         fc.ui.celebrate({ small: true, icon: 'flame', glow: '#ff6d00', colors: FIRE,
             big: T('{n} WIN STREAK', { n: m.n }), sub: m.n === 3 ? T('Your name burns until you drop a set') : T('Tonight, in a row') });
@@ -144,9 +160,9 @@ function show(m) {
         return;
     }
     if (m.kind === 'goal') {
-        const G = mod('goals'), ty = G && G.TYPES && m.goal && G.TYPES[m.goal.type];
+        const G = mod('goals');
         fc.ui.celebrate({ small: true, quiet: true, icon: 'target', glow: '#5865f2', colors: ['#5865f2', '#57f287', '#ffffff', '#eb459e'],
-            big: T('Goal done'), sub: ty ? ty.text(m.goal) : '' });
+            big: T('Goal done'), sub: G && G.text ? G.text(m.goal) : '' });
     }
 }
 
@@ -221,7 +237,7 @@ const CSS = `
 
 function start(f) {
     fc = f;
-    store = fc.config('celebrations', { enabled: true, streak: true, hotName: true, shareStreak: true, showStreaks: true, elo: true, goal: true, badge: true, nemesis: true });
+    store = fc.config('celebrations', { enabled: true, streak: true, hotName: true, shareStreak: true, showStreaks: true, elo: true, goal: true, badge: true, nemesis: true, newyear: true });
     cfg = store.data;
     fc.ui.style('fcclStyle', CSS);
     fc.own(() => { fc.ui.style('fcclStyle', null); fc.ui.style('fcclHot', null); clearTimeout(collectTimer); clearTimeout(waitTimer); });
@@ -247,6 +263,7 @@ function start(f) {
             { key: 'goal', type: 'switch', label: 'Goals done', show: (d) => d.enabled },
             { key: 'badge', type: 'switch', label: 'Badges earned', hint: '100, 500 and 1,000 sets, and long win streaks', show: (d) => d.enabled },
             { key: 'nemesis', type: 'switch', label: 'Beating a nemesis', hint: 'Your first set win against someone who had beaten you 3 times or more', show: (d) => d.enabled },
+            { key: 'newyear', type: 'switch', label: 'First win of the year', hint: 'Your first set win in January', show: (d) => d.enabled },
             { type: 'button', label: 'Preview a celebration', button: 'Preview', act: 'preview', show: (d) => d.enabled, onClick: () => show({ kind: 'streak', n: 3 }) }
         ]
     });

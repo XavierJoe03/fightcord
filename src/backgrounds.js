@@ -3,6 +3,7 @@
  *
  * A subtle moving background behind the chat:
  *   - Neon particles   soft glowing dots drifting up, in your accent colour + cyan
+ *   - Snow             falling flakes, near ones bigger and faster (4.4: the Christmas Look's)
  *   - Gradient waves   slow flowing colour from your theme
  *   - Game-art drift   the channel's game art, blurred, slowly panning (follows the mouse a little)
  *   - Music visualizer bars, a wave or a pulsing ring that move with your background music
@@ -16,7 +17,7 @@ let fc = null;
 let store = null, cfg = null;          // backgrounds-config.json
 
 const N_ = (s) => s;          // translated where it's shown
-const STYLES = { off: N_('Off'), particles: N_('Neon particles'), waves: N_('Gradient waves'), art: N_('Game-art drift'), visualizer: N_('Music visualizer') };
+const STYLES = { off: N_('Off'), particles: N_('Neon particles'), snow: N_('Snow'), waves: N_('Gradient waves'), art: N_('Game-art drift'), visualizer: N_('Music visualizer') };
 let frames = 0;                  // for the harness: particle frames drawn
 
 // off while your own picture is behind the window (4.0.3, discord-theme.js)
@@ -52,7 +53,7 @@ function sync() {
         layer = document.createElement('div');
         layer.className = 'fcbgLayer';
         layer.dataset.style = cfg.style;
-        if (cfg.style === 'particles' || cfg.style === 'visualizer') layer.innerHTML = '<canvas></canvas>';
+        if (animated()) layer.innerHTML = '<canvas></canvas>';
         else if (cfg.style === 'waves') layer.innerHTML = '<i class="w1"></i><i class="w2"></i><i class="w3"></i>';
         else layer.innerHTML = '<i class="art"></i>';
         chat.appendChild(layer);                    // last child: safe next to Fightcade's own nodes
@@ -118,6 +119,41 @@ function stepParticles(x, w, h, k, boost) {
         if (p.y < -30 || p.x < -30 || p.x > w + 30) parts[i] = spawn(w, h, false);
         x.globalAlpha = Math.min(1, p.a * (0.7 + 0.3 * Math.sin(p.t)) * (0.5 + k * 0.6) * (1 + (boost || 0) * 0.8));
         x.drawImage(sp[p.c], p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+    });
+    x.globalAlpha = 1;
+}
+
+/* --------------------------------------------------------------------- snow */
+
+const flakes = [];
+let flake = null;
+function flakeSprite() {
+    if (flake) return flake;
+    flake = document.createElement('canvas');
+    flake.width = flake.height = 32;
+    const x = flake.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.45, 'rgba(255,255,255,.85)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g;
+    x.fillRect(0, 0, 32, 32);
+    return flake;
+}
+// d: 0 far away (small, slow, faint) .. 1 close by
+function newFlake(w, h, anywhere, d) {
+    return { x: Math.random() * w, y: anywhere ? Math.random() * h : -12, d, r: 1.4 + d * 3.4, vy: 0.5 + d * 1.1, sway: 0.2 + Math.random() * 0.5, t: Math.random() * 6.28, a: 0.25 + d * 0.45 };
+}
+function stepSnow(x, w, h, k) {
+    const want = Math.min(220, Math.round((w * h / 7500) * (0.35 + k)));
+    while (flakes.length < want) flakes.push(newFlake(w, h, true, Math.pow(Math.random(), 1.8)));      // most are far away
+    if (flakes.length > want) flakes.length = want;
+    const sp = flakeSprite();
+    flakes.forEach((p, i) => {
+        p.t += 0.03; p.y += p.vy; p.x += Math.sin(p.t) * p.sway;
+        if (p.y > h + 12) { flakes[i] = newFlake(w, h, false, p.d); return; }
+        if (p.x < -12) p.x = w + 10; else if (p.x > w + 12) p.x = -10;
+        x.globalAlpha = p.a * (0.55 + k * 0.45);
+        x.drawImage(sp, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
     });
     x.globalAlpha = 1;
 }
@@ -342,7 +378,7 @@ function drawPulse(x, w, h, k, alpha, bass, acc, cyan, violet) {
 // the one per-frame loop in Fightcord (only while the particles or the visualizer are showing)
 let lastDraw = 0, raf = 0, running = false;
 const target = { at: 0, cv: null, w: 0, h: 0, top: 0 };      // drawFrame's canvas and sizes
-const animated = () => cfg.style === 'particles' || cfg.style === 'visualizer';
+const animated = () => cfg.style === 'particles' || cfg.style === 'snow' || cfg.style === 'visualizer';
 function drawFrame(now) {
     raf = 0;
     if (!running) return;
@@ -365,7 +401,7 @@ function drawFrame(now) {
     const { cv, w, h } = target;
     if (!cv || !w || !h) return;
     const still = document.documentElement.classList.contains('fc-still');
-    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; parts.length = 0; viz.still = false; }
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; parts.length = flakes.length = 0; viz.still = false; }
     else if (still && viz.still) return;                   // Animations off: one still frame
     viz.still = still;
     const k = Math.max(0.1, Math.min(1, +cfg.intensity || 0.5));
@@ -374,7 +410,7 @@ function drawFrame(now) {
         // drawn above the message box, not behind it
         drawVisualizer(x, w, target.top || h, k);
     }
-    else { x.clearRect(0, 0, w, h); stepParticles(x, w, h, k, 0); }
+    else { x.clearRect(0, 0, w, h); if (cfg.style === 'snow') stepSnow(x, w, h, k); else stepParticles(x, w, h, k, 0); }
     frames++;
 }
 

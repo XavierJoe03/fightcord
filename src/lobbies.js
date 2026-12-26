@@ -1722,6 +1722,7 @@ function voiceLeave() {
     if (R) R.hotkey(false, 'lobby');
     if (x.talking) fc.sound.duck(false);
     if (L) { post(L, { t: 'vl', vs: x.sid }, true); sayHere(L, true); }
+    tellVoice();
     fc.sound.tone([[600, 0, .08], [400, .09, .12]], { volume: .5 });
     changed(x.id);
 }
@@ -2085,6 +2086,7 @@ function voiceTick() {
     if (open) talking.push('me');
     vr.peers.forEach((p, pk) => { const on = !!(p.level && p.level() > 0.06); if (on) { any = true; talking.push(pk); } p.talking = on; });
     if (any !== !!vr.talking) { vr.talking = any; fc.sound.duck(any); }
+    tellVoice(talking);
     const key = talking.join(',');
     if (key === vr.talkKey || typeof document === 'undefined') return;
     vr.talkKey = key;
@@ -2093,6 +2095,18 @@ function voiceTick() {
         const k = el.dataset.vpk;
         el.classList.toggle('talk', talking.indexOf(k === (L && L.pk) ? 'me' : k) >= 0);
     });
+}
+
+// 4.4: the room for the overlay over the game (game-overlay.js), like voice.js' voice:state
+let toldVoice = 'null';
+function tellVoice(talking) {
+    const L = vr && rooms.get(vr.id), on = talking || [];
+    const st = L ? { kind: 'lobby', name: L.lb.dm ? dmName(L.lb) : L.lb.name, live: true, ask: false, muted: !!vr.muted, noMic: !!vr.noMic, me: on.indexOf('me') >= 0,
+        who: [...vr.peers.keys()].map(pk => ({ name: nameOf(L, pk, (L.live.get(pk) || {}).n || ''), on: on.indexOf(pk) >= 0 })).filter(p => p.name) } : null;
+    const j = JSON.stringify(st);
+    if (j === toldVoice) return;
+    toldVoice = j;
+    fc.emit('voice:lobby', st);
 }
 
 /* =================================================================== the look */

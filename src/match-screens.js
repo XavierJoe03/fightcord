@@ -1248,7 +1248,7 @@ html.dc-oe-own #fcmsOverlay { --fcms-display: 'FC OE District', 'FC Display', 'N
 @keyframes fcms-spark { 0% { opacity: 1; transform: rotate(var(--a)) translateX(6vmin) scaleX(.2); }
                         100% { opacity: 0; transform: rotate(var(--a)) translateX(var(--d)) scaleX(1); } }
 #fcmsOverlay .flash { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: #fff; opacity: 0; pointer-events: none;
-    animation: fcms-flash .5s .9s ease-out both; }
+    animation: fcms-flash .5s .9s ease-out forwards; }
 @keyframes fcms-flash { 0% { opacity: .85; } 100% { opacity: 0; } }
 #fcmsOverlay.vs .shake { animation: fcms-shake .4s .9s linear both; }
 @keyframes fcms-shake { 0%,100% { transform: translate(0,0); } 20% { transform: translate(calc(-1.2vmin * var(--fc-move, 1)), calc(.8vmin * var(--fc-move, 1))); }
@@ -1298,7 +1298,7 @@ html.dc-oe-own #fcmsOverlay { --fcms-display: 'FC OE District', 'FC Display', 'N
     100% { opacity: 0; transform: translate(-50%,-50%) skewX(-8deg) scale(1); } }
 @keyframes fcms-fgt { from { opacity: 0; transform: translate(-50%,-50%) skewX(-8deg) scale(calc(1 + 2 * var(--fc-move, 1))); } to { opacity: 1; transform: translate(-50%,-50%) skewX(-8deg) scale(1); } }
 #fcmsOverlay .fflash { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: #fff; opacity: 0; }
-#fcmsOverlay.fight .fflash { animation: fcms-flash .4s .45s ease-out both; }
+#fcmsOverlay.fight .fflash { animation: fcms-flash .4s .45s ease-out forwards; }
 
 /* the big moving layers get their own layer, so nothing under them is painted again while they move */
 #fcmsOverlay.vs .half, #fcmsOverlay.vs .ghost, #fcmsOverlay.vs .sweep, #fcmsOverlay.vs .seam, #fcmsOverlay .vsword, #fcmsOverlay.vs .player { will-change: transform; }
@@ -1398,7 +1398,7 @@ html.fc-still #fcmsOverlay .sweep { opacity: 0; }
     animation: fcms-burst 1.6s .2s cubic-bezier(.1,.8,.3,1) both; }
 @keyframes fcms-burst { from { transform: translate(0,0) rotate(0); opacity: 1; }
                         to { transform: translate(var(--x), var(--y)) rotate(var(--r)); opacity: 0; } }
-#fcmsOverlay.won .flash { animation: fcms-flash .45s .5s ease-out both; }
+#fcmsOverlay.won .flash { animation: fcms-flash .45s .5s ease-out forwards; }
 
 #fcmsOverlay.lost { background: radial-gradient(ellipse at 50% 30%, #4a0c10 0%, #1f070a 50%, #080203 100%); }
 #fcmsOverlay.lost .rays { background: repeating-conic-gradient(from 0deg, rgba(242,63,67,.25) 0deg 4deg, transparent 4deg 20deg); opacity: .2; }

@@ -590,6 +590,7 @@ function onMessage(pk, m) {
     renderRail();
     if (d.muted || quiet() || (fc.ui.dnd && fc.ui.dnd())) return;
     const text = fc.fmt.short(String(m.x || ''), 120), name = callName(pk, d.n);
+    fc.emit('dm:alert', { from: name, text });                // 4.4: the overlay over the game
     if (cfg.popups) fc.ui.toast(name, { icon: 'chat', sub: text, actions: [{ label: T('Reply'), fn: () => openDm(pk) }] });
     away(name, text, () => openDm(pk), { n: d.n, g: d.g, tag: 'fcdm-' + pk });
     if (cfg.sound && (cfg.popups || cfg.desktop)) fc.sound.notify('dm', () => fc.sound.tone([[988, 0, .06], [1319, .07, .09]], { volume: .45 }));
@@ -603,6 +604,7 @@ function onGroupMessage(id, m) {
     if (d.muted || quiet() || (fc.ui.dnd && fc.ui.dnd())) return;
     const who = callName(m.pk, m.n);
     const text = fc.fmt.short(who + ': ' + String(m.x || ''), 120);
+    fc.emit('dm:alert', { from: d.n, text });
     if (cfg.popups) fc.ui.toast(d.n, { icon: 'users', sub: text, actions: [{ label: T('Reply'), fn: () => lb.open(id) }] });
     away(d.n, text, () => lb.open(id), { n: m.n, g: m.g || '', tag: 'fcgp-' + id });
     if (cfg.sound && (cfg.popups || cfg.desktop)) fc.sound.notify('dm', () => fc.sound.tone([[988, 0, .06], [1319, .07, .09]], { volume: .45 }));

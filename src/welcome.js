@@ -162,6 +162,13 @@ const NEWS = [
         ['home', N_('Discover is a game library'), N_('Your games stand in a line as big cases, like on a console. Left and right move along the line, up and down change the row: popular games, live matches, friends, rivals, events and every genre.')],
         ['pad', N_('Use your controller or stick'), N_('Move, join and find a match with the pad you play on. Only in Discover, and never during a match.')],
         ['gear', N_('Liked the cards better?'), N_('Settings → Search tab puts them back. Menu sounds and the game art behind the page can be switched off there too.')]
+    ] },
+    { v: '4.4', title: 'Fightcord 4.4', items: [
+        ['palette', N_('A Christmas Look'), N_('Pine green, a string of lights and snow behind the chat. Settings → Appearance → Looks, and your own Look comes back whenever you want.')],
+        ['star', N_('Fireworks at New Year'), N_('A countdown in the last ten minutes, fireworks at midnight and your year in numbers. Never during a match.')],
+        ['chart', N_('Look back at your 3rd Strike sets'), N_('Parries, super arts and life left in every round, for both players. Switch it on after a set or in Settings → Goals.')],
+        ['mic', N_('Hear your own mic'), N_('Settings → Voice chat → Test mic records 4 seconds and plays back what the other player would hear.')],
+        ['screen', N_('See who’s talking while you play'), N_('A small bar over the game for voice chat, 3rd Strike goals and messages. You pick what shows in Settings → Appearance → Overlay over the game.')]
     ] }
 ];
 

@@ -67,11 +67,11 @@ const is4 = () => { const l3 = fc.modules.get('layout3'); return !!(l3 && l3.is4
 
 // 4.0: the features list in groups (by file; anything not listed is an App one)
 const PLUGIN_GROUPS = [
-    [N_('Look'), ['discord-theme.js', 'branding.js', 'layout3.js', 'layout4.js', 'channel-banner.js', 'backgrounds.js', 'rank-icons.js', 'system-logos.js', 'login-screen.js', 'emu-skin.js', 'music.js']],
+    [N_('Look'), ['discord-theme.js', 'branding.js', 'layout3.js', 'layout4.js', 'channel-banner.js', 'backgrounds.js', 'rank-icons.js', 'system-logos.js', 'login-screen.js', 'emu-skin.js', 'music.js', 'seasons.js']],
     [N_('Chat'), ['chat-extras.js', 'translate.js', 'emoji.js', 'fontstyle.js', 'uploads.js', 'inbox.js', 'context-menu.js']],
     [N_('Players & friends'), ['member-list.js', 'hover-cards.js', 'profile-card.js', 'notes.js', 'friends.js', 'presence.js', 'headcount.js', 'lobbies.js', 'voice.js']],
-    [N_('Matches'), ['scout.js', 'challenge-filters.js', 'find-match.js', 'discord-link.js', 'match-screens.js', 'challenge-card.js', 'goals.js']],
-    [N_('Stats & games'), ['stats.js', 'analytics.js', 'progress.js', 'game-hub.js', 'feed.js', 'events.js', 'welcome.js']]
+    [N_('Matches'), ['scout.js', 'challenge-filters.js', 'find-match.js', 'discord-link.js', 'match-screens.js', 'challenge-card.js', 'goals.js', 'game-overlay.js']],
+    [N_('Stats & games'), ['stats.js', 'analytics.js', 'progress.js', 'set-review.js', 'game-hub.js', 'feed.js', 'events.js', 'welcome.js']]
 ];
 const APP_GROUP = N_('App');
 // [[group label, [[file, label]...]]...] in PLUGIN_GROUPS' order, App last; empty groups left out (pure: the tests)
@@ -91,7 +91,7 @@ const PLUGINS = [
     ['analytics.js', N_('Match analytics')], ['progress.js', N_('Rank & ELO history')], ['goals.js', N_('Training goals')], ['feed.js', N_('Lobby feed')], ['welcome.js', N_('Welcome screen & tour')], ['events.js', N_('Event reminders')], ['friends.js', N_('Friends')], ['notes.js', N_('Player notes & tags')],
     ['challenge-card.js', N_('Challenge card')], ['channel-banner.js', N_('Channel banner')], ['hover-cards.js', N_('Member hover cards')],
     ['profile-card.js', N_('Profile popout')], ['context-menu.js', N_('Right-click menu')], ['inbox.js', N_('Notification inbox')], ['backgrounds.js', N_('Animated backgrounds')], ['music.js', N_('Background music')], ['discord-rpc.js', N_('Discord status')], ['streamer.js', N_('Streamer mode & OBS overlay')], ['login-screen.js', N_('Login screen')], ['emu-skin.js', N_('Emulator overlay')], ['game-hub.js', N_('Game hub (Rankings, Replays, Events, Profile)')], ['presence.js', N_('Fightcord players (who has Fightcord)')], ['headcount.js', N_('Fightcord player count')], ['rank-icons.js', N_('Rank icons')], ['system-logos.js', N_('System logos')], ['voice.js', N_('Voice chat with opponents')], ['lobbies.js', N_('Private lobbies')], ['uploads.js', N_('Pictures in chat')], ['layout3.js', N_('Fightcord layout (title bar, your panel)')], ['layout4.js', N_('Match panel (4.0 layout)')], ['switcher.js', N_('Quick switcher & shortcuts')],
-    ['backup.js', N_('Automatic backups')], ['saved-replays.js', N_('Saved replays')], ['lobby-tournament.js', N_('Lobby tournaments')],
+    ['backup.js', N_('Automatic backups')], ['saved-replays.js', N_('Saved replays')], ['set-review.js', N_('3rd Strike set review')], ['game-overlay.js', N_('Overlay over the game')], ['seasons.js', N_('Christmas and New Year')], ['lobby-tournament.js', N_('Lobby tournaments')],
     ['snapshot.js', N_('Snapshot tool (dev)')]
 ];
 
@@ -501,9 +501,15 @@ function runSearch(q) {
             // (without the block's Reset button / New pill: "ResetLayout" read as one word)
             const c = el.cloneNode(true);
             c.querySelectorAll('.fc-btn, button, .fc-new, .fc-pill').forEach(x => x.remove());
+            c.querySelectorAll('*').forEach(x => x.after(' '));                 // the name and its hint are two things
             const text = c.textContent.replace(/\s+/g, ' ').trim();
             const low = (text + ' ' + T(s.label) + ' ' + s.label).toLowerCase();
-            if (text && words.every(w => low.indexOf(w) >= 0)) hits.push({ s, el, text });
+            if (!text || !words.every(w => low.indexOf(w) >= 0)) return;
+            // a row that isn't showing right now can't be scrolled to: its block instead, unless its other half shows
+            const row = el.closest('.fc-set-row[hidden]'), block = row && el.closest('.fcBlock'), name = (x) => { const l = x.querySelector('.fc-field-text b'); return l ? l.textContent.trim() : ''; };
+            if (block && [...block.querySelectorAll('.fc-set-row:not([hidden])')].some(x => name(x) && name(x) === name(row))) return;
+            const to = (block && block.querySelector('.fc-set-title')) || el;
+            if (!to.closest('[hidden]')) hits.push({ s, el: to, text });
         });
     });
     m.querySelectorAll('.fcordPane').forEach(p => p.classList.toggle('on', p === res));

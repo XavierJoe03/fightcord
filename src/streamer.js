@@ -10,7 +10,8 @@
  *
  * Plus an optional OBS overlay: a tiny web server on 127.0.0.1 only (GET only) that serves a
  * scoreboard page -- you vs your opponent, ranks, the score and tonight's record -- to
- * add in OBS as a Browser Source.
+ * add in OBS as a Browser Source. 4.4: in the colours and font of your Look, in three sizes and any
+ * corner, and with the numbers of a 3rd Strike set for a moment after it.
  *
  * Event: 'streamer' (on: boolean). Other modules: fc.modules.get('streamer').active() / .quiet()
  */
@@ -118,6 +119,18 @@ function onKeyDown(e) {
 
 /* ------------------------------------------------------------- OBS overlay */
 
+const N_ = (s) => s;                   // marks text translated where it's shown
+const CORNERS = [['tl', N_('Top left')], ['tr', N_('Top right')], ['bl', N_('Bottom left')], ['br', N_('Bottom right')]];
+
+// 4.4: a finished 3rd Strike set as the overlay shows it (pure). sum = set-review.js' numbers
+const STAT_ROWS = [['parry', N_('Parries')], ['super', N_('Super arts landed')], ['perfect', N_('Perfect rounds')]];
+function setStats(o) {
+    if (!o || !o.sum) return null;
+    return { me: o.me || '', opp: o.showOpp === false ? T('Opponent') : o.opp || T('Opponent'), score: o.score || null,
+        rows: STAT_ROWS.map(([k, label]) => [T(label), o.sum.me[k] || 0, o.sum.them[k] || 0]),
+        note: o.sum.full ? '' : T('Some rounds weren’t counted') };
+}
+
 // what the overlay shows (pure, so it can be tested)
 // m: { me, myRank, myCc, myChar, opp, oppRank, oppCc, oppChar, game, ft, score: {mine, theirs} | null, session: {w, l}, showOpp,
 //      rankImg(letter) -> Fightcade's badge url }
@@ -133,11 +146,46 @@ function overlayState(m) {
             cc: o.showOpp === false ? '' : (o.oppCc || ''), char: o.oppChar || '' } : null,
         score: playing && o.score ? { mine: +o.score.mine || 0, theirs: +o.score.theirs || 0 } : null,
         session: o.session && (o.session.w || o.session.l) ? { w: o.session.w || 0, l: o.session.l || 0 } : null,
-        labels: { tonight: T('Tonight'), waiting: T('Waiting for a match'), vs: 'VS' }
+        size: ['s', 'm', 'l'].indexOf(o.size) >= 0 ? o.size : 'm', corner: CORNERS.some(c => c[0] === o.corner) ? o.corner : 'tl',
+        look: o.look || null, stats: o.stats || null,
+        labels: { tonight: T('Tonight'), waiting: T('Waiting for a match'), vs: 'VS', ft: o.ft ? T('First to {n}', { n: o.ft }) : '' }
     };
 }
 
 const live = { quark: null, score: null, at: 0, busy: false };
+
+// 4.4: your Look for a page that isn't this one: the colours as they are now, and the font
+const followLook = () => cfg.look !== false;
+let lookAt = 0, lookNow = null;
+function look() {
+    if (!followLook() || typeof document === 'undefined') return null;
+    if (lookNow && Date.now() - lookAt < 3000) return lookNow;
+    const cs = getComputedStyle(document.documentElement), v = (n, d) => cs.getPropertyValue(n).trim() || d;
+    const th = mod('discord-theme'), t = th && th.theme ? th.theme() : null, plain = !t || t.enabled === false;
+    lookAt = Date.now();
+    lookNow = { bg: v('--fc-s1', '#1e1f22'), text: v('--fc-head', '#f2f3f5'), muted: v('--fc-muted', '#949ba4'), accent: v('--fc-accent', '#5865f2'), on: v('--fc-on-accent', '#fff'),
+        font: plain ? '' : t.font || '', gfont: plain ? '' : t.gfont || '' };
+    return lookNow;
+}
+
+// 4.4: the numbers of the set that just ended, for 20 s
+const STATS_MS = 20000;
+let statsNow = null, statsUntil = 0;
+const wantsFight = () => !!(cfg && cfg.overlay && cfg.setStats);
+function onFightSet(ev) {
+    const sr = mod('set-review');
+    if (!wantsFight() || !ev || !ev.side || !(ev.rounds || []).length || !sr || !sr.sum) return;
+    const em = emuSides(ev.quark), score = em && em.mine.score != null && em.theirs.score != null ? { mine: +em.mine.score, theirs: +em.theirs.score } : null;
+    statsNow = setStats({ me: fc.app.me(), opp: em ? em.theirs.name : '', showOpp: cfg.overlayOpp !== false, score,
+        sum: sr.sum(ev.rounds, ev.side, score ? score.mine : null, score ? score.theirs : null) });
+    statsUntil = Date.now() + STATS_MS;
+}
+// a preview for setting it up in OBS: sample numbers for 20 s
+function previewStats() {
+    const n = (parry, sup, perfect) => ({ parry, red: 0, super: sup, perfect });
+    statsNow = setStats({ me: fc.app.me() || T('Player 1'), opp: T('Player 2'), score: { mine: 3, theirs: 2 }, sum: { me: n(14, 5, 1), them: n(9, 4, 0), full: true } });
+    statsUntil = Date.now() + STATS_MS;
+}
 
 function gather() {
     const me = fc.app.me();
@@ -169,7 +217,8 @@ function gather() {
         game: shortName(chName), ft: typeof ft === 'number' && ft > 0 ? ft : null,
         score: emScore || (pl && live.quark === pl.quarkId ? live.score : null),
         myChar: em ? em.mine.char : '', oppChar: em ? em.theirs.char : '',
-        session, showOpp: cfg.overlayOpp !== false, rankImg: (l) => fc.data.rankImg(l)
+        session, showOpp: cfg.overlayOpp !== false, rankImg: (l) => fc.data.rankImg(l),
+        size: cfg.size, corner: cfg.corner, look: look(), stats: statsNow && Date.now() < statsUntil ? statsNow : null
     });
 }
 
@@ -215,15 +264,47 @@ html,body{margin:0;background:transparent;font-family:'Segoe UI',system-ui,sans-
 .ch{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#22e3f2}
 .sub{margin-top:4px;font-size:13px;font-weight:600;color:#a8aed6;text-align:center;white-space:nowrap}
 .hide{display:none}
-</style></head><body><div id="b"><div class="row"><span class="p" id="me"></span><span class="sc hide" id="sc"></span><span class="vs hide" id="vs">VS</span><span class="p" id="op"></span></div><div class="sub" id="sub"></div></div>
+/* 4.4: the corner and the size (the page is the OBS source: it sticks to that corner of it) */
+html,body{height:100%}
+body{display:flex;align-items:flex-start;justify-content:flex-start}
+.tr{justify-content:flex-end}.br{justify-content:flex-end;align-items:flex-end}.bl{align-items:flex-end}
+.s #b{zoom:.8}.l #b{zoom:1.35}
+/* your Look: its colours and font, a flat plate with the accent on the outer edge */
+.look #b{position:relative;padding:12px 20px 11px;border-radius:4px;background:none;box-shadow:none;border-left:4px solid var(--a);color:var(--t);font-family:var(--f,'Segoe UI'),'Segoe UI',system-ui,sans-serif}
+.look.tr #b,.look.br #b{border-left:0;border-right:4px solid var(--a)}
+.look #b::before{content:'';position:absolute;z-index:-1;top:0;right:0;bottom:0;left:0;border-radius:inherit;background:var(--g);opacity:.92}
+.look .row{font-size:24px}
+.look .r{background:var(--a);color:var(--o)}
+.look .sc{background:none;padding:0;margin:0 18px;font:400 34px/1 'FC Display','Segoe UI',sans-serif}
+.look .vs{color:var(--a);font:400 26px/1 'FC Display','Segoe UI',sans-serif}
+.look .ch{color:var(--m);font-weight:600;letter-spacing:0;text-transform:none;font-size:14px}
+.look .sub{color:var(--m);font-size:14px}
+.sub span+span{margin-left:16px}
+table{border-collapse:collapse;font-size:18px;font-weight:600;white-space:nowrap}
+td,th{padding:3px 0}th{font-weight:600;text-align:left;color:#a8aed6}.look th{color:var(--m)}
+td{min-width:64px;padding-left:24px;text-align:right;font-variant-numeric:tabular-nums}
+thead td{max-width:180px;overflow:hidden;text-overflow:ellipsis;font-weight:800}
+.big td{font-size:26px;font-weight:800}.look .big td{font:400 30px/1.1 'FC Display','Segoe UI',sans-serif}
+</style></head><body><div id="b"><table id="st" class="hide"></table><div class="row"><span class="p" id="me"></span><span class="sc hide" id="sc"></span><span class="vs hide" id="vs">VS</span><span class="p" id="op"></span></div><div class="sub" id="sub"></div></div>
 <script>
 function side(el,p,rev){el.textContent='';el.className='p'+(rev?' rev':'');if(!p)return;var n=document.createElement('span');n.className='nm';var nn=document.createElement('span');nn.textContent=p.name;n.appendChild(nn);if(p.char){var c=document.createElement('span');c.className='ch';c.textContent=p.char;n.appendChild(c)}var r=null;if(p.rank){r=document.createElement('span');r.className='r';r.textContent=p.rank;if(p.img){var i=document.createElement('img');i.className='ri';i.alt=p.rank;i.src=p.img;var t=r;i.onerror=function(){i.replaceWith(t)};r=i}}var parts=rev?[r,n]:[n,r];parts.forEach(function(x){if(x)el.appendChild(x)})}
 function draw(s){side(document.getElementById('me'),s.me,true);side(document.getElementById('op'),s.opp,false);
 var sc=document.getElementById('sc'),vs=document.getElementById('vs');
 if(s.playing&&s.score){sc.textContent=s.score.mine+' \\u2013 '+s.score.theirs;sc.classList.remove('hide');vs.classList.add('hide')}
 else if(s.playing){sc.classList.add('hide');vs.classList.remove('hide')}else{sc.classList.add('hide');vs.classList.add('hide')}
-var bits=[];if(s.game)bits.push(s.game);if(s.playing&&s.ft)bits.push('FT'+s.ft);if(s.session)bits.push(s.labels.tonight+' '+s.session.w+'\\u2013'+s.session.l);if(!s.playing&&!s.session)bits.push(s.labels.waiting);
-document.getElementById('sub').textContent=bits.join(' \\u00b7 ')}
+var bits=[];if(s.game)bits.push(s.game);if(s.playing&&s.ft)bits.push(s.look?s.labels.ft:'FT'+s.ft);if(s.session)bits.push(s.labels.tonight+' '+s.session.w+'\\u2013'+s.session.l);if(!s.playing&&!s.session)bits.push(s.labels.waiting);
+var sub=document.getElementById('sub');sub.textContent='';if(!s.look)sub.textContent=bits.join(' \\u00b7 ');else bits.forEach(function(t){var e=document.createElement('span');e.textContent=t;sub.appendChild(e)});
+dress(s);stats(s.stats)}
+function dress(s){var b=document.body,k=s.look;b.className=(s.size||'m')+' '+(s.corner||'tl')+(k?' look':'');
+if(!k)return;var v={'--g':k.bg,'--t':k.text,'--m':k.muted,'--a':k.accent,'--o':k.on,'--f':k.font||"'Segoe UI'"};Object.keys(v).forEach(function(n){b.style.setProperty(n,v[n])});
+if(!document.getElementById('df')){var y=document.createElement('style');y.id='df';y.textContent="@font-face{font-family:'FC Display';src:url(font.woff2)}";document.head.appendChild(y)}
+var g=k.gfont&&/^[A-Za-z0-9+:@;,.]+$/.test(k.gfont)?'https://fonts.googleapis.com/css2?family='+k.gfont+'&display=swap':'',l=document.getElementById('gf');
+if(!g){if(l)l.remove()}else if(!l||l.getAttribute('href')!==g){if(!l){l=document.createElement('link');l.id='gf';l.rel='stylesheet';document.head.appendChild(l)}l.setAttribute('href',g)}}
+function stats(x){var t=document.getElementById('st'),row=document.querySelector('.row'),sub=document.getElementById('sub');
+t.classList.toggle('hide',!x);row.classList.toggle('hide',!!x);if(!x)return;
+t.textContent='';function line(p,c,a){var r=document.createElement('tr');if(c)r.className=c;a.forEach(function(v,i){var e=document.createElement(i?'td':'th');e.textContent=v;r.appendChild(e)});p.appendChild(r)}
+var h=document.createElement('thead'),d=document.createElement('tbody');line(h,'',['',x.me,x.opp]);if(x.score)line(d,'big',['',x.score.mine,x.score.theirs]);x.rows.forEach(function(r){line(d,'',r)});t.appendChild(h);t.appendChild(d);
+sub.textContent=x.note||''}
 function tick(){fetch('state.json',{cache:'no-store'}).then(function(r){return r.json()}).then(draw).catch(function(){}).then(function(){setTimeout(tick,1000)})}
 tick();
 </script></body></html>`;
@@ -241,6 +322,11 @@ function handle(req, res) {
     if (url === '/' || url === '/index.html') {
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
         res.end(OVERLAY_HTML);
+    } else if (url === '/font.woff2') {
+        const df = mod('display-font'), src = df && df.src ? df.src() : '';
+        if (!src) { res.writeHead(404); res.end(); return; }
+        res.writeHead(200, { 'Content-Type': 'font/woff2', 'Cache-Control': 'max-age=86400' });
+        res.end(Buffer.from(src.slice(src.indexOf(',') + 1), 'base64'));
     } else if (url === '/state.json') {
         let body;
         try { body = JSON.stringify(gather()); } catch (e) { body = '{}'; }
@@ -282,9 +368,12 @@ function start(f) {
     fc = f;
     store = fc.config('streamer', {
         on: false, names: true, avatars: true, chat: true, keepOpp: true, muteToasts: true,
-        overlay: false, port: 7979, overlayOpp: true
+        overlay: false, port: 7979, overlayOpp: true, look: true, lookAsked: false, size: 'm', corner: 'tl', setStats: false
     });
     cfg = store.data;
+    // 4.4: whoever has the overlay on a stream already keeps how it looks; for everyone else it follows their Look
+    if (!cfg.lookAsked) { cfg.lookAsked = true; if (cfg.overlay) cfg.look = false; store.save(); }
+    fc.on('fight:set', onFightSet);
     apply();
     window.addEventListener('keydown', onKeyDown, true);
     fc.own(() => {
@@ -315,6 +404,7 @@ function start(f) {
             { type: 'note', label: 'Challenges queue up while streamer mode is on: one card at a time, in the order they came in, and none mid-match.' }
         ]
     });
+    const fight = () => { const f = mod('fight-stats'); return !!(f && f.supported !== false); };
     fc.settings.block({
         id: 'streamer-overlay', section: 'streamer', title: 'OBS overlay', hint: '— a scoreboard for your stream',
         store, order: 20, reset: false,
@@ -322,9 +412,15 @@ function start(f) {
             { key: 'overlay', type: 'switch', label: 'OBS overlay', hint: 'You vs your opponent, ranks, the score and tonight’s record', onChange: syncServer },
             { type: 'html', id: 'url', show: (d) => d.overlay, onClick: (e) => { if (e.target.closest('[data-act="copy"]')) { fc.ui.copy(overlayUrl()); fc.ui.toast(T('Copied'), { icon: 'copy', ms: 1500 }); } },
                 html: () => `<div class="fcstUrl"><code>${E(overlayUrl())}</code>${fc.ui.btn('Copy', { kind: 'sec', size: 'sm', icon: 'copy', act: 'copy' })}</div>` +
-                    `<div class="fc-note">${E(T('In OBS: Sources → + → Browser, paste the address, width 800, height 120. Only this PC can open it.'))}</div>` +
+                    `<div class="fc-note">${E(T('In OBS: Sources → + → Browser, paste the address, width 800, height 240. Only this PC can open it.'))}</div>` +
                     (serverErr ? `<div class="fcstErr">${E(serverErr)}</div>` : '') },
+            { key: 'look', type: 'switch', label: 'Follow my Look', hint: 'The colours and font you have in Fightcord. Off: the original navy one', show: (d) => d.overlay },
+            { key: 'size', type: 'select', label: 'Size', options: [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']], show: (d) => d.overlay },
+            { key: 'corner', type: 'select', label: 'Corner', hint: 'Which corner of the OBS source it sits in', options: CORNERS, show: (d) => d.overlay },
             { key: 'overlayOpp', type: 'switch', label: 'Show your opponent’s name', show: (d) => d.overlay },
+            { key: 'setStats', type: 'switch', label: '3rd Strike set stats', hint: 'Parries, super arts and perfect rounds of both players, for 20 seconds after a set. Fightcord reads them from the emulator while you play and never changes the game',
+                show: (d) => d.overlay && fight() },
+            { type: 'button', label: 'See the set stats in OBS', hint: 'Shows sample numbers for 20 seconds', button: 'Preview', act: 'st-stats', show: (d) => d.overlay && d.setStats && fight(), onClick: () => previewStats() },
             { key: 'port', type: 'number', label: 'Port', hint: 'Change it if another program uses 7979', show: (d) => d.overlay, onChange: syncServer }
         ]
     });
@@ -336,10 +432,14 @@ const api = {
     quiet: () => quiet(),
     set: (on) => setOn(on),
     overlayUrl: () => overlayUrl(),
+    // fight-stats.js: the set stats need the 3rd Strike reader
+    wantsFight: () => wantsFight(),
+    _html: () => OVERLAY_HTML,
+    _preview: () => previewStats(),
     _state: () => gather(),
     _server: () => ({ port: serverPort, error: serverErr, running: !!server }),
     get _config() { return cfg; }
 };
 
-module.exports = { id: 'streamer', name: 'Streamer mode', start, overlayState, hostOk, NAMES };
+module.exports = { id: 'streamer', name: 'Streamer mode', start, overlayState, setStats, hostOk, NAMES };
 Object.keys(api).forEach(k => { if (!(k in module.exports)) Object.defineProperty(module.exports, k, Object.getOwnPropertyDescriptor(api, k)); });

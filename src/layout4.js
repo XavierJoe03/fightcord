@@ -132,6 +132,8 @@ function afterHtml() {
     if (rematch) acts.push(fc.ui.btn('Rematch', { icon: 'swords', act: 'l4-rematch', cls: 'fc-grow', title: T('Challenge {name} again', { name: st.opp }) }));
     if (nt && nt.editMatchup && st.oppChar) acts.push(fc.ui.btn('', { kind: 'sec', icon: 'note', act: 'l4-munote', title: T('Your note on {char}', { char: st.oppChar }) }));
     if (nt && nt.edit && st.opp) acts.push(fc.ui.btn('', { kind: 'sec', icon: 'user', act: 'l4-pnote', title: T('Notes on {name}', { name: st.opp }) }));
+    const sr = mod('set-review');
+    if (sr && sr.has(st.quark)) acts.push(fc.ui.btn('', { kind: 'sec', icon: 'chart', act: 'l4-review', title: 'Set review' }));
     if (mod('goals') && mod('goals').openPop) acts.push(fc.ui.btn('', { kind: 'sec', icon: 'target', act: 'goals', title: 'Your goals' }));
     return head('Your last set', `<span class="l4X" data-l4="after-x" title="${E(T('Dismiss'))}">${fc.ui.ic('close')}</span>`) +
         `<div class="l4After ${res}">
@@ -139,7 +141,10 @@ function afterHtml() {
             ${other ? `<div class="game" title="${E(st.channel)}">${E(other)}</div>` : ''}
             <div class="vs">${face(st.myChar)}<span class="v">vs</span>${face(st.oppChar)}<span class="opp"><b>${E(st.opp || '')}</b>${st.oppChar ? `<small>${E(st.oppChar)}</small>` : ''}</span></div>
             ${dElo ? `<div class="elo">ELO ${E(fc.fmt.num(st.eloStart))} → ${E(fc.fmt.num(st.eloEnd))} <em class="${dElo > 0 ? 'up' : 'down'}">${dElo > 0 ? '+' : '−'}${Math.abs(dElo)}</em></div>` : ''}
-        </div>` + (acts.length ? `<div class="l4Acts">${acts.join('')}</div>` : '');
+        </div>` + (acts.length ? `<div class="l4Acts">${acts.join('')}</div>` : '') +
+        // 4.4: offered a few times after a 3rd Strike set, until you pick
+        (sr && sr.offers(st) ? `<div class="l4Offer"><span>${E(T('See parries, super arts and life left in every round after your sets?'))}</span>` +
+            fc.ui.btn('Turn on', { size: 'sm', act: 'l4-review-on' }) + fc.ui.btn('No thanks', { size: 'sm', kind: 'ghost', act: 'l4-review-no' }) + '</div>' : '');
 }
 
 /* ---- you */
@@ -320,6 +325,8 @@ function onClick(e) {
     }
     if (act === 'l4-munote' && after && after.set) { const nt = mod('notes'); if (nt && nt.editMatchup) nt.editMatchup(after.set.rom || rom(), after.set.oppChar, a.getBoundingClientRect()); return; }
     if (act === 'l4-pnote' && after && after.set) { const nt = mod('notes'); if (nt && nt.edit) nt.edit(after.set.opp, a.getBoundingClientRect()); return; }
+    if (act === 'l4-review' && after && after.set) { const sr = mod('set-review'); if (sr) sr.open(after.set.quark); return; }
+    if (act === 'l4-review-on' || act === 'l4-review-no') { const sr = mod('set-review'); if (sr) { if (act === 'l4-review-on') sr.turnOn(); else sr.decline(); } render(); return; }
     if (act === 'stats') { const st = mod('stats'); if (st && st.open) st.open({}); return; }
     if (act === 'session') { const ms = mod('match-screens'); if (ms && ms.openSession) ms.openSession(a); return; }
     if (act === 'find') { const fm = mod('find-match'); if (fm && fm.open) fm.open(a); return; }
@@ -593,6 +600,9 @@ html.l4 .fc-cardpop { border-radius: 6px !important; box-shadow: 0 0 0 1px var(-
 
 /* ---- after a set: the result plate (the one moment that moves: it slams in once, the newest meter segment flashes) */
 #l4Match .l4-after .l4H { margin-right: 26px; }
+#l4Match .l4Offer { display: flex; flex-wrap: wrap; align-items: center; margin-top: 10px; padding: 10px 12px; background: var(--dc-bg3); border-radius: 4px; }
+#l4Match .l4Offer > span { flex: 1 1 100%; margin-bottom: 8px; font-size: var(--fc-fs-sm); line-height: 1.4; color: var(--dc-text, var(--fc-text)); }
+#l4Match .l4Offer .fc-btn { margin-right: 6px; }
 #l4Match .l4X { display: inline-flex; width: 22px; height: 22px; align-items: center; justify-content: center; border-radius: 3px; cursor: pointer; color: var(--dc-muted); }
 #l4Match .l4X:hover { background: var(--fc-tint-2); color: var(--dc-head); }
 #l4Match .l4X .fc-ic { width: 14px; height: 14px; }
@@ -641,6 +651,7 @@ function start(f) {
     // a set just ended: it goes on top; a new one starting takes it away
     fc.on('set:recorded', (st) => { if (st && st.opp) after = { set: st, seen: Date.now() }; });
     fc.on('set:updated', (st) => { if (st && after && after.set && st.quark && st.quark === after.set.quark) after.set = st; });
+    fc.on('set-review:changed', () => { if (after) render(); });
     fc.on('match:start', () => { if (after) { after.next = true; setTimeout(render, 30); } });
     ['set:recorded', 'set:updated', 'goals:changed', 'elo:real', 'match:character', 'layout:changed', 'friends:changed'].forEach(ev => fc.on(ev, () => setTimeout(render, 30)));
     // whoever challenges you: the scout card shows them

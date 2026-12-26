@@ -6,6 +6,7 @@
  *
  *   node dev-harness/perf.js [--secs 15] [--snap <snapshot>] [--chat]   (--chat: a chat line every 2 s)
  *   node dev-harness/perf.js --viz [pulse|bars|wave]   with the music visualizer on, at the screen rate
+ *   node dev-harness/perf.js --look xmas  with a Look on (its background included)
  *   node dev-harness/perf.js --bare        the same snapshot without Fightcord, to compare
  *   node dev-harness/perf.js --wall [blur] --scroll   a busy 1080p background picture (4.0.3), the chat scrolling every frame
  *   node dev-harness/perf.js --nobg --scroll          the same without a picture (animated background off too), to compare
@@ -66,6 +67,7 @@ function cdp(url) {
     await sleep(9000);
     await c.send('Runtime.evaluate', { expression: `window.__fcbgAlwaysOn = true;
         ${opt('viz', false) ? "fightcord.modules.get('backgrounds').setLook({ style: 'visualizer', look: '" + (opt('viz') === true ? 'pulse' : opt('viz')) + "', fps: 'screen' }); __sim.music && __sim.music();" : ''}
+        ${opt('look', false) ? "fightcord.modules.get('discord-theme').applyLook('" + opt('look') + "', true);" : ''}
         ${NOBG ? "fightcord.modules.get('backgrounds').setLook({ style: 'off' });" : ''}
         ${WALL ? `window.Buffer = window.Buffer || { from(s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; } };
             (() => { const c = document.createElement('canvas'); c.width = 1920; c.height = 1080; const x = c.getContext('2d');

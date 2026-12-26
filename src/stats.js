@@ -101,6 +101,7 @@ function setRow(s) {
     return `<div class="fcsSet">${mark}<span class="o" ${s.opp ? `data-opp="${E(s.opp)}"` : ''} title="${s.opp ? ET('Head-to-head with {name}', { name: s.opp }) : ''}">${E(s.opp || '?')}</span><span class="sc">${score}</span>
         <span class="ch">${s.myChar || s.oppChar ? E((s.myChar || '?') + ' vs ' + (s.oppChar || '?')) : ''}</span><span class="g" title="${E(s.channel || s.game || '')}">${E(gameOf(s))}</span><span class="t">${when(s.at)}</span>
         ${url ? fc.ui.btn('Replay', { size: 'sm', icon: 'play', cls: 'fcsRp', title: 'Watch the replay in Fightcade', attrs: `data-replay="${E(url)}"` }) : '<span class="fcsRp none"></span>'}
+        ${s.quark && mod('set-review') && mod('set-review').has(s.quark) ? `<span class="fcsStar rev" data-review="${E(s.quark)}" title="${ET('Set review')}">${fc.ui.ic('chart')}</span>` : mod('set-review') && mod('set-review').any() ? '<span class="fcsStar none"></span>' : ''}
         ${s.quark ? `<span class="fcsStar${s.star ? ' on' : ''}" data-star="${E(s.quark)}" title="${ET(s.star ? 'Remove from highlights' : 'Keep in highlights')}">${s.star ? fc.ui.ic('star', 'fill') : fc.ui.ic('star')}</span>` : '<span class="fcsStar none"></span>'}
     </div>`;
 }
@@ -703,6 +704,8 @@ function onPageClick(e) {
     if (seg) { view.period = seg.dataset.p; render(); return; }
     const rp = e.target.closest('[data-replay]');
     if (rp) { window.open(rp.dataset.replay, '_blank'); return; }
+    const rv = e.target.closest('[data-review]');
+    if (rv) { mod('set-review').open(rv.dataset.review); return; }
     const a = e.target.closest('[data-act]');
     const act = a && a.getAttribute('data-act');
     if (act === 'import' || act === 'empty') { if (!view.busy) importHistory(); return; }
@@ -877,6 +880,7 @@ function start(f) {
     fc.on('friends:changed', reH2H);
     fc.on('set:recorded', () => { if (page) render(); });
     fc.on('set:updated', () => { if (page) render(); });
+    fc.on('set-review:changed', () => { if (page) render(); });
     fc.tick(() => { if (page && fc.app.activeChannelId() !== openedOn) close(); }, 500);
     return api;
 }

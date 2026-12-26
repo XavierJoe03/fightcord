@@ -380,6 +380,8 @@
   // Fightcade's rank badges from dev-harness/static/ranks (copied from <Fightcade>\emulator\fbneo\ui, not in the repo);
   // without them the badges fall back to letters
   window.__fcStatic = 'static/';
+  // &win=1: the parts that only show on Windows (their settings; nothing here can start a program)
+  if (/[?&]win=1/.test(location.search)) window.process = { platform: 'win32', env: {}, versions: {} };
   const load = async (src) => {
     const code = await fetch(src, { cache: 'no-store' }).then(r => r.ok ? r.text() : null);
     if (!code) return;
@@ -455,7 +457,9 @@
   await load('../progress.js');
   await load('../goals.js');
   await load('../fight-stats.js');
+  await load('../emu-window.js');
   await load('../name-tags.js');
+  await load('../game-overlay.js');
   await load('../trials.js');
   await load('../trial-moves.js');
   await load('../trial-community.js');
@@ -489,6 +493,8 @@
   await load('../switcher.js');
   await load('../backup.js');
   await load('../saved-replays.js');
+  await load('../set-review.js');
+  await load('../seasons.js');
   await load('../updater.js');
   await load('../fightcord.js');
 })();

@@ -1,5 +1,42 @@
 # Changelog
 
+## 4.4.0
+
+> There's a Christmas Look, fireworks at New Year, and a review of your 3rd Strike sets
+
+- **Christmas Look:** pine green and candle gold, a string of lights over the chat, falling snow behind it and a hat on
+  the logo. It's under Settings → Appearance → Looks, and Fightcord suggests it once in December. After 6 January it
+  offers your old Look back, with the background and emulator font you had. The snow is also a background of its own.
+- **New Year:** a countdown in the last ten minutes of the year, fireworks at your own midnight, and how many sets you
+  played and won. "Say it in chat" puts the greeting in your message box and leaves sending to you. It never shows during
+  a match: it waits until you're back, up to 3 January. Settings → Appearance → Christmas and New Year has a switch and a
+  button to see the fireworks now.
+- **First win of the year:** your first set win in January gets its own celebration.
+- **3rd Strike set review:** see parries, red parries, super arts and life left in every round, for both players, next to
+  your usual numbers once five earlier sets are kept. Open it from the match panel, the result card or Your stats. It's
+  off until you switch it on, works on Windows, stays on your PC, and only reads the emulator, never changes the game.
+- **Overlay over the game (Windows, FBNeo games):** a small stack at the side of the game that shows who's talking and
+  whether you're muted, your 3rd Strike goals counting up, your red parries and perfect rounds, and one quiet line when a
+  friend writes or challenges you. Everything is off until you switch it on under Settings → Appearance → Overlay over
+  the game, where you also pick the side, height and size. Clicks go through it, it stays clear of the life bars and
+  meters, and it only shows things about you. The emulator's own fullscreen hides it, so there's a button for borderless.
+- **A better OBS overlay:** it can follow the colours and font of your Look, in three sizes and any corner, and show both
+  players' parries, super arts and perfect rounds for 20 seconds after a 3rd Strike set. If you already use it, nothing
+  changes until you switch these on. The address is the same. Make the OBS source 240 high for the set stats.
+- **Hear your own mic:** Settings → Voice chat → Test mic can record 4 seconds and play back what the other player would
+  hear, and tells you when you're too quiet, too loud or not coming through at all. The recording is never saved or sent.
+- **Fixed:** the small "Goal done" card says which goal you finished.
+- **Fixed: Fightcade's own loading screen showing through.** The Fightcord splash could leave after a second, while
+  Fightcade was still loading. Now it stays until Fightcade is ready, and offers a Skip button when that takes long.
+- **Fixed: Fightcade stuck on "Initializing...".** Fightcade asks its server one question before it logs you in, and
+  waits forever if the answer gets lost. Fightcord now asks again after a few seconds. If the server really doesn't
+  answer, the splash says so and has a Try again button.
+- **Fixed: a white screen before VS, FIGHT! and YOU WON!** The flash that belongs to the moment they land covered the
+  screen for up to a second before it. Now you see the names slide in, and the flash is short again.
+- **Fixed:** the "New messages" bar over the message box had white text on light accent colours, so you couldn't read it.
+- **Fixed:** the settings search could list a setting that isn't showing right now, and clicking it went nowhere.
+- **Fixed:** closing a page and opening it again right away could make it disappear.
+
 ## 4.3.0
 
 > Discover is now a game library, like on a console, and it works with your controller

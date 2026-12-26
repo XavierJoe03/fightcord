@@ -208,3 +208,12 @@ test('voice: a lost line: the other side asks, the caller calls again, and a lat
     assert.deepEqual(w.A.receive(w.B.againMsg()), [{ again: true }]);
     assert.deepEqual(w.B.receive(w.A.againMsg()), [], 'only the caller calls');
 });
+
+test('voice: the mic test says what went wrong (4.4)', () => {
+    assert.equal(v.micVerdict({ peak: 0, open: 0, clip: 0 }, 0.08), 'none');
+    assert.equal(v.micVerdict({ peak: 0.05, open: 0, clip: 0 }, 0.08), 'quiet');
+    assert.equal(v.micVerdict({ peak: 0.4, open: 0.5, clip: 0 }, 0.08), 'ok');
+    assert.equal(v.micVerdict({ peak: 1, open: 0.9, clip: 0.4 }, 0.08), 'loud');
+    assert.equal(v.micVerdict({ peak: 1, open: 0.9, clip: 0.02 }, 0.08), 'ok', 'one bump isn’t too loud');
+    assert.equal(v.micVerdict(null, 0.08), 'none');
+});

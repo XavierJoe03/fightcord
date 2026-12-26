@@ -132,3 +132,11 @@ test('a result message only counts for its own set: channel, opponent and replay
     assert.equal(ms.isOurs(null, 'Garou (NGM-2530)', m), false);
     assert.equal(ms.isOurs(e({}), '', { quark: m.quark }), true, 'nothing known about the channel or opponent');
 });
+
+// 4.4: with "both" the flash's first frame (nearly white) covered the screen for the whole delay before it
+test('the white flash waits for its moment: nothing white over the screen during its delay', () => {
+    const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'match-screens.js'), 'utf8');
+    const uses = css.match(/animation: fcms-flash [^;]+;/g) || [];
+    assert.equal(uses.length, 3, 'VS, FIGHT! and YOU WON!');
+    uses.forEach(u => assert.ok(!/\b(both|backwards)\b/.test(u), u));
+});

@@ -304,8 +304,9 @@ function syncAdd(el) {
 const wantsFight = () => !!(cfg && cfg.goals.some(g => isFight(g.type)));
 
 // how the counting went last time, once you have a 3rd Strike goal
-function fightStatus() {
-    if (!wantsFight()) return '';
+// always: the set review asks for it too (4.4), goals or not
+function fightStatus(always) {
+    if (!always && !wantsFight()) return '';
     const m = fc.modules.get('fight-stats');
     if (m && m.supported === false) return `<div class="fc-note fcglWarn">${E(T('3rd Strike goals need Windows PowerShell, so they can’t be counted here.'))}</div>`;
     const st = m && m.status ? m.status() : null;
@@ -432,7 +433,12 @@ const api = {
     hudHtml: () => hudHtml(),
     openPop: (anchor) => togglePop(anchor),
     add: (g) => addGoal(g),
+    // 4.4: 'Win 5 sets' (celebrations.js asked for TYPES, which other modules never got: its card stayed empty)
+    text: (g) => (g && TYPES[g.type] ? TYPES[g.type].text(g) : ''),
     wantsFight: () => wantsFight(),
+    // 4.4: the goals counted inside 3rd Strike matches, for the overlay over the game: [{ id, kind, value, target, done }]
+    live: () => results().filter(({ g }) => isFight(g.type)).map(({ g, r }) => ({ id: g.id, kind: TYPES[g.type].fight, value: Math.min(r.value, r.target), target: r.target, done: r.done })),
+    readingNote: () => fightStatus(true),
     _check: () => check(),
     _summary: () => lastSessionSummary()
 };

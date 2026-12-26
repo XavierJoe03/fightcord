@@ -255,11 +255,19 @@ function gate(st, level, now, threshold, hold) {
     return st.open;
 }
 
+// 4.4: how a test recording went. t: { peak 0..1, open: how much of it got through the gate 0..1, clip: how
+// much of it was as loud as a mic can go 0..1 } -> 'none' | 'quiet' | 'loud' | 'ok'
+function micVerdict(t, threshold) {
+    if (!t || !(t.peak >= 0.012)) return 'none';
+    if (t.peak < threshold || !(t.open > 0)) return 'quiet';
+    return t.clip > 0.15 ? 'loud' : 'ok';
+}
+
 module.exports = {
     id: 'voice', name: 'Voice chat',
     start: (f) => start(f),
     // pure parts, for the tests
-    pubkey, lift, ecdh, sign, verify, makeEvent, checkEvent, roomTopic, roomKey, isCaller, seal, open, decide, Session, gate, RELAYS, KIND
+    pubkey, lift, ecdh, sign, verify, makeEvent, checkEvent, roomTopic, roomKey, isCaller, seal, open, decide, Session, gate, micVerdict, RELAYS, KIND
 };
 
 /* ===================================================== relays (the handshake) */
@@ -536,6 +544,23 @@ function audioTick() {
     if (open !== sess.meTalking) { sess.meTalking = open; }
     const pill = document.querySelector('.fcvPill');
     if (pill) { pill.classList.toggle('them', talking); pill.classList.toggle('me', open); }
+    tellState();
+}
+
+// 4.4: what the overlay over the game shows (game-overlay.js): null, or { kind, name, ask, live, muted, me, who }.
+// Only sent when something changed
+let toldState = 'null';
+function stateNow() {
+    if (!sess) return null;
+    const ask = sess.s.state === 'ask', live = !!sess.pc && sess.s.state === 'connected' && sess.kind !== 'bad';
+    if (!ask && !live) return null;
+    return { kind: 'set', name: sess.opp, ask, live, muted: !!sess.muted, noMic: !!sess.noMic, me: !!sess.meTalking, who: [{ name: sess.opp, on: !!sess.remoteTalking }] };
+}
+function tellState() {
+    const st = stateNow(), j = JSON.stringify(st);
+    if (j === toldState || !fc) return;
+    toldState = j;
+    fc.emit('voice:state', st);
 }
 
 // you said yes: waiting for them (or straight on, if they already did)
@@ -658,6 +683,7 @@ function pillHtml() {
         `<span class="b x" data-v="leave" title="${E(T('Leave voice'))}">${fc.ui.ic('logout')}</span>`;
 }
 function renderPill() {
+    tellState();
     document.querySelectorAll('.channelToolbar .channelActions').forEach(a => {
         let p = a.querySelector('.fcvPill');
         if (!sess || sess.s.state === 'announce') { if (p) p.remove(); return; }
@@ -691,7 +717,76 @@ function devicesHtml(d) {
     return `<div class="fcvDev"><label><span>${E(T('Microphone'))}</span><select class="fc-select" data-dev="mic">${opt(ins, cfg.mic)}</select></label>` +
         `<label><span>${E(T('Speakers / headset'))}</span><select class="fc-select" data-dev="output">${opt(outs, cfg.output)}</select></label>` +
         `<div class="fcvMeter"><span>${E(T('Mic level'))}</span><i><u></u><b style="left:${Math.round((+cfg.gate || 0.08) * 100 / 0.5)}%"></b></i>` +
-        fc.ui.btn(testMic ? 'Stop test' : 'Test mic', { kind: 'sec', size: 'sm', act: 'voice-test' }) + `</div></div>`;
+        fc.ui.btn(testMic ? 'Stop test' : 'Test mic', { kind: 'sec', size: 'sm', act: 'voice-test' }) + `</div>${hearHtml()}</div>`;
+}
+// 4.4: hear yourself: 4 seconds recorded the way the others get it (after the noise gate), then played back
+// once. Never live, so speakers can't feed back into the mic. It only ever exists in memory
+const HEAR_MS = 4000;
+const HEARD = {
+    none: ['bad', N_('Nothing came in. Check that the right microphone is picked and not muted in Windows.')],
+    quiet: ['bad', N_('Your mic works, but you’re too quiet for your sensitivity, so nobody would hear you. Lower Mic sensitivity or speak closer.')],
+    loud: ['warn', N_('You come through, but too loud, so it can sound distorted. Lower your mic’s volume in Windows.')],
+    ok: ['good', N_('You come through fine.')]
+};
+function hearHtml() {
+    const h = testMic && testMic.hear;
+    if (!testMic) return '';
+    const st = h ? h.state : '';
+    const rec = st === 'rec', play = st === 'play';
+    const v = play || st === 'done' ? HEARD[h.verdict] : null;
+    const text = rec ? T('Say something…') : v ? T(v[1]) : T('Record 4 seconds and hear what the other player would hear.');
+    return `<div class="fcvHear"><span class="${v ? v[0] : ''}">${E(text)}</span>` +
+        fc.ui.btn(rec ? 'Recording…' : play ? 'Playing…' : 'Record 4 seconds', { kind: 'sec', size: 'sm', icon: 'mic', act: 'voice-hear', disabled: rec || play }) + `</div>`;
+}
+function dropHear(h) {
+    if (!h) return;
+    clearTimeout(h.timer);
+    h.off = true;
+    if (h.rec && h.rec.state !== 'inactive') { try { h.rec.stop(); } catch (e) { /* stopped */ } }
+    if (h.stream) h.stream.getTracks().forEach(t => t.stop());
+    if (h.el) { try { h.el.pause(); } catch (e) { /* gone */ } }
+    if (h.url) URL.revokeObjectURL(h.url);
+    h.stream = h.el = h.rec = null;
+    h.url = '';
+}
+function recordHear() {
+    const x = testMic;
+    if (!x || (x.hear && (x.hear.state === 'rec' || x.hear.state === 'play'))) return;
+    dropHear(x.hear);
+    const h = x.hear = { state: 'rec', peak: 0, ticks: 0, open: 0, clip: 0, verdict: '' };
+    const live = () => testMic === x && x.hear === h && !h.off;
+    const fail = (e) => { if (!live()) return; dropHear(h); x.hear = null; fc.ui.toast(T('Couldn’t record a test ({error})', { error: (e && (e.name || e.message)) || '?' }), { kind: 'danger', icon: 'mic' }); fc.settings.refresh('voice'); };
+    try {
+        h.stream = x.stream.clone();                          // a copy: the gate switches it, the meter keeps listening
+        h.track = h.stream.getAudioTracks()[0];
+        h.track.enabled = false;
+        const parts = [];
+        h.rec = new MediaRecorder(h.stream);
+        h.rec.ondataavailable = (e) => { if (e.data && e.data.size) parts.push(e.data); };
+        h.rec.onerror = (e) => fail(e.error);
+        h.rec.onstop = () => {
+            if (!live()) return;
+            const n = Math.max(1, h.ticks);
+            h.verdict = micVerdict({ peak: h.peak, open: h.open / n, clip: h.clip / n }, +cfg.gate || 0.08);
+            h.stream.getTracks().forEach(t => t.stop());
+            h.track = null;
+            // nothing got through: there's nothing to play
+            if (h.verdict === 'none' || h.verdict === 'quiet') { h.state = 'done'; fc.settings.refresh('voice'); return; }
+            h.state = 'play';
+            h.url = URL.createObjectURL(new Blob(parts, { type: h.rec.mimeType || 'audio/webm' }));
+            const el = h.el = new Audio(h.url);
+            el.volume = +cfg.volume;
+            const over = () => { if (live() && h.state === 'play') { h.state = 'done'; fc.settings.refresh('voice'); } };
+            el.onended = over;
+            const go = () => { if (live()) el.play().catch(fail); };
+            if (cfg.output && el.setSinkId) el.setSinkId(cfg.output).then(go, go); else go();
+            h.timer = setTimeout(over, HEAR_MS + 3000);        // (a recording without a length may never say it ended)
+            fc.settings.refresh('voice');
+        };
+        h.rec.start();
+        h.timer = setTimeout(() => { if (live() && h.rec && h.rec.state !== 'inactive') h.rec.stop(); }, HEAR_MS);
+        fc.settings.refresh('voice');
+    } catch (e) { fail(e); }
 }
 let devices = [];
 function loadDevices() {
@@ -703,7 +798,7 @@ function blockedHtml(d) {
     return `<div class="fcvBlocked"><span>${E(T('Never voice with'))}</span>${cfg.blocked.map(n => `<span class="fc-chip">${E(n)}<i data-unblock="${E(n)}">×</i></span>`).join('')}</div>`;
 }
 async function toggleTest() {
-    if (testMic) { testMic.stream.getTracks().forEach(t => t.stop()); clearInterval(testMic.timer); if (testMic.read.stop) testMic.read.stop(); testMic = null; fc.settings.refresh('voice'); return; }
+    if (testMic) { dropHear(testMic.hear); testMic.stream.getTracks().forEach(t => t.stop()); clearInterval(testMic.timer); if (testMic.read.stop) testMic.read.stop(); testMic = null; fc.settings.refresh('voice'); return; }
     try {
         const stream = await getMic();
         const read = meter(stream);
@@ -714,6 +809,8 @@ async function toggleTest() {
             if (!document.querySelector('.fcvMeter')) { if (++testMic.gone > 20) toggleTest(); return; }
             testMic.gone = 0;
             const l = read(), open = gate(testMic.st, l, Date.now(), +cfg.gate || 0.08, 350);
+            const h = testMic.hear;
+            if (h && h.state === 'rec' && h.track) { h.track.enabled = open; h.ticks++; if (open) h.open++; if (l >= 0.985) h.clip++; h.peak = Math.max(h.peak, l); }
             document.querySelectorAll('.fcvMeter u').forEach(u => { u.style.width = Math.min(100, l * 100 / 0.5) + '%'; u.classList.toggle('open', open); });
         }, 50);
         fc.settings.refresh('voice');
@@ -722,6 +819,7 @@ async function toggleTest() {
 function onSettingsClick(e) {
     const a = e.target.closest && e.target.closest('[data-act="voice-test"]');
     if (a) { e.stopPropagation(); toggleTest(); return; }
+    if (e.target.closest && e.target.closest('[data-act="voice-hear"]')) { e.stopPropagation(); recordHear(); return; }
     const u = e.target.closest && e.target.closest('[data-unblock]');
     if (u) { e.stopPropagation(); setBlocked(u.dataset.unblock, false); }
 }
@@ -784,6 +882,12 @@ const CSS = `
 .fcvMeter > i { position: relative; flex: 1; height: 8px; margin-right: 12px; border-radius: var(--fc-r1); background: var(--fc-tint-3); overflow: hidden; }
 .fcvMeter > i > u { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--fc-muted); transition: width .05s; }
 .fcvMeter > i > u.open { background: var(--fc-success); }
+.fcvHear { display: flex; align-items: center; justify-content: space-between; padding: 4px 0 8px; }
+.fcvHear > span { flex: 1; min-width: 0; margin-right: 12px; font-size: var(--fc-fs-sm); line-height: 1.4; color: var(--fc-muted); }
+.fcvHear > span.good { color: var(--fc-success); }
+.fcvHear > span.warn { color: var(--fc-warning); }
+.fcvHear > span.bad { color: var(--fc-danger); }
+.fcvHear > .fc-btn { flex: none; }
 .fcvMeter > i > b { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--fc-warning); }
 .fcvBlocked { display: flex; flex-wrap: wrap; align-items: center; padding: 6px 0; }
 .fcvBlocked > span:first-child { margin-right: 10px; color: var(--fc-text); }
@@ -844,6 +948,7 @@ const api = {
     setBlocked: (n, on) => setBlocked(n, on),
     isBlocked: (n) => !!cfg && cfg.blocked.indexOf(lc(n)) >= 0,
     enabled: () => !!(cfg && cfg.enabled),
+    state: () => stateNow(),
     _session: () => sess && { opp: sess.opp, state: sess.s.state, status: sess.status, muted: sess.muted, relays: sess.relays.open(), pc: sess.pc ? sess.pc.connectionState : '' },
     _begin: (opp) => begin(opp),
     // the dev harness can't make calls: draw the pill / card in a given state
@@ -856,6 +961,7 @@ const api = {
         if (state === 'ask') askCard();
         renderPill();
     },
+    _demoTest: (verdict) => { testMic = { stream: { getTracks: () => [], clone: () => ({}) }, read: () => 0, st: {}, gone: 0, timer: 0, hear: verdict ? { state: 'done', verdict } : null }; fc.settings.refresh('voice'); },
     _end: (why) => end(why || 'test', false),
     // private lobbies' voice rooms use the same mic, devices, gate and mute key
     rtc: { getMic: () => getMic(), meter: (st) => meter(st), gathered: (pc) => gathered(pc), gate, ICE,

@@ -31,4 +31,5 @@ module.exports = {
     start: (fc) => { add(fc); return api; },
     FAMILY, FONT
 };
-const api = { family: FAMILY, loaded: () => !!face && face.status === 'loaded' };
+// src: for a page of ours that isn't this one (the overlay over the game, the OBS overlay)
+const api = { family: FAMILY, src: () => (FONT ? 'data:font/woff2;base64,' + FONT : ''), loaded: () => !!face && face.status === 'loaded' };

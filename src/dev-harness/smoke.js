@@ -140,10 +140,24 @@ async function check(br, base, page) {
     // Chromium 80 has no gap between flex items: anything counting on it looks right here and wrong in Fightcade
     const g = await c.send('Runtime.evaluate', { expression: `JSON.stringify([...new Set([...document.querySelectorAll('body *')].filter(e => { const s = getComputedStyle(e); return /flex/.test(s.display) && (parseFloat(s.columnGap) > 0 || parseFloat(s.rowGap) > 0); }).map(e => e.tagName + '#' + e.id + '.' + String(e.className).slice(0, 50)))].slice(0, 6))`, returnByValue: true });
     JSON.parse((g.result && g.result.value) || '[]').forEach(x => problems.push('gap on a flex box: ' + x));
+    // open a page again while the last one still fades out: that has to be a new page, not the one on its way out
+    const o = await c.send('Runtime.evaluate', { expression: `(() => { const ui = window.fightcord && fightcord.ui; if (!ui || !ui.page) return 'no pages';
+        const h = document.documentElement, still = h.classList.contains('fc-still'); h.classList.remove('fc-still');
+        const a = ui.page('smoke', { title: 'a' }); a.close(); const b = ui.page('smoke', { title: 'b' }), same = ui.page('smoke', {});
+        const r = a === b ? 'got the closing page back' : same !== b ? 'made a second page' : !b.el.isConnected ? 'not on screen' : '';
+        b.close(); if (still) h.classList.add('fc-still'); return r; })()`, returnByValue: true });
+    const again = o.result && o.result.result && o.result.result.value;
+    if (again) problems.push('opening a page again: ' + again);
     if (!d) problems.push('Fightcord core did not start');
     else {
         d.modules.filter(m => m.state === 'failed').forEach(m => problems.push('module failed: ' + m.id + ' - ' + (m.error || '').split('\n')[0]));
         d.errors.filter(e => e.level === 'error').forEach(e => problems.push('fightcord log: [' + e.scope + '] ' + e.text.split('\n')[0]));
+    }
+    // --eval <file>: run this in the page too and print what it says (for one-off checks)
+    if (args.includes('--eval')) {
+        const x = await c.send('Runtime.evaluate', { expression: fs.readFileSync(opt('eval', ''), 'utf8'), returnByValue: true, awaitPromise: true });
+        const q = x.result || {};
+        console.log(q.exceptionDetails ? 'eval failed: ' + (q.exceptionDetails.exception || {}).description : q.result && q.result.value);
     }
     c.close();
     await fetch(`http://127.0.0.1:${br.port}/json/close/${t.id}`).catch(() => {});

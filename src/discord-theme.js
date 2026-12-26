@@ -46,7 +46,7 @@ const DEFAULTS = {
 
 const N_ = (s) => s;          // translated where shown
 const PRESETS = { dark: N_('Dark'), ash: N_('Ash'), amoled: N_('Onyx'), classic: N_('Classic grey'), neon: N_('FightCord Neon'),
-    crt: N_('Arcade CRT'), strike: N_('3rd Strike'), tokyo: N_('Neon Tokyo'), oe: N_('Online Edition'), arena: N_('Arena'), custom: N_('Custom (theme editor)') };
+    crt: N_('Arcade CRT'), strike: N_('3rd Strike'), tokyo: N_('Neon Tokyo'), oe: N_('Online Edition'), arena: N_('Arena'), xmas: N_('Christmas'), custom: N_('Custom (theme editor)') };
 // fonts from Google Fonts (free, open licence), loaded only when picked
 const GFONTS = { "'Share Tech Mono', monospace": 'Share+Tech+Mono', "'Chakra Petch', sans-serif": 'Chakra+Petch:wght@400;500;600;700',
     "'Exo 2', sans-serif": 'Exo+2:wght@400;500;600;700' };
@@ -72,7 +72,10 @@ const LOOKS = {
         bg: { style: 'waves', intensity: 0.6 }, emuFont: 'orbitron', sw: ['#080616', '#0e0b1f', '#eb459e'] },
     // 3.11: made of your own copy of the game (own-art.js), so it's only offered once that's been read
     oe: { name: N_('Online Edition'), desc: N_('3rd Strike Online Edition’s own menus: concrete, yellow bars and its lettering'), preset: 'oe', accent: '#e2d51c', font: '',
-        bg: { style: 'off' }, emuFont: 'teko', sw: ['#0b0c0b', '#1c1d1b', '#e2d51c'], own: true }
+        bg: { style: 'off' }, emuFont: 'teko', sw: ['#0b0c0b', '#1c1d1b', '#e2d51c'], own: true },
+    // 4.4: the lights, the hat and the rest are in seasons.js. The accent stays gold: red is for losses and Decline
+    xmas: { name: N_('Christmas'), desc: N_('Pine green and candle gold, a string of lights, and snow behind the chat'), preset: 'xmas', accent: '#ffd27a', font: '',
+        bg: { style: 'snow', intensity: 0.55 }, emuFont: 'anton', sw: ['#0a1512', '#12241e', '#ffd27a'], season: true }
 };
 const FONTS = { '': 'Discord (gg sans)', "'Segoe UI', sans-serif": 'Segoe UI', "'Noto Sans', sans-serif": 'Noto Sans',
     "'Share Tech Mono', monospace": 'Share Tech Mono', "'Chakra Petch', sans-serif": 'Chakra Petch', "'Exo 2', sans-serif": 'Exo 2',
@@ -191,6 +194,13 @@ html.dc-theme.dc-preset-arena {
     --dc-hover: #1c2331; --dc-select: #232c3d; --dc-active: #2a3448; --dc-float: #0a0d12;
     --dc-divider: #252e3e; --dc-text: #dce3ee; --dc-head: #f4f7fb; --dc-muted: #8a96aa; --dc-faint: #5e6a7e;
     --dc-icon: #a9b4c6; --dc-btn: #232c3d; --dc-btn-h: #2e3950; --dc-link: #5cc8ff; --dc-red: #ff3d5a;
+}
+html.dc-theme.dc-preset-xmas {
+    /* Christmas (4.4): pine at night, snow-white text, candle gold */
+    --dc-bg: #12241e; --dc-bg2: #0f1e19; --dc-bg3: #0a1512; --dc-input: #1a322a; --dc-input-edge: #264439;
+    --dc-hover: #172c25; --dc-select: #1e3a30; --dc-active: #264a3d; --dc-float: #07100d;
+    --dc-divider: #203a31; --dc-text: #e6efe8; --dc-head: #fffdf6; --dc-muted: #93ab9f; --dc-faint: #6a8377;
+    --dc-icon: #b3c7bb; --dc-btn: #1f3b31; --dc-btn-h: #2a4e41; --dc-link: #8fd3ff; --dc-red: #ff4d5e;
 }
 /* FC's own theme variables -- beats #app.theme-xxx on specificity. They point at
    the palette, so a preset or accent change reaches FC's own parts too. */
@@ -526,18 +536,18 @@ html.dc-layout .chatInput .notificationsHelpersWrapper { left: 16px !important; 
 html.dc-layout .chatInput .notificationsHelpersWrapper .notificationsHelpersItem {
     justify-content: space-between !important; padding: 5px 14px 9px !important; margin-bottom: -4px;
     border-radius: var(--fc-r2) var(--fc-r2) 0 0; box-shadow: none !important; text-transform: none !important; letter-spacing: 0;
-    font: 600 var(--fc-fs-ui)/18px var(--dc-font, inherit) !important; color: #fff !important; background: var(--fc-accent, #5865f2) !important; }
+    font: 600 var(--fc-fs-ui)/18px var(--dc-font, inherit) !important; color: var(--fc-on-accent, #fff) !important; background: var(--fc-accent, #5865f2) !important; }
 html.dc-layout .chatInput .notificationsHelpersWrapper .notificationsHelpersItem + .notificationsHelpersItem { border-radius: 0; }
-html.dc-layout .chatInput .notificationsHelpersWrapper .notificationsHelpersItem.mention { background: var(--fc-danger) !important; }
-html.dc-layout .chatInput .notificationsHelpersWrapper .notificationsHelpersItem.challenge { background: var(--fc-success) !important; }
+html.dc-layout .chatInput .notificationsHelpersWrapper .notificationsHelpersItem.mention { background: var(--fc-danger) !important; color: #fff !important; }
+html.dc-layout .chatInput .notificationsHelpersWrapper .notificationsHelpersItem.challenge { background: var(--fc-success) !important; color: #fff !important; }
 html.dc-layout .chatInput .notificationsHelpersWrapper .notificationsHelpersItem .title {
-    width: auto !important; flex: 1 1 auto; margin: 0 !important; text-align: left !important; color: #fff !important;
+    width: auto !important; flex: 1 1 auto; margin: 0 !important; text-align: left !important; color: inherit !important;
     overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 html.dc-layout .chatInput .notificationsHelpersWrapper .notificationsHelpersItem .options {
     width: auto !important; flex: none; display: flex; align-items: center; margin-left: 12px; font-size: var(--fc-fs-ui) !important; text-align: right !important; }
 html.dc-layout .chatInput .notificationsHelpersWrapper .notificationsHelpersItem .options > * + * { margin-left: 16px !important; }
-html.dc-layout .chatInput .notificationsHelpersWrapper .notificationsHelpersItem .options > * { margin: 0 !important; color: rgba(255,255,255,.85) !important; cursor: pointer; }
-html.dc-layout .chatInput .notificationsHelpersWrapper .notificationsHelpersItem .options > *:hover { color: #fff !important; text-decoration: underline; }
+html.dc-layout .chatInput .notificationsHelpersWrapper .notificationsHelpersItem .options > * { margin: 0 !important; color: inherit !important; opacity: .85; cursor: pointer; }
+html.dc-layout .chatInput .notificationsHelpersWrapper .notificationsHelpersItem .options > *:hover { opacity: 1; text-decoration: underline; }
 
 /* ============================== member list ============================== */
 html.dc-layout .usersListToolbar,
@@ -1594,6 +1604,8 @@ function lookCard(k) {
 function applyLook(k, all) {
     const L = LOOKS[k];
     if (!L) return;
+    // a Look for a season: keep what you had, so it can come back
+    if (L.season) { const s = fc.modules.get('seasons'); if (s && s.remember) s.remember(); }
     config.enabled = true;
     config.preset = L.preset;
     config.accent = L.accent;
@@ -1817,10 +1829,12 @@ const api = {
     looks: () => Object.keys(LOOKS).filter(offered).reduce((o, k) => { o[k] = LOOKS[k]; return o; }, {}),
     applyLook: (k, all) => applyLook(k, all),
     swatches: () => Object.assign({}, SWATCHES),
-    theme: () => ({ enabled: config.enabled, preset: config.preset, accent: config.accent, font: config.font }),
+    // gfont: the font's name at Google Fonts, for a page of ours that isn't this one (the OBS overlay)
+    theme: () => ({ enabled: config.enabled, preset: config.preset, accent: config.accent, font: config.font, gfont: GFONTS[config.font] || '' }),
     setTheme(t) {
         if (t.preset && PRESETS[t.preset]) config.preset = t.preset;
         if (t.accent && hexRgb(t.accent)) config.accent = String(t.accent).toLowerCase();
+        if (typeof t.font === 'string' && FONTS[t.font]) config.font = t.font;
         if (t.enabled != null) config.enabled = !!t.enabled;
         store.save();
         refresh();

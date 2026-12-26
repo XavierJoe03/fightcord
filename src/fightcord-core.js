@@ -1776,11 +1776,36 @@ const iniWithOverlayFiles = (text) => {
     const re = /^([ \t]*bVidSaveOverlayFiles[ \t]+)0([ \t\r]*)$/m;
     return re.test(t) ? t.replace(re, (m, a, b) => a + '1' + b) : null;
 };
+// 4.4: "If non-zero, use borderless windowed for fullscreen": the emulator's usual fullscreen takes the whole
+// screen for itself, and nothing can be drawn over it. -> true | false | null (no such line)
+const iniBorderless = (text) => { const m = /^[ \t]*bVidDX9WinFullscreen[ \t]+(\d+)[ \t\r]*$/m.exec(String(text || '')); return m ? m[1] !== '0' : null; };
+// -> the new text, or null when there's nothing to change
+const iniWithBorderless = (text, on) => {
+    const t = String(text || ''), is = iniBorderless(t);
+    return is === null || is === !!on ? null : t.replace(/^([ \t]*bVidDX9WinFullscreen[ \t]+)\d+([ \t\r]*)$/m, (m, a, b) => a + (on ? '1' : '0') + b);
+};
 const emuIni = () => path.resolve(DIR, '..', '..', '..', '..', '..', 'emulator', 'fbneo', 'config', 'fcadefbneo.ini');
 const emu = {
     dir: emuDir,
     iniMutesChat,
     iniWithOverlayFiles,
+    iniBorderless,
+    iniWithBorderless,
+    // is the emulator's fullscreen borderless? -> Promise<true | false | null (can't tell)>
+    borderless: () => new Promise((resolve) => { fs.readFile(emuIni(), 'latin1', (e, text) => resolve(e ? null : iniBorderless(text))); }),
+    // switch it -> Promise<'done' | 'same' | 'busy' (emulator open: it writes its old settings back on exit) | 'none'>.
+    // Only that one line changes
+    setBorderless(on) {
+        return emu.running(true).then((busy) => new Promise((resolve) => {
+            fs.readFile(emuIni(), 'latin1', (e, text) => {
+                if (e || iniBorderless(text) === null) { resolve('none'); return; }
+                const next = iniWithBorderless(text, on);
+                if (next == null) { resolve('same'); return; }
+                if (busy !== false) { resolve('busy'); return; }
+                fs.writeFile(emuIni(), next, 'latin1', (e2) => resolve(e2 ? 'none' : 'done'));
+            });
+        }));
+    },
     // turn the match files on -> Promise<'on' (already) | 'done' | 'busy' (emulator open: it would write
     // its old settings back on exit) | 'none' (no ini / no such line)>. Only that one line changes.
     overlayFilesOn() {
@@ -2778,8 +2803,9 @@ const ui = {
     page(id, o) {
         ensureStyle();
         const p = o || {};
-        const existing = document.getElementById('fcPage-' + id);
-        if (existing && existing.__fcPage) { existing.__fcPage.refresh(); return existing.__fcPage; }
+        // (a page that's fading out still has its id: that one is on its way out, make a new one)
+        const existing = [...document.querySelectorAll('.fc-page')].find(x => x.id === 'fcPage-' + id && x.__fcPage);
+        if (existing) { existing.__fcPage.refresh(); return existing.__fcPage; }
         const el = document.createElement('div');
         el.id = 'fcPage-' + id;
         // bare: the page draws its own header (the title is still there to read, for the window's title bar)
@@ -2797,6 +2823,7 @@ const ui = {
             close() {
                 if (closed) return;
                 closed = true;
+                el.__fcPage = null;
                 unlayer();
                 animateOut(el);
                 if (p.onClose) p.onClose();

@@ -143,6 +143,7 @@ function cardHtml(r, set, row) {
         (r.replay ? fc.ui.btn('Watch replay', { size: 'sm', icon: 'play', attrs: 'data-rc="replay"' }) : '') +
         (cs ? fc.ui.btn('Rematch', { size: 'sm', kind: 'sec', icon: 'swords', disabled: !cs.ok, title: cs.ok ? T('Challenge {name} again', { name: r.opp }) : T(cs.why), attrs: 'data-rc="rematch"' }) : '') +
         (r.quark && mod('saved-replays') ? (kept => fc.ui.btn(kept ? 'Saved' : 'Save', { size: 'sm', kind: 'ghost', icon: 'star', cls: kept ? 'fcrcKept' : '', title: kept ? 'Remove from saved replays' : 'Save this replay', attrs: 'data-rc="save"' }))(mod('saved-replays').has(r.quark)) : '') +
+        (r.quark && mod('set-review') && mod('set-review').has(r.quark) ? fc.ui.btn('Review', { size: 'sm', kind: 'ghost', icon: 'chart', title: 'Set review', attrs: 'data-rc="review"' }) : '') +
         (r.replay ? fc.ui.btn('Copy link', { size: 'sm', kind: 'ghost', icon: 'copy', attrs: 'data-rc="copy"' }) : '') +
         `</div></div>`;
 }
@@ -175,7 +176,8 @@ function paintRow(row, now) {
     }
     const set = setFor(fc.history.all(), r.data, now);
     const kept = mod('saved-replays');
-    const key = (set ? [set.quark, set.myChar, set.oppChar, set.mine, set.theirs].join('|') : '') + (kept && kept.has(r.data.quark) ? '|kept' : '');
+    const rev = mod('set-review');
+    const key = (set ? [set.quark, set.myChar, set.oppChar, set.mine, set.theirs].join('|') : '') + (kept && kept.has(r.data.quark) ? '|kept' : '') + (rev && rev.has(r.data.quark) ? '|review' : '');
     let card = row.querySelector(':scope > .fcrc');
     if (card && r.key === key) { row.classList.add('fcrc-on'); return; }
     // the set is written a moment after this line arrives: look again for half a minute
@@ -215,6 +217,7 @@ function onClick(e) {
     const what = b.dataset.rc;
     const label = (t) => { b.lastChild.textContent = t; };
     if (what === 'replay') { try { window.open(r.replay, '_blank'); } catch (err) { /* blocked */ } }
+    else if (what === 'review') { const sr = mod('set-review'); if (sr) sr.open(r.quark); }
     else if (what === 'copy') { label(fc.ui.copy(r.replay) ? T('Copied') : T('Copy failed')); setTimeout(() => label(T('Copy link')), 1500); }
     else if (what === 'save') {
         const sr = mod('saved-replays');
@@ -326,6 +329,7 @@ function start(f) {
     fc.watch(paint, { selector: '.chatContent .messageWrapper.endgame, .chatContent .fcrc' });
     fc.on('match:end', () => setTimeout(paint, 300));
     fc.on('saved-replays:changed', () => paint());
+    fc.on('set-review:changed', () => paint());
     fc.tick(paint, 3000);
     return api;
 }

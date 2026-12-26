@@ -62,6 +62,90 @@ const SCENES = [
         const opp = Object.keys(fightcord.app.users()).filter(n => !fightcord.app.isMe(n) && !fightcord.app.playing(n))[5];
         fightcord.history.add({ opp, quark: '1793300094615-4244', at: Date.now() - 5000, rom: 'sfiii3nr1', channel: fightcord.app.activeChannelId(), myChar: 'Ken', oppChar: 'Chun-Li', mine: 3, theirs: 1, ft: 3, result: 'won', ranked: true, eloStart: 1488, eloEnd: 1503 });
         await sleep(1200);` },
+    // 4.4: the overlay over the game, on a plain stand-in for the picture (its page as the see-through window has it)
+    ...[['all', 1200, 900, ``, `null`], ['right', 1200, 900, `cfg.side = 'right';`, `null`], ['small', 640, 480, `cfg.msgText = true;`, `null`],
+        ['states', 1200, 900, ``, `[{ id: 'a', k: 'voice', p: [{ t: 'Muted', i: 'micOff', bad: 1 }, { t: 'RinTohsaka_the_very_long_name', on: 1 }, { t: 'リュウ', on: 1 }] }, { id: 'b', k: 'line', i: 'mic', t: 'Ken wants to talk', s: 'Ctrl+Shift+M to join' }, { id: 'c', k: 'line', i: 'check', t: 'Goal done', n: '10 Parries' }, { id: 'd', k: 'line', i: 'sword', t: 'Chun challenges you' }, { id: 'e', k: 'line', i: 'chat', t: 'Message from <b>x</b>', s: 'a long message that has to be cut off somewhere before it covers the whole game picture' }]`]]
+        .map(([k, w, h, before, rows]) => ({ name: 'overlay-' + k, snap: CHANNEL, run: `
+        for (let i = 0; i < 100 && !fightcord.modules.get('fightcord'); i++) await sleep(100);
+        const cfg = fightcord.config('game-overlay').data; ['voice', 'goals', 'callouts', 'messages'].forEach(k => { cfg[k] = true; }); ${before}
+        const bg = document.createElement('div'); bg.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483600;background:#000';
+        bg.innerHTML = '<div style="position:absolute;left:0;top:0;width:${w}px;height:${h}px;background:linear-gradient(#5f7f9a 0 62%,#7d6a52 62%)"><div style="position:absolute;left:6%;right:6%;top:5%;height:5%;background:#e5c33c"></div><div style="position:absolute;left:4%;right:4%;top:91%;height:5%;background:#3aa0d8"></div><div style="position:absolute;left:22%;top:42%;width:12%;height:44%;background:#2d3a55"></div><div style="position:absolute;right:22%;top:42%;width:12%;height:44%;background:#6b2f3a"></div></div>';
+        const f = document.createElement('iframe'); f.style.cssText = 'position:absolute;left:0;top:0;width:${w}px;height:${h}px;border:0'; bg.appendChild(f); document.body.appendChild(bg);
+        await new Promise(r => { f.onload = r; f.srcdoc = fightcord.modules.get('emu-window').page(); });
+        f.contentWindow.__set('font', fightcord.modules.get('display-font').src());
+        f.contentWindow.__set('stack', fightcord.modules.get('game-overlay')._state(${rows}, ${w}, ${h})); await sleep(900);` })),
+    ...[['settings', 'appearance', 'game-overlay', `const g = fightcord.config('game-overlay'); g.data.voice = g.data.messages = true; g.save();`], ['obs', 'streamer', 'streamer-overlay', `const S = fightcord.modules.get('streamer')._config; S.overlay = true; S.setStats = true;`]]
+        .map(([k, sec, block, before]) => ({ name: 'overlay-' + k, snap: CHANNEL, q: 'win=1', wait: 7000, run: `
+        for (let i = 0; i < 100 && !fightcord.modules.get('fightcord'); i++) await sleep(100);
+        ${before} fightcord.modules.get('fightcord').open('${sec}'); await sleep(700); fightcord.settings.refresh('${block}'); await sleep(300);
+        const b = document.querySelector('.fcordContent [data-block="${block}"], .fcordContent #${block}, [data-set="${block}"]') || [...document.querySelectorAll('.fcordContent .fc-set')].find(x => /Overlay over the game|OBS overlay/.test(x.textContent));
+        if (b) b.scrollIntoView({ block: 'start' }); await sleep(600); const e = document.querySelector('.fcordContent'); if ('${k}' === 'obs') { e.scrollTop = 1e5; await sleep(300); }` })),
+    // 4.4: the OBS overlay as OBS gets it, on a checkered stand-in for the stream: your Look, another Look, the set stats, the original one
+    ...[['play', ``, ``], ['tokyo', `fightcord.modules.get('discord-theme').applyLook('tokyo'); cfg.size = 'l'; cfg.corner = 'br'; await sleep(3500);`, ``], ['xmas', `fightcord.modules.get('discord-theme').applyLook('xmas'); await sleep(3500);`, ``],
+        ['stats', `S._preview();`, ``], ['part', `S._preview(); cfg.corner = 'tr'; cfg.size = 's';`, `st.stats.note = 'Some rounds weren’t counted'; st.stats.opp = 'A_really_long_opponent_name_here';`], ['old', `cfg.look = false;`, ``], ['oldstats', `cfg.look = false; S._preview();`, ``]]
+        .map(([k, before, after]) => ({ name: 'obs-' + k, snap: CHANNEL, wait: 6000, run: `
+        for (let i = 0; i < 100 && !fightcord.modules.get('fightcord'); i++) await sleep(100);
+        const S = fightcord.modules.get('streamer'), cfg = S._config; ${before}
+        const st = Object.assign(S._state(), { playing: true, game: 'Street Fighter III 3rd Strike', ft: 5, score: { mine: 3, theirs: 2 }, session: { w: 5, l: 2 } });
+        st.labels.ft = 'First to 5'; st.me = { name: 'TurtleTime', rank: 'D', char: 'Ken' }; st.opp = { name: 'JabKid52', rank: 'B', char: 'Chun-Li' }; ${after}
+        const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;left:0;top:0;width:800px;height:240px;border:0;z-index:2147483600;background:repeating-conic-gradient(#46505f 0 25%,#6b7788 0 50%) 0 0/40px 40px';
+        const bg = document.createElement('div'); bg.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483500;background:#000'; document.body.appendChild(bg); document.body.appendChild(f);
+        const font = fightcord.modules.get('display-font').src();
+        await new Promise(r => { f.onload = r; f.srcdoc = S._html().replace('url(font.woff2)', 'url(' + font + ')').replace('<script>', '<script>window.fetch=function(){return Promise.resolve({json:function(){return ' + JSON.stringify(st).replace(/</g, '\\\\u003c') + '}})};'); });
+        await sleep(1500);` })),
+    // 4.4: the 3rd Strike set review: offered, there on the panel, open (whole and with rounds missing), in Settings
+    ...[['offer', `st.data.on = false;`, ``], ['panel', `st.data.on = true;`, ``], ['open', `st.data.on = true;`, `C.open(q);`], ['part', `st.data.on = true; mine.splice(3, 1); part = true;`, `C.open(q);`],
+        ['settings', `st.data.on = true;`, `C.turnOn(); fightcord.modules.get('fightcord').open('goals'); await sleep(400); fightcord.modules.get('set-review').turnOn();`], ['stats', `st.data.on = true;`, `fightcord.modules.get('stats').open({}); await sleep(500); document.querySelector('#fcsStats [data-review]').scrollIntoView({ block: 'center' });`]].map(([k, before, after]) => ({ name: 'review-' + k, snap: CHANNEL, wait: 6000, run: `
+        const opp = Object.keys(fightcord.app.users()).filter(n => !fightcord.app.isMe(n) && !fightcord.app.playing(n))[5];
+        for (let i = 0; i < 100 && !fightcord.modules.get('fightcord'); i++) await sleep(100);
+        const C = fightcord.modules.get('set-review'), st = fightcord.config('set-review'), kp = fightcord.config('set-reviews'), q = '1793300094615-4244', now = Date.now();
+
+        const R = (a, b, p, s, tp, ts, x) => [a, b, 2100, 1, p, 0, s, x || 0, tp, tp > 2 ? 1 : 0, ts, 0];
+        const mine = [R(70, 0, 2, 1, 1, 0), R(0, 35, 1, 0, 3, 1), R(22, 0, 4, 1, 0, 1), R(0, 90, 0, 0, 2, 1), R(0, 12, 1, 1, 1, 1), R(160, 0, 3, 1, 0, 0, 1), R(48, 0, 2, 0, 1, 1), R(96, 0, 1, 1, 0, 0), R(9, 0, 5, 1, 2, 1)];
+        fightcord.modules.get('fight-stats').supported = true; let part = false;
+        kp.data.list = [1, 2, 3, 4, 5, 6].map(i => ({ q: 'old' + i, at: now - i * 864e5, r: mine.slice(0, 4) }));
+        ${before}
+        if (part) kp.data.list.length = 0;
+        if (${JSON.stringify(k)} !== 'offer') kp.data.list.unshift({ q, at: now, r: mine });
+        fightcord.history.add({ opp, quark: q, at: now - 5000, rom: 'sfiii3nr1', channel: fightcord.app.activeChannelId(), myChar: 'Ken', oppChar: 'Chun-Li', mine: 3, theirs: 1, ft: 3, result: 'won', ranked: true, eloStart: 1488, eloEnd: 1503 });
+        await sleep(1200); ${after} await sleep(900);` })),
+    // 4.4: New Year: the last minutes, the last seconds, the fireworks, and the switches
+    ...[['pill', `S._at(new Date(2027, 0, 1).getTime() - 222000);`], ['last', `S._at(new Date(2027, 0, 1).getTime() - 7500);`], ['show', `S._show(2027); await sleep(2600);`], ['settings', `fightcord.modules.get('fightcord').open('appearance'); await sleep(500); const b = [...document.querySelectorAll('.fc-set-title, h3, h4, b')].find(e => /Christmas and New Year/.test(e.textContent)); if (b) b.scrollIntoView({ block: 'center' });`],
+        ['goal', `fightcord.modules.get('celebrations')._show({ kind: 'goal', goal: { type: 'wins', target: 5 } });`],
+        ['win', `fightcord.modules.get('celebrations')._show({ kind: 'newyear', year: 2027, opp: 'Fuzzy_Kid' });`]].map(([k, go]) => ({ name: 'ny-' + k, snap: CHANNEL, wait: 6000, run: `
+        for (let i = 0; i < 100 && !fightcord.modules.get('fightcord'); i++) await sleep(100);
+        const S = fightcord.modules.get('seasons'); ${go} await sleep(700);` })),
+    ...[['small', 1024, 700, ''], ['cards', 1440, 900, `fightcord.modules.get('fightcord').open('appearance'); await sleep(600); const c = document.querySelector('.dcLook[data-look="xmas"]'); if (c) c.scrollIntoView({ block: 'center' });`],
+        ['hub', 1440, 900, `fightcord.modules.get('stats').open && fightcord.modules.get('stats').open();`], ['slim', 1440, 900, `const b = fightcord.config('channel-banner'); b.data.slim = true; b.save(); await sleep(1500);`]].map(([k, w, h, go]) => ({ name: 'xmas-' + k, snap: CHANNEL, w, h, wait: 6000, run: `
+        for (let i = 0; i < 100 && !fightcord.modules.get('fightcord'); i++) await sleep(100);
+        fightcord.modules.get('discord-theme').applyLook('xmas', true); await sleep(1500); ${go} await sleep(1200);` })),
+    { name: 'ny-small', snap: CHANNEL, w: 1024, h: 700, wait: 6000, run: `
+        for (let i = 0; i < 100 && !fightcord.modules.get('fightcord'); i++) await sleep(100);
+        fightcord.modules.get('seasons')._show(2027); await sleep(2200);` },
+    // 4.4: the seasons for real: offer -> on -> back again, then the last second of the year -> the fireworks, once
+    { name: 'season-flow', snap: CHANNEL, wait: 6000, run: `
+        for (let i = 0; i < 100 && !fightcord.modules.get('fightcord'); i++) await sleep(100);
+        const S = fightcord.modules.get('seasons'), th = fightcord.modules.get('discord-theme'), bg = fightcord.modules.get('backgrounds'), es = fightcord.modules.get('emu-skin'), log = [];
+        const now = () => [th.theme().preset, th.theme().accent, bg._config.style, es && es._config.fontChoice].join(' ');
+        const was = now(); log.push('before: ' + was);
+        S._offer(new Date(2026, 11, 25).getTime()); await sleep(300);
+        const btn = (t) => [...document.querySelectorAll('.fc-toast .fc-btn')].find(b => b.textContent.trim() === t);
+        log.push('offered: ' + !!btn('Put it on')); btn('Put it on').click(); await sleep(400); log.push('on: ' + now());
+        S._offer(new Date(2026, 11, 26).getTime()); await sleep(200); log.push('asked again: ' + !!btn('Put it on'));
+        S._offer(new Date(2027, 0, 8).getTime()); await sleep(300); log.push('offered back: ' + !!btn('Put it back')); btn('Put it back').click(); await sleep(400);
+        log.push('after: ' + now() + ' same: ' + (now() === was));
+        document.hasFocus = () => true;
+        S._at(new Date(2027, 0, 1).getTime() - 2500); await sleep(300); log.push('counting: ' + (document.getElementById('fcnyPill') || {}).textContent);
+        await sleep(4200); log.push('fireworks: ' + !!document.getElementById('fcNewYear') + ' pill gone: ' + !document.getElementById('fcnyPill'));
+        const say = document.querySelector('[data-act="ny-say"]'); if (say) say.click(); await sleep(700);
+        log.push('closed: ' + !document.getElementById('fcNewYear') + ' box: ' + fightcord.app.chatInput().value);
+        await sleep(2500); log.push('again: ' + !!document.getElementById('fcNewYear'));
+        const d = document.createElement('pre'); d.style.cssText = 'position:fixed;z-index:2147483647;left:340px;top:90px;padding:16px;background:#000;color:#fff;font:16px/1.6 monospace'; d.textContent = log.join('\\n'); document.body.appendChild(d);` },
+    // 4.4: the mic test, before and after hearing yourself
+    ...['quiet', 'ok'].map(k => ({ name: 'mic-' + k, snap: CHANNEL, run: `
+        for (let i = 0; i < 100 && !fightcord.modules.get('fightcord'); i++) await sleep(100);
+        const V = fightcord.modules.get('voice'); fightcord.config('voice').data.enabled = true;
+        V._demoTest(${JSON.stringify(k)}); fightcord.modules.get('fightcord').open('voice'); await sleep(900);` })),
     { name: 'l4-switcher', snap: CHANNEL, wait: 6000, run: `
         const sw = fightcord.modules.get('switcher'); sw.open(); await sleep(400); sw._type('ki'); await sleep(300);
         document.querySelector('#fcSwitch input').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); await sleep(300);` },
@@ -203,7 +287,7 @@ const SCENES = [
         await sleep(600);` },
     { name: 'welcome', snap: CHANNEL, run: `fightcord.modules.get('welcome').open(0); await sleep(1000);` },
     // the website (fightcord-site): Looks, voice chat, the game hub, the VS screen, the emulator bar, the visualizer
-    ...['arena', 'dark', 'ash', 'onyx', 'neon', 'crt', 'strike', 'tokyo'].map(k => ({ name: 'look-' + k, snap: CHANNEL, wait: 7000, run: `
+    ...['arena', 'dark', 'ash', 'onyx', 'neon', 'crt', 'strike', 'tokyo', 'xmas'].map(k => ({ name: 'look-' + k, snap: CHANNEL, wait: 7000, run: `
         __sim.music();
         fightcord.modules.get('discord-theme').applyLook('${k}', true);
         await sleep(3500);` })),
@@ -376,7 +460,9 @@ const SCENES = [
             lines: [fightcord.t('Tonight') + ' 5–2'], rematch: { opp, ft: 3 } }); await sleep(3400);`],
         ['set-after', `fightcord.history.add({ opp, quark: '1793300094615-4244', at: Date.now() - 5000, rom: 'sfiii3nr1', channel: ch.id, myChar: 'Akuma', oppChar: 'Ken', mine: 3, theirs: 1, ft: 3, result: 'won', ranked: true, eloStart: 1488, eloEnd: 1503 }); __sim.elo(null, 1503, false); await sleep(1500);
             mark('rematch', '[data-act="l4-rematch"]');`]
-    ].map(([name, go]) => ({ name, snap: CHANNEL, wait: 7000, run: `
+    // xset-*: the same four in the Christmas Look (the site in December)
+    ].flatMap(([name, go]) => [[name, go, ''], ['x' + name, go, `fightcord.modules.get('discord-theme').applyLook('xmas', true); await sleep(2500);`]]).map(([name, go, look]) => ({ name, snap: CHANNEL, wait: 7000, run: `
+        ${look}
         const me = fightcord.app.me(), users = fightcord.app.users(), G = (w, m, t) => ({ w, m, t });
         const opp = Object.keys(users).filter(n => !fightcord.app.isMe(n) && !fightcord.app.playing(n))[5];
         const ch = { id: fightcord.app.activeChannelId(), name: fightcord.app.activeChannel().name };
