@@ -41,12 +41,16 @@ test('fc.emu reads <Fightcade>/emulator/fbneo/fightcade and checks the quark', (
     const dir = path.join(root, 'emulator', 'fbneo', 'fightcade');
     fs.mkdirSync(dir, { recursive: true });
     Object.keys(RAW).forEach(k => fs.writeFileSync(path.join(dir, k + '.txt'), RAW[k]));
+    fs.utimesSync(path.join(dir, 'p2character.txt'), 1700000000, 1700000000);
     core._test.setDir(path.join(root, 'fc2-electron', 'resources', 'app', 'inject', 'fightcord'));
     try {
         assert.equal(emu.dir(), dir);
         assert.equal(emu.match('1791217087358-7474').p1.char, 'Akuma');
         assert.equal(emu.match('1791217087358-7474.0').p2.score, 0);
         assert.equal(emu.match('other-quark'), null);
+        const m = emu.match();
+        assert.equal(m.p2.charAt, 1700000000000, 'an old character file shows its age');
+        assert.ok(m.at > m.p2.charAt && m.p1.charAt > m.p2.charAt);
     } finally {
         fs.rmSync(root, { recursive: true, force: true });
     }

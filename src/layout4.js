@@ -332,7 +332,7 @@ function onClick(e) {
     if (act === 'find') { const fm = mod('find-match'); if (fm && fm.open) fm.open(a); return; }
     if (act === 'l4-cancel') { const mm = mod('matchmaking'); if (mm && mm.cancel) mm.cancel(); setTimeout(render, 50); return; }
     if (act === 'goals') { const g = mod('goals'); if (g && g.openPop) g.openPop(a); return; }
-    if (act === 'watch') { const u = a.dataset.url; if (u) { if (window.__fcdOpenUri) window.__fcdOpenUri(u); else location.assign(u); } return; }
+    if (act === 'watch') { const u = a.dataset.url; if (u) fc.app.openUri(u); return; }
     if (act === 'unpin') { scoutPick = ''; scoutWhy = ''; render(); return; }
     if (act === 'who') { scoutPick = who; scoutWhy = 'pick'; render(); const s = sec('scout'); if (s) s.scrollIntoView({ block: 'nearest' }); return; }
     if (act === 'card' || act === 'l4-card') { const sc = mod('scout'); if (sc && sc.openCard && who) sc.openCard(who, a.getBoundingClientRect(), 'left'); return; }

@@ -766,7 +766,7 @@ function profileHtml(pk) {
     const st = statusFor(pk, name);
     const p = P();
     const banner = (p && p.bannerFor && p.bannerFor(name)) || fc.ui.cardBanner('', fc.data.hashColor(name));
-    const prof = p && p.profileHtml ? p.profileHtml(name, { status: true }) : '';
+    const prof = p && p.profileHtml ? p.profileHtml(name, { status: true, dev: false }) : '';
     const warn = warning(pk);
     const rel = f ? T('Friends since {date}', { date: new Date(f.since).toLocaleDateString(fc.t.locale ? fc.t.locale() : undefined, { year: 'numeric', month: 'short', day: 'numeric' }) })
         : find(cfg.out, pk) ? T('Friend request sent') : T('Not friends');

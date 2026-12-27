@@ -95,8 +95,8 @@ function ownerOf(row) {
     const t = el && el.firstChild && el.firstChild.nodeType === 3 ? el.firstChild.textContent : el ? el.getAttribute('title') || '' : '';
     return String(t || '').trim();
 }
-function stampOwners() {
-    document.querySelectorAll('.chatContent .messageWrapper.chat, .userItem').forEach(row => {
+function stampOwners(rows) {
+    document.querySelectorAll(rows ? '.chatContent .messageWrapper.chat, .userItem' : '.chatContent .messageWrapper.chat').forEach(row => {
         if (row.hasAttribute('data-current-user') && !row.hasAttribute('data-fcown')) return;
         const n = ownerOf(row);
         if (!n) { if (row.hasAttribute('data-fcown')) { row.removeAttribute('data-current-user'); row.removeAttribute('data-fcown'); } return; }
@@ -139,9 +139,10 @@ function swapImg(img, name) {
     }
 }
 
-function paint() {
+// rows: the member list too (hundreds of players: only when something changed in there, see start)
+function paint(rows) {
     if (typeof document === 'undefined' || !P()) return;
-    stampOwners();
+    stampOwners(rows);
     const map = hashMap();
     // what Fightcord draws (it knows whose)
     document.querySelectorAll('.fc-avatar[data-av]').forEach(el => {
@@ -154,15 +155,21 @@ function paint() {
     // 3.9: names in Fightcade's chat and member list (each player looked up once per paint)
     const seenNs = new Map();
     document.querySelectorAll('[data-current-user]').forEach(row => {
+        if (!rows && row.classList.contains('userItem')) return;
         const el = rowName(row);
         if (!el) return;
         const n = row.getAttribute('data-current-user');
         if (!seenNs.has(n)) { const l = look(n); seenNs.set(n, l && l.ns); }
         setName(el, seenNs.get(n));
+        // 4.5: the Dev mark after the name (CSS only: Fightcade draws this row); the member list has its own
+        if (row.classList.contains('messageWrapper')) {
+            const p = P(), dev = p && p.isDev && p.isDev(n) ? fc.t('Dev') : '';
+            if ((el.getAttribute('data-fcdev') || '') !== dev) { if (dev) el.setAttribute('data-fcdev', dev); else el.removeAttribute('data-fcdev'); }
+        }
     });
     // what Fightcade draws: its chat, lists and profile pictures
     document.querySelectorAll('img[src*="gravatar.com/avatar/"], img.fclkSwapped').forEach(img => {
-        if (img.closest('.fc-avatar')) return;
+        if (img.closest(rows ? '.fc-avatar' : '.fc-avatar, .userItem')) return;
         // whose: Fightcade marks its chat messages and member rows with the name; else from the picture
         const src = img.getAttribute('src') || '';
         const who = img.closest('[data-current-user]');
@@ -227,6 +234,9 @@ function onOut(e) { if (playing && !(e.relatedTarget && playing.contains(e.relat
 // a frame: a ring a little bigger than the avatar (a mask cuts the middle out), drawn over its edge
 const RING = (bg, glow) => `background: ${bg};${glow ? ` filter: drop-shadow(0 0 3px ${glow});` : ''}`;
 const CSS = `
+[data-fcdev]::after { content: attr(data-fcdev); display: inline-block; height: 15px; padding: 0 5px; margin-left: 6px; border-radius: var(--fc-r1); vertical-align: 1px;
+    background: var(--fc-s4); color: var(--fc-head); -webkit-text-fill-color: var(--fc-head); font: 700 var(--fc-fs-2xs)/15px var(--fc-font); text-shadow: none; box-shadow: inset 0 0 0 1px var(--fc-accent); }
+html.fc-st-names [data-fcdev]::after { display: none; }
 [data-fcfr] { position: relative; overflow: visible !important; }
 [data-fcfr]::after { content: ''; position: absolute; top: -13%; left: -13%; right: -13%; bottom: -13%; border-radius: 50%; pointer-events: none; z-index: 2;
     -webkit-mask: radial-gradient(circle closest-side, transparent 74%, #000 75.5%, #000 98%, transparent 100%); }
@@ -281,11 +291,13 @@ function start(f) {
         fc.own(() => { document.removeEventListener('mouseover', onOver, true); document.removeEventListener('mouseout', onOut, true); });
     }
     let t = 0;
-    const soon = () => { clearTimeout(t); t = setTimeout(paint, 60); };
+    const soon = () => { clearTimeout(t); t = setTimeout(() => paint(true), 60); };
     fc.on('presence:profile', soon);
     fc.on('presence:changed', soon);
-    fc.watch(paint, { selector: 'img[src*="gravatar.com/avatar/"], .fc-avatar[data-av], .fc-ch[data-fclook], .chatContent .messageWrapper, .userItem' });
-    fc.tick(paint, 5000);
+    let listAt = false;                                      // (both watchers can be due at once: then one full paint)
+    fc.watch(() => { listAt = true; paint(true); setTimeout(() => { listAt = false; }, 0); }, { selector: '.userItem', within: '.usersListWrapper' });
+    fc.watch(() => { if (!listAt) paint(false); }, { selector: 'img[src*="gravatar.com/avatar/"], .fc-avatar[data-av], .fc-ch[data-fclook], .chatContent .messageWrapper, .userItem' });
+    fc.tick(() => paint(true), 5000);
     return api;
 }
 
@@ -298,6 +310,6 @@ const api = {
     frameNames: () => Object.assign({}, FRAME_NAMES),
     nameStyles: () => Object.assign({}, NAME_STYLES),
     themes: () => THEMES.map(x => x.slice()),
-    refresh: () => paint()
+    refresh: () => paint(true)
 };
 Object.keys(api).forEach(k => Object.defineProperty(module.exports, k, Object.getOwnPropertyDescriptor(api, k)));

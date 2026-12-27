@@ -25,6 +25,7 @@ let friendsSeenAt = Date.now();
 const txt = (el, sel) => { const x = el.querySelector(sel); return x ? x.textContent : ''; };
 const entryKey = (el) => (el.className.split(' ')[0] + '|' + txt(el, '.header').trim() + '|' + txt(el, '.content').replace(/\s+/g, ' ').trim()).slice(0, 300);
 
+let unlayer = null;                      // while it's open: its turn when you press Esc
 function entries(sec) {
     return sec ? [...sec.querySelectorAll(':scope > .notification-mention, :scope > .notification-challenge')] : [];
 }
@@ -99,6 +100,9 @@ function render() {
     // remember what you saw when the panel closes; mark what's new when it opens
     if (open && !wasOpen) list.forEach(el => el.classList.toggle('fcin-new', !seen.has(entryKey(el))));
     if (!open && wasOpen) { seen.clear(); list.forEach(el => { seen.add(entryKey(el)); el.classList.remove('fcin-new'); }); friendsSeenAt = Date.now(); }
+    // Esc closes it first, before a page under it
+    if (open && !wasOpen && !unlayer) unlayer = fc.ui.layer(() => { const b = document.querySelector('.notificationsButton'); if (b) b.click(); });
+    if (!open && unlayer) { unlayer(); unlayer = null; }
     wasOpen = open;
     if (!open) return;
     document.documentElement.classList.add('fcin-on');

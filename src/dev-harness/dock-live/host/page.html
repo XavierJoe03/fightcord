@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>Fightcord dock test</title>
+<style>body{margin:0;background:#1e1f22;color:#dbdee1;font:14px Segoe UI;display:flex;height:100vh}#g{margin:16px;width:800px;height:600px;background:#000}#c{flex:1;padding:16px;background:#2b2d31}input{width:90%}</style>
+<div id="g"></div><div id="c"><p>Test of the watch room. It closes by itself.</p><input placeholder="Chat"></div>
+<script>
+const { desktopCapturer } = require('electron');
+function hole(){const r=document.getElementById('g').getBoundingClientRect();return [r.left,r.top,r.width,r.height];}
+async function cap(id,secs){
+  const src=(await desktopCapturer.getSources({types:['window'],thumbnailSize:{width:0,height:0}})).find(s=>s.id.split(':')[1]===id);
+  if(!src)return{listed:false};
+  const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{mandatory:{chromeMediaSource:'desktop',chromeMediaSourceId:src.id,maxWidth:1280,maxHeight:720,maxFrameRate:30}}});
+  const v=document.createElement('video');v.muted=true;v.srcObject=st;await v.play();
+  const c=document.createElement('canvas');c.width=64;c.height=48;const g=c.getContext('2d');let last='',n=0,sum=0,looks=0,t=performance.now();
+  while(performance.now()-t<secs*1000){await new Promise(r=>setTimeout(r,12));g.drawImage(v,0,0,64,48);const d=g.getImageData(0,0,64,48).data;let h=0,l=0;for(let i=0;i<d.length;i+=4){h=(h*31+d[i]*3+d[i+1]*5+d[i+2])|0;l+=d[i]+d[i+1]+d[i+2];}looks++;sum+=l/(64*48*3);if(h!==last){n++;last=h;}}
+  const s=(performance.now()-t)/1000,q=v.getVideoPlaybackQuality&&v.getVideoPlaybackQuality(),o={listed:true,size:[v.videoWidth,v.videoHeight],frames:q?+(q.totalVideoFrames/s).toFixed(1):null,changes:+(n/s).toFixed(1),brightness:+(sum/looks).toFixed(1)};
+  {const b=document.createElement('canvas');b.width=v.videoWidth;b.height=v.videoHeight;b.getContext('2d').drawImage(v,0,0);o.shot=b.toDataURL('image/jpeg',.7);}st.getTracks().forEach(x=>x.stop());return o;}
+</script>

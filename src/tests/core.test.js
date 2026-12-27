@@ -20,6 +20,15 @@ test('fmt.esc escapes html and quotes', () => {
     assert.equal(fmt.esc(null), '');
 });
 
+test('watch within: a change counts when it is inside that element, or brings one in', () => {
+    const node = (inside, has) => ({ nodeType: 1, closest: () => inside ? {} : null, matches: () => false, querySelector: () => has ? {} : null });
+    const rec = (target, ...added) => ({ target, addedNodes: added });
+    assert.equal(T.touches(rec(node(true)), '.list'), true);
+    assert.equal(T.touches(rec(node(false)), '.list'), false);
+    assert.equal(T.touches(rec(node(false), { nodeType: 3 }, node(false, true)), '.list'), true, 'a new channel with its list');
+    assert.equal(T.touches(rec(node(false), { nodeType: 3 }, node(false)), '.list'), false, 'a chat message');
+});
+
 test('fmt.ago buckets', () => {
     const t = 1_700_000_000_000;
     assert.equal(fmt.ago(t - 10e3, t), 'just now');
@@ -472,4 +481,14 @@ test('connection as HTML: Wi-Fi and VPN marked (red), the rest escaped as before
     assert.equal(f.connHtml({ ping: 40 }), '40 ms');
     assert.equal(f.connHtml({ proxy: true, wlan: true }), '<b class="fc-badnet">VPN</b>', 'a VPN says VPN, not Wi-Fi');
     assert.equal(f.connHtml(null), '');
+});
+
+test('the list of programs: only the emulators, and it knows when the list itself failed', () => {
+    const own = '"tasklist.exe","1","Console","1","9,000 K"\r\n';
+    assert.equal(T.EMU_PROCS.test(T.winList(null, own)), false, 'no emulator open');
+    assert.equal(T.EMU_PROCS.test(T.winList(null, own + '"fcadefbneo.exe","2","Console","1","90,000 K"')), true);
+    assert.equal(T.winList(new Error('1'), ''), null); assert.equal(T.winList(null, ''), null, 'not even its own line: can\u2019t tell');
+    // every emulator it looks for gets through the filter
+    const words = /\/i "([^"]+)"/.exec(T.WIN_LIST)[1].split(' ');
+    T.EMU_PROCS.source.split('|').forEach(n => assert.ok(words.some(w => n.includes(w)), n));
 });

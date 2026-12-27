@@ -1,5 +1,35 @@
 # Changelog
 
+## 4.5.0
+
+> Matches open inside Fightcord now, with a live chat for everyone watching
+
+- **Live rooms (Windows, FBNeo games):** press Watch on any match and it opens in a room inside Fightcord: the game in
+  the middle, the players and score under it, who's watching and a live chat on the right. A loading screen shows how
+  far along it is until the game is there. Your own matches open in a room too, from the moment a challenge is accepted.
+- **The chat** is public for everyone with Fightcord. Text and emoji only, no links, and nothing is kept: it closes 10
+  minutes after the set. You can mute anyone for yourself, and the players can remove someone after their set. While you
+  play you only see how many are watching. What people wrote is there after the set.
+- **Settings → Matches → Live rooms** has a switch for watching, for your own matches, for letting people chat about them,
+  and for showing your name when you watch. Pop out puts the game back in its own window at any time.
+- **A match you watch is part of the page:** Fightcord draws the game itself, so there's no second window on top and menus
+  and pop-ups open over it. The emulator still runs the match out of sight, with its sound. Fightcord only reads its
+  finished picture. If that can't be done (another emulator version, games made for a standing screen), its window goes
+  in the room instead, as it always does for your own matches. When the emulator has a message of its own, like a missing
+  file, the room shows what it says.
+- Fightcord moves the emulator's window and takes its border off while it's in a room, and puts it back afterwards. It
+  doesn't change the game. In a room the emulator has no taskbar icon of its own, and it never shows without Fightcord:
+  switch to another program and the game stays behind with it, still playing. Close Fightcade and a match you were watching
+  closes too. On Linux, and for other emulators, matches open as before.
+- **A Dev badge** next to the name of whoever makes Fightcord, in the member list, the chat and on their card. It goes by
+  the Fightcade account, so nobody else can wear it.
+- **Much lighter on your PC:** the snow, the Christmas lights and the drifting particles made the whole page redraw at your
+  screen's full rate, even with Fightcade behind another program. So did the burning name of anyone on a win streak, which
+  could take half a processor core by itself. They look the same and now rest in between, and names that burn out of sight
+  cost nothing. Fightcade's own hidden loading spinners no longer keep turning either, a full member list is checked when it
+  changes, not on every change on the page, and checking whether an emulator is open no longer keeps the page busy every few
+  seconds.
+
 ## 4.4.0
 
 > There's a Christmas Look, fireworks at New Year, and a review of your 3rd Strike sets

@@ -509,10 +509,24 @@ function tickFor(owner) {
 const watchers = new Set();
 let mo = null, moTimer = 0, moRuns = 0;
 
+// 4.5: opts.within: only when something changed inside such an element, or you switched channels (for the watchers
+// that go through every player in the list: most changes on the page are somewhere else)
+let withinIn = '';
+const touches = (r, sel) => {
+    const t = r.target;
+    if (t && t.closest && t.closest(sel)) return true;
+    for (let i = 0; i < r.addedNodes.length; i++) { const n = r.addedNodes[i]; if (n.nodeType === 1 && (n.matches(sel) || n.querySelector(sel))) return true; }
+    return false;
+};
+const markWithin = (recs) => watchers.forEach(w => { if (w.within && !w.hit && recs.some(r => touches(r, w.within))) w.hit = true; });
+
 function flushWatchers(sync) {
     if (!sync) { moTimer = 0; moRuns++; }
+    const ch = sync ? withinIn : app.activeChannelId(), moved = ch !== withinIn;
+    withinIn = ch;
     watchers.forEach(w => {
         if (w.owner.dead || !!w.sync !== !!sync) return;
+        if (w.within) { if (!w.hit && !moved) return; w.hit = false; }
         if (w.selector && !document.querySelector(w.selector)) return;
         w.fn();
     });
@@ -528,6 +542,7 @@ const quietChange = (r) => !!(r.target && r.target.closest && r.target.closest('
 function ensureObserver() {
     if (mo || !hasDom() || !document.body) return;
     mo = new MutationObserver((recs) => {
+        if (recs) { markWithin(recs); keyAdded(recs); }
         if (recs && recs.length && recs.every(quietChange)) {
             clearTimeout(quietTimer);
             quietTimer = setTimeout(() => { if (!moTimer) flushWatchers(); }, QUIET_MS);
@@ -541,7 +556,7 @@ function ensureObserver() {
 
 function watchFor(owner) {
     return function watch(fn, opts) {
-        const w = { fn: guard(owner, fn, 'watcher'), selector: (opts && opts.selector) || '', sync: !!(opts && opts.sync), owner };
+        const w = { fn: guard(owner, fn, 'watcher'), selector: (opts && opts.selector) || '', sync: !!(opts && opts.sync), within: (opts && opts.within) || '', hit: false, owner };
         watchers.add(w);
         if (w.sync) syncWatchers++;
         ensureObserver();
@@ -862,6 +877,15 @@ const app = {
         return app.setChatText(tag + (input.value.startsWith(tag) ? input.value.slice(tag.length) : input.value));
     },
     inMatch(name) { return !!app.playing(name); },
+
+    // Watch a match (fcade://stream/...): in a live room when that's on (watch-room.js), else in the emulator as always
+    openUri(u) {
+        const r = modules.get('watch-room');
+        try { if (r && r.take && r.take(u)) return; } catch (e) { LOG.warn('live room', e); }
+        app.launch(u);
+    },
+    // hand a link to Fightcade itself (the harness swaps in a spy)
+    launch(u) { try { (window.__fcdOpenUri || ((x) => window.location.assign(x)))(u); } catch (e) { LOG.warn('open failed', e); } },
 
     channels() { const r = app.root(); return (r && r.channels) || []; },
     isGameChannel: (id) => !!id && !/-channel$/.test(id),
@@ -1743,6 +1767,10 @@ const emuDir = () => path.resolve(DIR, '..', '..', '..', '..', '..', 'emulator',
 // Fightcade's emulators, by process name (a running one = a match / training / replay)
 const EMU_PROCS = /fcadefbneo|flycast|ggpofba|fcadesnes|fcv39|duckstation/;
 let emuRunAt = 0, emuRunVal = null;
+// 4.5: only the lines we look for (tasklist's own is always there: without it, the list didn't work). tasklist writes its
+// 450 lines in 9,000 pieces, and every piece was work for the page
+const WIN_LIST = 'tasklist /fo csv /nh | findstr /i "fcade flycast ggpofba fcv39 duckstation tasklist"';
+const winList = (e, out) => (!e && /tasklist/i.test(String(out)) ? String(out) : null);
 // A process list to search, or null when we can't get one. Windows asks tasklist; Linux and
 // macOS read /proc (the Linux client runs the emulator through Wine, so its .exe path shows in
 // the command line) and fall back to ps. No shell, so a path with spaces is no problem.
@@ -1750,7 +1778,7 @@ function procList(cb) {
     let cp = null;
     try { cp = require('child_process'); } catch (e) { cb(null); return; }
     if (typeof process !== 'undefined' && process.platform === 'win32') {
-        cp.exec('tasklist /fo csv /nh', { timeout: 8000, windowsHide: true }, (e, out) => cb(e ? null : String(out)));
+        cp.exec(WIN_LIST, { timeout: 8000, windowsHide: true }, (e, out) => cb(winList(e, out)));
         return;
     }
     try {
@@ -1848,6 +1876,9 @@ const emu = {
             const raw = {};
             EMU_FILES.forEach(k => { try { raw[k] = fs.readFileSync(path.join(emuDir(), k + '.txt'), 'utf8'); } catch (e) { raw[k] = null; } });
             emuCache = data.parseEmu(raw);
+            // when the characters were written: joining a set halfway never writes them, so the files keep an older fight's
+            const at = (k) => { try { return fs.statSync(path.join(emuDir(), k + '.txt')).mtimeMs; } catch (e) { return 0; } };
+            if (emuCache) { emuCache.at = at('gamequark'); emuCache.p1.charAt = at('p1character'); emuCache.p2.charAt = at('p2character'); }
         }
         if (!emuCache || (quark && emuCache.quark !== data.quarkKey(quark))) return null;
         return emuCache;
@@ -2054,6 +2085,8 @@ html.fc-subtle { --fc-fast: .08s; --fc-med: .12s; --fc-slow: .18s; --fc-move: 0;
 .fc-row > * + * { margin-left: 8px; }
 .fc-grow { flex: 1; min-width: 0; }
 .fc-kbd { display: inline-block; padding: 0 5px; border-radius: 3px; font: 600 var(--fc-fs-xs)/16px var(--fc-font); background: var(--fc-s1); border: 1px solid var(--fc-divider); color: var(--fc-text); }
+/* Fightcade's two loading screens stay in the page after the start, invisible, with their spinners turning forever: every turn redraws the page */
+#app .autoLoginning:not(.visible) .spinner::before, #app .initializingApp:not(.visible) .spinner::before { animation: none !important; }
 .fc-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--fc-s4); border-top-color: var(--fc-accent); animation: fcSpin .8s linear infinite; display: inline-block; }
 
 /* 3.3: Discord 2025 sizes -- 36 / 28 / 44 px, rounder corners */
@@ -2372,19 +2405,30 @@ const KEY_SEL = ['[data-act]:not([data-act=""])', '[data-l4]', '[data-l3]:not(di
 const KEY_NEW = KEY_SEL.map(s => s + ':not([data-fc-key])').join(',');
 const KEY_SKIP = '.usersListWrapper, .chatContent, .fclbLog, .fclbMem, .fclbTb, [contenteditable], label';
 const KEY_OWN = /^(BUTTON|INPUT|TEXTAREA|SELECT|A|SUMMARY|LABEL|OPTION|FORM)$/;
-function markKeys() {
-    document.querySelectorAll(KEY_NEW).forEach(el => {
-        const own = KEY_OWN.test(el.tagName) && (el.tagName !== 'A' || el.hasAttribute('href'));
-        // (a mark is written once per element, so this stays cheap however often the page changes)
-        const skip = own || !!el.closest(KEY_SKIP);
-        el.setAttribute('data-fc-key', skip ? '0' : '1');
-        if (!skip && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
-        if (!skip && !el.hasAttribute('role')) el.setAttribute('role', el.classList.contains('fc-tab') ? 'tab' : 'button');
-        if (!el.hasAttribute('aria-label') && !el.textContent.trim()) {
-            const t = el.title || el.getAttribute('data-tip') || (el.querySelector('[title]') || {}).title || '';
-            if (t) el.setAttribute('aria-label', t);
-        }
-    });
+// 4.5: on a page change only what was added (17 selectors over the whole page took a while); all of it every 5 s, for
+// what became a button without being new
+let keyNew = [];
+const keyAdded = (recs) => {
+    if (keyNew === null) return;
+    recs.forEach(r => r.addedNodes.forEach(n => { if (n.nodeType === 1 && keyNew) { if (keyNew.length < 400) keyNew.push(n); else keyNew = null; } }));
+};
+function markNew() {
+    const l = keyNew; keyNew = [];
+    if (!l) { markKeys(); return; }
+    l.forEach(n => { if (n.isConnected) { if (n.matches(KEY_NEW)) markKey(n); if (n.firstElementChild) markKeys(n); } });
+}
+function markKeys(root) { (root && root.querySelectorAll ? root : document).querySelectorAll(KEY_NEW).forEach(markKey); }
+function markKey(el) {
+    const own = KEY_OWN.test(el.tagName) && (el.tagName !== 'A' || el.hasAttribute('href'));
+    // (a mark is written once per element, so this stays cheap however often the page changes)
+    const skip = own || !!el.closest(KEY_SKIP);
+    el.setAttribute('data-fc-key', skip ? '0' : '1');
+    if (!skip && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+    if (!skip && !el.hasAttribute('role')) el.setAttribute('role', el.classList.contains('fc-tab') ? 'tab' : 'button');
+    if (!el.hasAttribute('aria-label') && !el.textContent.trim()) {
+        const t = el.title || el.getAttribute('data-tip') || (el.querySelector('[title]') || {}).title || '';
+        if (t) el.setAttribute('aria-label', t);
+    }
 }
 // a key press on one of them -> its click; anything typed elsewhere is none of our business
 function keyClick(e) {
@@ -2428,7 +2472,8 @@ function startKeys() {
     window.addEventListener('keydown', keyClick, true);
     window.addEventListener('keydown', onTab);
     window.addEventListener('mousedown', () => document.documentElement.classList.remove('fc-keys'), true);
-    watchFor(CORE)(markKeys);
+    watchFor(CORE)(markNew);
+    tickFor(CORE)(() => markKeys(), 5000);
 }
 
 // Layers (popovers, modals, pages) close on Esc, topmost first (Fightcade handles keyup).
@@ -3491,7 +3536,7 @@ module.exports.fc = fc;
 module.exports.isCore = true;
 module.exports.CORE_API = CORE_API;
 // for the tests (plain Node, no page)
-module.exports._test = {
+module.exports._test = {touches, winList, WIN_LIST, EMU_PROCS, 
     settingsApi: () => settingsFor(CORE),
     valueText: (f, v) => valueText(f, v),
     fmt, data, sound, history, emu, api, apiState, modules, makeOwner, fault, guard, emit, eventsFor, configFor, tickFor, runTasks, tasks,

@@ -98,7 +98,7 @@ function watchUrl(st) {
 }
 
 function openUri(u) {
-    try { (window.__fcdOpenUri || ((x) => window.location.assign(x)))(u); } catch (e) { fc.log.warn('open failed', e.message); }
+    fc.app.openUri(u);
 }
 
 /* -------------------------------------------------------------------- alerts */

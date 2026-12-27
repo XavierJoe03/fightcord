@@ -305,7 +305,7 @@ function open(ch) {
         panel.addEventListener('click', (e) => {
             e.stopPropagation();
             const w = e.target.closest('[data-watch]');
-            if (w) { try { (window.__fcdOpenUri || ((x) => window.location.assign(x)))(w.dataset.watch); } catch (err) { /* ignore */ } return; }
+            if (w) { fc.app.openUri(w.dataset.watch); return; }
             const f = e.target.closest('[data-f]');
             if (f) { cfg.filter = f.dataset.f; store.save(); render(); return; }
             const n = e.target.closest('[data-name]');

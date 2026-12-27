@@ -1,0 +1,918 @@
+/**
+ * Fightcord: live rooms (4.5)
+ *
+ * A match opens a room inside Fightcord, laid out like a private lobby: the players and other live matches on the
+ * left, the game in the middle, who's watching and a live chat on the right. It opens when you watch someone, and
+ * when a challenge of yours is accepted (or you accept one). It shows a loading screen until the game is up.
+ *
+ *   - Watching works the way Fightcade always did it: your emulator spectates the match, so nobody has to send any
+ *     video. It runs out of sight, and this page draws its picture (emu-picture.js). When that can't be done, and always
+ *     in your own matches, the game is the emulator's own window, laid over a gap in this page (emu-dock.js).
+ *   - The chat is public for everyone with Fightcord: live messages over the relays the lobbies use, signed with
+ *     the Fightcord ID. The room follows from the match's own number, so there's nothing to create and no server.
+ *     Text and emoji only, no links, 300 characters, one message every 2 seconds. Nothing is kept: someone who
+ *     comes in later starts with an empty chat, and it closes 10 minutes after the set.
+ *   - The players only see how many are watching while they play. The chat is there for them after the set.
+ *
+ * Windows + FBNeo only. Everywhere else (and with the switches off) a match opens as it always did.
+ */
+'use strict';
+
+const path = require('path');
+const crypto = (() => { try { return require('crypto'); } catch (e) { return null; } })();
+
+const N_ = (s) => s;                   // marks text translated where it's shown
+const LIVE = 25052;                    // ephemeral: forwarded live, never stored (as in lobbies.js)
+const MAX_TEXT = 300, SEND_MS = 2000, KEEP_MSGS = 200;
+const BEAT = 30000, TTL = 80000;       // say "here" this often; gone if not heard for this long
+const CLOSE_MS = 10 * 60000;           // the chat closes this long after the set
+const NOPIC_MS = 6000;                 // the game runs but there's no picture to draw: its window goes in instead
+const READY_MS = 2000;                 // how long a match waits for the helper before the emulator starts anyway
+const WAIT_MS = 90000, OPEN_MS = 60000, SLOW_MS = 20000;
+// Checking a signature takes about 35 ms here, so they wait in line, one at a time. In your own set that's one
+// every 2 seconds and never a message: those are kept and checked after it.
+const CHECK_MS = 200, CHECK_SET_MS = 2000, QUEUE = 200;
+const HEX64 = /^[0-9a-f]{64}$/;
+
+let fc = null, store = null, cfg = null, V = null;
+const T = (s, v) => (fc && fc.t ? fc.t(s, v) : String(s).replace(/\{(\w+)\}/g, (m, k) => (v && v[k] != null ? v[k] : m)));
+const E = (s) => fc.fmt.esc(s);
+const mod = (id) => fc.modules.get(id);
+const lc = (s) => String(s || '').toLowerCase();
+const now = () => Date.now();
+
+/* ==================================================================== pure */
+
+const STREAM = /^fcade:\/\/stream\/([\w-]+)\/([\w-]+)\/(\d+-\d+)(?:\.\d+)?,(\d+)$/;
+// Fightcade's own spectate link -> { emu, rom, quark, port } or null
+function parseStream(url) {
+    const m = STREAM.exec(String(url || ''));
+    return m ? { emu: m[1], rom: m[2], quark: m[3], port: +m[4] } : null;
+}
+
+const sha = (s) => crypto.createHash('sha256').update(s).digest();
+const topicOf = (quark) => sha('fightcord-room-v1|topic|' + quark).toString('hex').slice(0, 40);
+const keyOf = (quark) => sha('fightcord-room-v1|key|' + quark);
+
+const LINK = /(?:https?:|www\.|\/\/)\S|\b[a-z0-9-]{2,}\.(?:com|net|org|gg|io|tv|me|co|xyz|ru|link|app|dev|be|ly|site|online|shop|club|info)\b/i;
+const hasLink = (t) => LINK.test(String(t || ''));
+// one line of plain text: no control or direction characters, no towers of accents
+function cleanText(t) {
+    return String(t == null ? '' : t).replace(/[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ')
+        .replace(/([\u0300-\u036f\u0483-\u0489\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]{2})[\u0300-\u036f\u0483-\u0489\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]+/g, '$1')
+        .replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT);
+}
+const cleanName = (n) => cleanText(n).slice(0, 40);
+
+// The room's people and messages. o: { me, pk, players(): [names], idOf(name) -> their Fightcord ID or '' }
+function Talk(o) {
+    const people = new Map(), msgs = [], removed = new Set(), muted = new Set(), rate = new Map();
+    let off = false;
+    const isPlayer = (n) => !!n && (o.players() || []).some(p => lc(p) === lc(n));
+    // may this key use this name? Only a known, different ID says no
+    const nameOk = (pk, n) => {
+        if (!n) return true;
+        if (lc(n) === lc(o.me)) return pk === o.pk;
+        const id = o.idOf(n);
+        return !id || id === pk;
+    };
+    // the players' own keys: only a name whose ID is known counts
+    const byPlayer = (pk) => (o.players() || []).some(p => (lc(p) === lc(o.me) ? o.pk : o.idOf(p)) === pk);
+    return {
+        people, msgs,
+        // -> 'people' | 'msg' | 'rm' | 'off' | '' (nothing changed)
+        apply(pk, b, at) {
+            if (!HEX64.test(String(pk || '')) || !b || typeof b.t !== 'string') return '';
+            if (b.t === 'off') { if (off || !byPlayer(pk)) return ''; off = true; return 'off'; }
+            if (b.t === 'rm') {
+                if (!byPlayer(pk) || !HEX64.test(String(b.pk || '')) || removed.has(b.pk) || byPlayer(b.pk)) return '';
+                removed.add(b.pk);
+                for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i].pk === b.pk) msgs.splice(i, 1);
+                return 'rm';
+            }
+            const n = cleanName(b.n);
+            if (!nameOk(pk, n)) return '';
+            if (b.t === 'bye') return people.delete(pk) ? 'people' : '';
+            if (b.t === 'hi' || b.t === 'h') {
+                if (!people.has(pk) && people.size >= 500) return '';
+                const had = people.get(pk);
+                people.set(pk, { n, at });
+                return !had || had.n !== n ? 'people' : '';
+            }
+            if (b.t === 'm') {
+                if (removed.has(pk) || off) return '';
+                const x = cleanText(b.x);
+                if (!x || !n || hasLink(x)) return '';
+                // two seconds apart; the clock of a relay isn't exact, so three in six
+                const r = (rate.get(pk) || []).filter(t => at - t < 3 * SEND_MS);
+                if (r.length >= 3) return '';
+                r.push(at); rate.set(pk, r);
+                if (!people.has(pk)) people.set(pk, { n, at });
+                msgs.push({ id: pk.slice(0, 8) + at, pk, n, x, at });
+                if (msgs.length > KEEP_MSGS) msgs.shift();
+                return 'msg';
+            }
+            return '';
+        },
+        prune(t) { let k = 0; people.forEach((p, pk) => { if (pk !== o.pk && t - p.at > TTL) { people.delete(pk); k++; } }); return k; },
+        // who watches (the players aren't watching): names first, then how many didn't give one
+        watching() {
+            const names = [];
+            let hidden = 0;
+            people.forEach((p, pk) => { if (isPlayer(p.n)) return; if (p.n) names.push({ pk, n: p.n, me: pk === o.pk }); else hidden++; });
+            names.sort((a, b) => (b.me - a.me) || a.n.localeCompare(b.n));
+            return { names, hidden, count: names.length + hidden };
+        },
+        mute(pk) { muted.add(pk); },
+        seen: (hide) => msgs.filter(m => !muted.has(m.pk) && !(hide && hide(m))),
+        isPlayer, byPlayer,
+        get off() { return off; },
+        set off(v) { off = !!v; },
+        removed: (pk) => removed.has(pk)
+    };
+}
+
+// other matches in the same channel -> [{ quark, players, port, rom, channel }]
+function liveMatches(users, channel, notQuark, me) {
+    const q = new Map();
+    Object.keys(users || {}).forEach(n => {
+        const p = users[n] && users[n].playing;
+        if (!p || !p.quarkId || p.channelId !== channel || p.quarkId === notQuark) return;
+        const m = q.get(p.quarkId) || { quark: p.quarkId, players: [], port: p.port, rom: p.gameId, channel };
+        if (m.players.length < 2) m.players.push(n);
+        q.set(p.quarkId, m);
+    });
+    return [...q.values()].filter(m => m.players.length === 2 && m.port != null && m.players.indexOf(me) < 0)
+        .sort((a, b) => a.players.join().localeCompare(b.players.join()));
+}
+function playersOf(users, quark) {
+    return Object.keys(users || {}).filter(n => users[n] && users[n].playing && users[n].playing.quarkId === quark).slice(0, 2);
+}
+
+/* ==================================================================== state */
+
+// R: the room you're in. { mode: 'watch' | 'play', quark, rom, channel, url, players, step, at, stepAt, page, dock, talk, ... }
+//   step: wait (challenge accepted, no match yet) -> open (emulator starting) -> ready (its window is there) -> live -> over
+//   'own' = the game is in its own window; 'fail' = it didn't work, see R.why
+let R = null;
+let demo = false;
+let timers = [];
+
+const dockMod = () => mod('emu-dock');
+const can = () => demo || !!(dockMod() && dockMod().supported);
+const shortGame = (ch) => String(ch || '').replace(/\s*\([^)]*\)\s*$/, '');
+const isFbneo = (emu) => /^fbneo$/i.test(emu || '');
+const chanOf = (r) => fc.app.channel(r.channel) || {};
+// a game is in the room, or on its way: Esc doesn't throw it out, Leave does
+const playing = (r) => ['wait', 'open', 'ready', 'live'].indexOf(r.step) >= 0;
+const cfgIn = (r) => (r.mode === 'play' ? cfg.own : cfg.watch);
+const inSet = (r) => r.mode === 'play' && !r.overAt;
+const hiding = () => { const s = mod('streamer'); return !!(s && s.active && s.active()); };
+
+function step(r, s, why) {
+    if (r.step === s && r.why === (why || '')) return;
+    r.step = s; r.why = why || ''; r.stepAt = now();
+    render();
+}
+
+/* ----------------------------------------------------------------- the chat */
+
+function relay() { const L = mod('lobbies'); return !demo && L && L.relay ? L.relay() : null; }
+function myKey() { const L = mod('lobbies'); return L && L.roomKey ? L.roomKey() : null; }
+
+// Your ID can be looked up, so without your name you're here under a key made up for this room
+const showsName = () => cfg.name && !hiding();
+function anonKey() {
+    if (!crypto || !V) return null;
+    const sk = crypto.randomBytes(32);
+    return { sk, pk: V.pubkey(sk).toString('hex'), anon: true };
+}
+function openTalk(r) {
+    if (r.talk || !r.quark) return;
+    const id = demo ? { sk: null, pk: 'a'.repeat(64) } : r.mode === 'watch' && !showsName() ? anonKey() : myKey();
+    const P = mod('presence');
+    r.id = id;
+    r.talk = Talk({ me: fc.app.me(), get pk() { return r.id ? r.id.pk : ''; }, players: () => r.players, idOf: (n) => { const i = P && P.info ? P.info(n) : null; return (i && i.dk) || ''; } });
+    if (demo || !id || !crypto || !V) return;
+    r.topic = topicOf(r.quark); r.key = keyOf(r.quark);
+    const pool = relay();
+    if (!pool) return;
+    r.pool = pool;
+    r.seen = new Set();
+    r.queue = [];
+    r.check = setInterval(() => { if (r === R) nextCheck(r); }, 100);
+    r.sub = pool.sub(() => [{ kinds: [LIVE], '#t': [r.topic], since: Math.floor(now() / 1000) - 5 }], (ev) => onEvent(r, ev));
+    if (r.mode === 'watch') { hello(r, 'hi'); }
+    else if (cfg.chat) say(r, { t: 'hi', n: fc.app.me() });
+    else say(r, { t: 'off' });
+}
+
+function onEvent(r, ev) {
+    if (r !== R || !ev || typeof ev.content !== 'string' || ev.content.length > 4000 || ev.kind !== LIVE || r.seen.has(ev.id) || ev.pubkey === r.id.pk) return;
+    r.seen.add(ev.id);
+    if (r.seen.size > 2000) r.seen = new Set([...r.seen].slice(-500));
+    if (!Array.isArray(ev.tags) || !ev.tags.some(x => x && x[0] === 't' && x[1] === r.topic) || Math.abs(ev.created_at * 1000 - now()) > 120000) return;
+    const b = V.open([r.key], ev.content);
+    if (!b || typeof b.t !== 'string') return;
+    // someone already here says so again: nothing new to check
+    const had = r.talk.people.get(ev.pubkey);
+    if (b.t === 'h' && had && had.n === cleanName(b.n)) { had.at = now(); return; }
+    if (r.queue.length < QUEUE && r.queue.filter(q => q.ev.pubkey === ev.pubkey).length < 6) r.queue.push({ ev, b, at: now() });
+}
+// the next one in line whose turn it is
+function nextCheck(r) {
+    if (!r.queue || !r.queue.length || now() - (r.checkedAt || 0) < (inSet(r) ? CHECK_SET_MS : CHECK_MS)) return;
+    const i = inSet(r) ? r.queue.findIndex(q => q.b.t !== 'm') : 0;
+    if (i < 0) return;
+    const { ev, b, at } = r.queue.splice(i, 1)[0];
+    r.checkedAt = now();
+    if (!V.checkEvent(ev)) return;
+    const had = r.talk.people.has(ev.pubkey);
+    const what = r.talk.apply(ev.pubkey, b, at);
+    if (b.t === 'hi' && !had) answer(r);
+    if (what === 'msg' && r.page && !r.stick) r.fresh = (r.fresh || 0) + 1;
+    if (what) { render(); if (what === 'people') fc.emit('room:watching', { quark: r.quark, count: r.talk.watching().count }); }
+}
+
+// someone came in: the others say they're here too, spread out so a full room doesn't answer at once
+function answer(r) {
+    if (r.answering) return;
+    r.answering = true;
+    setTimeout(() => {
+        r.answering = false;
+        if (r !== R) return;
+        if (r.mode === 'play' && !cfg.chat) say(r, { t: 'off' });
+        else hello(r, 'h');
+    }, 300 + Math.random() * Math.min(8000, 400 * (r.talk.people.size + 1)));
+}
+function say(r, b) {
+    if (!r.pool || !r.id || !r.id.sk) return false;
+    try { r.pool.pub(V.makeEvent(r.id.sk, LIVE, [['t', r.topic]], V.seal(r.key, b))); return true; } catch (e) { fc.log.warn('room', e.message); return false; }
+}
+function hello(r, t) {
+    // players don't count as watching, and they give their name (it's their match)
+    const n = r.id.anon ? '' : fc.app.me();
+    r.beatAt = now();
+    r.talk.apply(r.id.pk, { t: 'h', n }, now());
+    say(r, { t, n });
+}
+const closed = (r) => !!r.overAt && now() - r.overAt > CLOSE_MS;
+// why you can't write right now -> '' or the reason
+function noWrite(r) {
+    if (!r.talk) return N_('The chat opens with the match');
+    if (inSet(r)) return N_('The chat opens after your set');
+    if (r.talk.off || (r.mode === 'play' && !cfg.chat)) return N_('The chat is off for this match');
+    if (closed(r)) return N_('This chat is closed');
+    if (r.id && r.talk.removed(r.id.pk)) return N_('A player removed you from this chat');
+    if (!demo && !r.pool) return N_('The chat can’t connect right now');
+    return '';
+}
+function send(text) {
+    const r = R;
+    if (!r || noWrite(r)) return false;
+    const em = mod('emoji');
+    let x = String(text || '');
+    if (em && em.convertShortcodes) { try { x = String(em.convertShortcodes(x) || x); } catch (e) { /* as typed */ } }
+    x = cleanText(x);
+    if (!x) return false;
+    if (hasLink(x)) { fc.ui.toast(T('No links in this chat'), { icon: 'link', kind: 'warning' }); return false; }
+    if (now() - (r.sentAt || 0) < SEND_MS) { fc.ui.toast(T('One message every 2 seconds'), { icon: 'clock', ms: 2500 }); return false; }
+    r.sentAt = now();
+    const n = fc.app.me();
+    // writing shows who you are: from here on with your own ID
+    if (r.id.anon) { const own = myKey(); if (!own) return false; say(r, { t: 'bye' }); r.talk.people.delete(r.id.pk); r.id = own; hello(r, 'h'); }
+    say(r, { t: 'm', n, x });
+    r.talk.apply(r.id.pk, { t: 'm', n, x }, now());
+    r.stick = true;
+    render();
+    return true;
+}
+const hidden = (m) => {
+    const u = fc.app.user(m.n)[1], D = mod('dms');
+    return !!(u && u.ignored) || !!(D && D.blocked && D.blocked(m.pk));
+};
+
+/* ------------------------------------------------------------------ opening */
+
+function leave(o) {
+    const r = R;
+    if (!r) return;
+    R = null;
+    if (r.talk && r.id) say(r, { t: 'bye' });
+    if (r.sub) setTimeout(() => r.sub.close(), 300);
+    stopDraw(r);
+    if (r.dock) { if (o && o.keep) r.dock.release(); else r.dock.close(); r.dock = null; }
+    if (r.page) { const p = r.page; r.page = null; p.close(); }
+    clearInterval(r.fast); clearInterval(r.check);
+}
+
+// Watch, from anywhere in Fightcord: true = the room takes it from here
+function take(url) {
+    const s = parseStream(url);
+    if (!s || !cfg.watch || !can() || !isFbneo(s.emu)) return false;
+    if (fc.app.inMatch(fc.app.me())) return false;                 // in a set of your own: Fightcade decides
+    if (R && R.mode === 'watch' && R.quark === s.quark && R.page) { R.page.refresh(); return true; }
+    const users = fc.app.users();
+    const who = playersOf(users, s.quark);
+    const p = who.length ? users[who[0]].playing : null;
+    leave();
+    R = { mode: 'watch', quark: s.quark, rom: s.rom, channel: (p && p.channelId) || fc.app.activeChannelId() || '', url, players: who, step: '', at: now(), stick: true };
+    show();
+    step(R, 'open');
+    attach(R);
+    openTalk(R);
+    launch(R);
+    return true;
+}
+// (a match the page draws: the helper first, so the emulator's window is out of sight from the start)
+function launch(r) {
+    if (!r.url) return;
+    if (!r.draw || !r.dock || !r.dock.ready) { fc.app.launch(r.url); return; }
+    const d = r.dock;
+    Promise.race([d.ready, new Promise(ok => setTimeout(ok, READY_MS))]).then(() => { if (r === R && r.dock === d) fc.app.launch(r.url); });
+}
+
+// your own match: from the moment a challenge is accepted
+function begin(o) {
+    const ch = fc.app.channel(o.channel) || {};
+    if (!can() || (ch.emulator ? !isFbneo(ch.emulator) : !o.rom)) return;
+    if (R && R.mode === 'play' && !R.overAt && (!R.quark || !o.quark || R.quark === o.quark)) {
+        const r = R;
+        if (o.quark && !r.quark) { r.quark = o.quark; r.rom = o.rom || r.rom; if (r.dock) r.dock.quark(o.quark); openTalk(r); if (r.step === 'wait') step(r, 'open'); }
+        if (o.opp && r.players.indexOf(o.opp) < 0) { r.players = [fc.app.me(), o.opp]; render(); }
+        return;
+    }
+    if (!cfg.own && !(cfg.chat && o.quark)) return;
+    leave();
+    R = { mode: 'play', quark: o.quark || '', rom: o.rom || ch.gameid || '', channel: o.channel || '', players: [fc.app.me(), o.opp].filter(Boolean), step: '', at: now(), stick: true };
+    if (cfg.own) { show(); attach(R); }
+    step(R, !cfg.own ? 'own' : o.quark ? 'open' : 'wait');
+    openTalk(R);
+}
+
+// the match is over (match:end, or nobody plays it any more)
+function over(r, res) {
+    if (r.overAt) { if (res) { r.result = res; render(); } return; }
+    r.overAt = now();
+    r.result = res || null;
+    if (r.mode === 'play' && r.talk) {
+        const w = r.talk.watching().count;
+        if (cfg.chat) hello(r, 'h');
+        if (!r.page && w) {
+            fc.ui.toast(fc.t.plural(w, '{n} person watched your set', '{n} people watched your set'), { icon: 'eye', ms: 12000,
+                actions: r.talk.seen(hidden).length || (r.queue || []).some(q => q.b.t === 'm') ? [{ label: T('Read the chat'), fn: () => { if (R === r) { show(); render(); } } }] : [] });
+        }
+    }
+    if (r.mode === 'play') step(r, 'over'); else render();
+}
+
+/* ----------------------------------------------------------- the game's window */
+
+function attach(r) {
+    const D = dockMod();
+    if (demo || !D) return;
+    r.dock = D.open({ quark: r.quark, mode: r.mode, onState: (s) => { if (r === R) onDock(r, s); } });
+    if (!r.dock) { r.why = 'dock'; step(r, 'own', 'dock'); return; }
+    r.dock.show(false);
+    r.holeKey = ''; r.sized = false;                               // a new helper: it doesn't know the spot yet
+    if (r.mode === 'watch' && !r.noDraw) startDraw(r);
+    place();
+}
+
+// watching: this page draws the game itself. r.draw = { rx, paint, n (pictures so far), at }, null = the emulator's window is in here
+function startDraw(r) {
+    const D = dockMod(), h = r.page && r.page.body.querySelector('.fcrmHole');
+    if (!D.receiver || !D.painter || !r.dock.draw || !h) return;
+    const d = { n: 0, at: 0, el: document.createElement('canvas') };
+    d.el.className = 'fcrmPic';
+    h.appendChild(d.el);
+    const lost = (why) => { if (r.draw === d) giveUp(r, why); };
+    r.draw = d;
+    d.paint = D.painter(d.el, lost);
+    if (r.draw !== d) return;
+    // (the pipe's end alone says nothing: the emulator closing ends it too, and onDock hears about that)
+    d.rx = D.receiver((b, w, hh) => { d.n++; d.paint.put(b, w, hh); }, (why) => { if (why === 'stream') lost(why); else setTimeout(() => lost(why), 3000); }, (n) => d.paint.spare(n));
+    if (!d.rx) { stopDraw(r); return; }
+    r.dock.draw(d.rx);
+}
+function stopDraw(r) {
+    const d = r.draw;
+    if (!d) return;
+    r.draw = null;
+    if (d.rx) d.rx.close();
+    if (d.paint) d.paint.close();
+    d.el.remove();
+}
+// no picture to be had: the emulator's window comes in, as in your own matches
+function giveUp(r, why) {
+    if (!r.draw) return;
+    fc.log('room: no picture to draw (' + why + '), its window goes in');
+    r.noDraw = why || 'no';
+    stopDraw(r);
+    if (r.dock) r.dock.draw(null);
+    render(); cover();
+}
+function onDock(r, s) {
+    if (s.front) { r.front = s.front; render(); return; }
+    if (s.note != null) {                                          // the emulator says something and waits: you can't see that in here
+        r.note = cleanText(String(s.note).replace(/\s+/g, ' ')); r.noteAt = now();
+        if (r.note) fc.log('room: the emulator says: ' + r.note);
+        render(); cover(); return;
+    }
+    if (s.busy != null) { r.busy = !!s.busy; r.busyAt = now(); return; }
+    if (s.pics != null) { if (!s.pics) giveUp(r, s.why); return; }
+    if (s.st === 'docked') {
+        r.away = '';
+        if (r.step === 'open' || r.step === 'wait' || r.step === 'fail') step(r, 'ready'); else render();
+        cover();
+    } else if (s.st === 'away') { r.away = s.why; render(); }
+    else if (s.st === 'gone') {
+        stopDraw(r);
+        r.dock = null; r.away = ''; r.note = '';
+        if (r.step !== 'over') { if (r.mode === 'watch') step(r, 'over', 'gone'); else step(r, r.overAt ? 'over' : 'own', 'gone'); }
+    } else if (s.st === 'failed') {
+        // (its window can be out of sight then: a new helper gets it back, once)
+        const again = !!r.draw && !r.noDraw;
+        stopDraw(r); r.dock = null;
+        if (again) { r.noDraw = 'failed'; attach(r); if (r.dock) return; }
+        step(r, 'own', 'dock');
+    }
+}
+// the picture is up: the emulator is done reading the game, and 3rd Strike's own files say so (else after a few seconds)
+function pictureUp(r) {
+    if (r.note || r.busy && now() - r.busyAt < 30000) return false;
+    const t = now() - Math.max(r.stepAt, r.busyAt || 0, r.noteAt || 0);
+    if (r.mode === 'play') return t > 400;
+    if (r.draw && !r.draw.n) { if (t > NOPIC_MS) giveUp(r, 'none'); return false; }
+    return (t > 900 && !!fc.emu.match(r.quark)) || t > 6000;
+}
+
+// where the game goes, and whether something else is on top of that spot
+const OVER = '#fcmsOverlay';           // the VS / WIN screens: clicks go through them, so ask for them by name
+function place() {
+    const r = R;
+    if (!r || !r.page) return null;
+    const st = r.page.body.querySelector('.fcrmStage');
+    if (!st) return null;
+    const b = st.getBoundingClientRect(), D = dockMod();
+    const f = D && D.fitBox ? D.fitBox({ x: b.left, y: b.top, w: b.width, h: b.height }, 4 / 3) : null;
+    if (!f) return null;
+    const key = [f.x, f.y, f.w, f.h].join();
+    if (r.holeKey !== key) {
+        r.holeKey = key;
+        const g = st.querySelector('.fcrmHole');
+        g.style.left = (f.x - Math.round(b.left)) + 'px'; g.style.top = (f.y - Math.round(b.top)) + 'px';
+        g.style.width = f.w + 'px'; g.style.height = f.h + 'px';
+        if (r.draw && r.draw.paint) { const k = window.devicePixelRatio || 1; r.draw.paint.size(Math.round(f.w * k), Math.round(f.h * k)); }
+        clearTimeout(r.sizeT);
+        // (a window being dragged bigger: the new size once it rests, the emulator redraws for each)
+        r.sizeT = setTimeout(() => { if (r === R && r.dock) r.dock.hole(f); }, r.sized ? 180 : 0);
+        r.sized = true;
+    }
+    return f;
+}
+function cover() {
+    const r = R;
+    if (!r || !r.page || !r.dock) return;
+    const f = place();
+    if (r.draw) { r.dock.show(false); r.dock.see(!document.hidden && r.away !== 'min'); return; }        // a part of this page: pop-ups just open over it
+    let free = !!f && r.step === 'live' && !r.away && !document.querySelector(OVER);
+    if (free) {
+        const st = r.page.body.querySelector('.fcrmStage');
+        for (const [x, y] of [[.5, .5], [.06, .06], [.94, .06], [.06, .94], [.94, .94], [.5, .06], [.5, .94]]) {
+            const el = document.elementFromPoint(f.x + f.w * x, f.y + f.h * y);
+            if (!el || !st.contains(el)) { free = false; break; }
+        }
+    }
+    r.dock.show(free);
+}
+
+/* ------------------------------------------------------------------ ticking */
+
+function fastTick() {
+    const r = R;
+    if (!r || !r.page) return;
+    if (r.step === 'ready' && !r.away && pictureUp(r)) { step(r, 'live'); if (r.mode === 'play' && r.front !== 'emu' && r.dock) r.dock.focus(); }
+    cover();
+}
+function slowTick() {
+    const r = R;
+    if (!r) return;
+    const t = now(), users = fc.app.users();
+    if (r.quark) {
+        const who = playersOf(users, r.quark);
+        if (who.length) { r.on = t; if (who.length > r.players.length) r.players = who; }
+        // watching: neither of them plays it any more, for a while (a reconnect looks the same for a moment)
+        else if (r.mode === 'watch' && r.on && !r.overAt && t - r.on > 8000) over(r);
+    }
+    if (r.talk) {
+        r.talk.prune(t);
+        if (r.talk.people.has(r.id.pk) && !closed(r) && t - (r.beatAt || 0) > BEAT) hello(r, 'h');
+    }
+    if (r.overAt && closed(r) && r.sub) { r.sub.close(); r.sub = null; }
+    if (r.overAt && closed(r) && !r.page) { leave({ keep: true }); return; }
+    if (r.step === 'wait' && t - r.stepAt > WAIT_MS) step(r, 'fail', 'start');
+    else if (r.step === 'open' && !r.note && t - r.stepAt > OPEN_MS) step(r, 'fail', 'emu');
+    else render();
+}
+
+/* ================================================================== the page */
+
+function show() {
+    const r = R;
+    if (!r || r.page) return;
+    const page = fc.ui.page('room', {
+        title: T('Live match'), icon: 'live', bare: true, cls: 'fclbPage',
+        onEsc: () => { const i = r.page && r.page.body.querySelector('.fcrmIn'); if (i && document.activeElement === i) { i.blur(); return false; } return !playing(r); },
+        onClose: () => {
+            if (r.page !== page) return;
+            r.page = null;
+            clearInterval(r.fast);
+            if (r !== R) return;
+            // closing the page never ends your own set: the game goes on in its own window
+            if (inSet(r) && r.dock) {
+                r.dock.release(); r.dock = null; step(r, 'own');
+                fc.ui.toast(T('Your match is in its own window now'), { icon: 'pad', ms: 8000, actions: [{ label: T('Bring it back here'), fn: () => backIn(r) }] });
+            } else if (!inSet(r)) leave();
+        }
+    });
+    r.page = page;
+    page.body.innerHTML = '<div class="fclbWrap fcrm"><div class="fclbSide" data-l3-dock="1"></div>' +
+        '<div class="fclbMain"><div class="fclbBar"><div class="fclbTop"></div><div class="fclbEnd"></div></div>' +
+        '<div class="fcrmStage"><div class="fcrmHole"></div><div class="fcrmOn" role="status"></div></div><div class="fcrmInfo"></div></div>' +
+        '<div class="fclbMem"><div class="fcrmWho"></div><div class="fcrmChat"><div class="fcrmCh"></div><div class="fcrmLog" role="log"></div><div class="fcrmNew"></div><div class="fcrmFt"></div></div></div></div>';
+    page.el.addEventListener('click', onClick);
+    page.el.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.getAttribute('role') === 'button') { e.preventDefault(); onClick(e); } });
+    page.body.querySelector('.fcrmLog').addEventListener('scroll', (e) => {
+        const l = e.target;
+        const s = l.scrollTop + l.clientHeight > l.scrollHeight - 40;
+        if (s !== r.stick) { r.stick = s; if (s) r.fresh = 0; render(); }
+    });
+    r.holeKey = ''; r.sized = false;
+    clearInterval(r.fast);
+    r.fast = setInterval(fastTick, 120);
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('resize'));       // your panel moves to this page's left column
+    render();
+    place();
+}
+function backIn(r) {
+    if (r !== R || r.overAt) return;
+    show();
+    r.step = ''; step(r, 'open');
+    attach(r);
+}
+
+const mark = (n) => { const P = mod('presence'); return P && P.mark ? P.mark(n) : ''; };
+function avatar(n, size, st) { return fc.ui.avatar(n, { size, status: st || '' }); }
+// what's known about the two: Fightcade's lobby, and the emulator's own files once it runs (score, rank, country)
+function facts(r) {
+    const m = r.quark ? fc.emu.match(r.quark) : null;
+    // A character counts once it's written after this match (or this room) began. They come seconds after the rest, and
+    // not at all when you join a set halfway: the files still have an older fight's then
+    const from = m ? Math.min(r.at, m.at || r.at) : 0;
+    const rk = (u) => (u && u.channelRank && u.channelRank[r.channel]) || 0;
+    const of = (n) => {
+        const u = n ? fc.app.user(n)[1] : null;
+        const f = m && n ? [m.p1, m.p2].find(p => lc(p.name) === lc(n)) : null;
+        return { n: n || '', rank: (f && f.rank) || rk(u), cc: (f && f.cc) || (u && u.country && u.country.iso_code) || '', score: f && f.score != null ? f.score : null, char: (f && f.charAt >= from && f.char) || '' };
+    };
+    // the emulator's order (P1 left), when it says
+    const names = m && m.p1.name && m.p2.name ? [m.p1.name, m.p2.name] : [r.players[0] || '', r.players[1] || ''];
+    return [of(names[0]), of(names[1])];
+}
+
+function sideHtml(r, two) {
+    const ch = chanOf(r), art = r.rom ? fc.data.artUrl(r.rom, 'https://web.fightcade.com/') : '';
+    const col = fc.data.hashColor(two[0].n || r.rom);
+    const row = (p) => p.n ? `<div class="fcrmP">${avatar(p.n, 24)}<span class="nm">${E(p.n)}</span>${mark(p.n)}${p.rank ? fc.ui.tag(p.rank, '', 16) : ''}</div>` : '';
+    const live = r.mode === 'watch' && ch.spectators !== false ? liveMatches(fc.app.users(), r.channel, r.quark, fc.app.me()).slice(0, 8) : [];
+    return `<div class="fclbHd fcrmHd"><span class="nm">${E(r.mode === 'play' ? T('Your match') : T('Live match'))}</span></div>` +
+        `<div class="fclbGame" style="--lc:${col}${art ? `;--art:url('${E(art)}')` : ''}"><span class="gn fcrmGn">${fc.ui.icon('pad')}<span>${E(shortGame(ch.name || r.channel) || T('No game'))}</span></span></div>` +
+        `<div class="fclbCat">${E(T('Players'))}</div>` + two.map(row).join('') +
+        (live.length ? `<div class="fclbCat">${E(T('Also live'))}</div>` + live.map(m =>
+            `<div class="fclbCh fcrmL" role="button" tabindex="0" data-act="wr-go" data-url="${E(fc.data.watchUrl({ emu: ch.emulator, rom: m.rom, quark: m.quark, port: m.port }))}" title="${E(T('Watch this match'))}">` +
+            `${fc.ui.icon('eye')}<span>${E(m.players.join(' ' + T('vs') + ' '))}</span></div>`).join('') : '');
+}
+function topHtml(r, two) {
+    const vs = two[1].n ? `${E(two[0].n)} <i>${E(T('vs'))}</i> ${E(two[1].n)}` : E(two[0].n || T('Live match'));
+    return `<span class="ti">${fc.ui.icon('live')}</span><b class="fcrmT">${vs}</b><span class="sub">${E(statusLine(r))}</span>`;
+}
+function statusLine(r) {
+    if (r.overAt || r.step === 'over') return T('The set is over');
+    if (r.step === 'live') return r.mode === 'play' ? T('You’re playing') : T('Live');
+    if (r.step === 'own') return T('In its own window');
+    return r.step === 'fail' ? '' : T('Opening…');
+}
+
+const STEPS = { watch: [N_('Opening the emulator'), N_('Joining the match')], play: [N_('Starting the match'), N_('Opening the emulator'), N_('Getting the game ready')] };
+function stageHtml(r, two) {
+    const box = (icon, title, sub, btns) => `<div class="fcrmMsg0">${icon ? fc.ui.icon(icon) : ''}<b>${E(T(title))}</b>${sub ? `<p>${E(T(sub))}</p>` : ''}${btns ? `<div class="b">${btns}</div>` : ''}</div>`;
+    const btn = (label, act, kind, icon) => fc.ui.btn(label, { kind: kind == null ? 'sec' : kind, act, icon });
+    if (r.away === 'full') return box('screen', N_('The game is in fullscreen'), N_('Leave fullscreen in the emulator and it comes back in here.'));
+    if (r.note && r.dock && r.step !== 'over') return `<div class="fcrmMsg0">${fc.ui.icon('warn')}<b>${E(T('The emulator has a message'))}</b>${r.note === '?' ? '' : `<p>${E(r.note)}</p>`}<div class="b">${btn('Answer it', 'wr-note', '')}${btn('Leave', 'wr-leave', 'sec')}</div></div>`;
+    if (r.step === 'live') return '';
+    if (r.step === 'over') {
+        const s = r.result, st = s && s.mine != null && s.theirs != null;
+        const again = r.mode === 'watch' && !r.overAt;
+        return `<div class="fcrmMsg0">${st ? `<div class="fcrmSc">${E(s.mine)}<i></i>${E(s.theirs)}</div>` : ''}<b>${E(s && s.result === 'won' ? T('You won the set') : s && s.result === 'lost' ? T('You lost the set') : again ? T('The emulator closed') : T('The set is over'))}</b>` +
+            (r.mode === 'play' && !noWrite(r) ? `<p>${E(T('The chat is open for 10 more minutes.'))}</p>` : '') +
+            `<div class="b">${again ? btn('Watch again', 'wr-again', '', 'eye') : ''}${btn('Leave', 'wr-leave', 'sec')}</div></div>`;
+    }
+    if (r.step === 'own') {
+        return r.why === 'dock' ? box('warn', N_('The game couldn’t be put in here'), N_('It runs in its own window. The chat works as usual.'))
+            : r.why === 'gone' ? box('pad', N_('The emulator closed'), '', btn('Leave', 'wr-leave', 'sec'))
+                : box('pad', N_('The game is in its own window'), '', r.overAt ? '' : btn('Bring it back here', 'wr-back', ''));
+    }
+    if (r.step === 'fail') {
+        return r.why === 'start' ? box('warn', N_('The match didn’t start'), N_('The other player may have left, or Fightcade is still trying.'), btn('Leave', 'wr-leave', 'sec'))
+            : box('warn', N_('The emulator didn’t open'), r.mode === 'watch' ? N_('The match may have just ended.') : N_('It may have opened in its own window.'),
+                (r.mode === 'watch' ? btn('Try again', 'wr-again', '', 'refresh') : '') + btn('Leave', 'wr-leave', 'sec'));
+    }
+    // loading: who plays, what's happening, how far along
+    const list = STEPS[r.mode], at = r.mode === 'watch' ? (r.step === 'ready' ? 1 : 0) : r.step === 'wait' ? 0 : r.step === 'ready' ? 2 : 1;
+    const face = (p) => `<div class="p">${avatar(p.n || '?', 88)}<span class="nm">${E(p.n || '…')}</span>${p.rank ? fc.ui.tag(p.rank, '', 20) : ''}</div>`;
+    return `<div class="fcrmLoad"><div class="f">${face(two[0])}<span class="v">${E(T('vs'))}</span>${face(two[1])}</div>` +
+        `<div class="bar" style="--p:${Math.round(100 * (at + .4) / list.length)}%"><i></i></div><ol>${list.map((s, i) => `<li class="${i < at ? 'done' : i === at ? 'on' : ''}">${i < at ? fc.ui.icon('check') : '<u></u>'}${E(T(s))}</li>`).join('')}</ol>` +
+        `<p>${E(now() - r.at > SLOW_MS ? T('This is taking longer than usual.') : r.mode === 'watch' ? T('This usually takes about 10 seconds.') : '')}</p>` +
+        (now() - r.at > SLOW_MS && r.step !== 'wait' ? `<div class="b">${btn('Open it in its own window', 'wr-out', 'sec')}</div>` : '') + '</div>';
+}
+
+function infoHtml(r, two) {
+    const p = (x, side) => {
+        const tx = `<span class="tx"><b><span class="nm">${E(x.n || '…')}</span>${mark(x.n)}</b><small>${x.cc ? fc.ui.flag(x.cc) : ''}${x.rank ? fc.ui.tag(x.rank, '', 16) : ''}${x.char ? `<span>${E(x.char)}</span>` : ''}</small></span>`;
+        return `<div class="pl ${side}">${x.n ? avatar(x.n, 40) : ''}${tx}</div>`;
+    };
+    const s = r.result && r.mode === 'play' && r.result.mine != null ? null : two;
+    const score = s && s[0].score != null && s[1].score != null ? `<div class="sc"><b>${s[0].score}</b><i></i><b>${s[1].score}</b></div>` : `<div class="sc vs">${E(T('vs'))}</div>`;
+    const play = r.mode === 'play' && r.step === 'live' && r.front && r.front !== 'emu';
+    const w = r.talk ? r.talk.watching().count : 0;
+    return `<div class="fcrmVs">${p(two[0], 'l')}${score}${p(two[1], 'r')}</div>` +
+        `<div class="ac"><span class="w" title="${E(T('People watching with Fightcord'))}">${fc.ui.icon('eye')}${E(fc.t.plural(w, '{n} watching', '{n} watching'))}</span>` +
+        (play ? `<span class="hint">${E(T('Click the game to play'))}</span>` : '') +
+        (r.dock && (r.step === 'live' || r.step === 'ready') ? fc.ui.btn('Pop out', { kind: 'sec', size: 'sm', act: 'wr-out', title: 'Play or watch in the emulator’s own window' }) : '') +
+        (r.step === 'own' && !r.overAt && (r.why === '' || r.why === 'out') && cfgIn(r) ? fc.ui.btn('Bring it back here', { kind: 'sec', size: 'sm', act: 'wr-back' }) : '') +
+        (r.mode === 'watch' ? fc.ui.btn('Leave', { kind: 'sec', size: 'sm', act: 'wr-leave' }) : '') + '</div>';
+}
+
+function whoHtml(r) {
+    const w = r.talk ? r.talk.watching() : { names: [], hidden: 0, count: 0 };
+    const top = `<div class="fclbMh">${E(T('Watching'))}<em>${w.count}</em></div>`;
+    if (inSet(r)) return top;                                           // while you play: only how many
+    return top +
+        w.names.slice(0, 60).map(p => `<div class="fclbM fcrmV" role="button" tabindex="0" data-act="wr-who" data-pk="${E(p.pk)}" data-n="${E(p.n)}">${avatar(p.n, 24)}<span class="nm">${E(p.n)}</span>${p.me ? `<small>${E(T('You'))}</small>` : ''}</div>`).join('') +
+        (w.names.length > 60 ? `<div class="fcrmMore">${E(T('+{n} more', { n: w.names.length - 60 }))}</div>` : '') +
+        (w.hidden ? `<div class="fcrmMore">${E(fc.t.plural(w.hidden, '{n} without a name', '{n} without a name'))}</div>` : '') +
+        (!w.count ? `<div class="fcrmMore">${E(T('Nobody with Fightcord yet.'))}</div>` : '');
+}
+function logHtml(r) {
+    if (r.mode === 'play' && inSet(r)) {
+        return `<div class="fcrmQ">${fc.ui.icon('chat')}<b>${E(T('Play first'))}</b><p>${E(cfg.chat ? T('What people write is here for you after the set.') : T('The chat is off for your matches.'))}</p></div>`;
+    }
+    const ms = r.talk ? r.talk.seen(hidden) : [];
+    if (!ms.length) {
+        if (r.talk && r.talk.off) return `<div class="fcrmQ">${fc.ui.icon('chatoff')}<b>${E(T('The players turned the chat off'))}</b></div>`;
+        return `<div class="fcrmQ">${fc.ui.icon('chat')}<b>${E(r.overAt && r.mode === 'play' ? T('Nobody wrote anything') : T('No messages yet'))}</b>${r.mode === 'watch' ? `<p>${E(T('Everyone with Fightcord can read this chat, the players too after their set.'))}</p>` : ''}</div>`;
+    }
+    return ms.map(m => `<div class="fcrmM"><span class="a" role="button" tabindex="0" data-act="wr-who" data-pk="${E(m.pk)}" data-n="${E(m.n)}" style="--c:${fc.data.hashColor(m.n)}">${E(m.n)}</span>` +
+        `${r.talk.byPlayer(m.pk) ? `<i class="pt">${E(T('Player'))}</i>` : ''}<span class="x">${E(m.x)}</span></div>`).join('');
+}
+
+function render() {
+    const r = R;
+    if (!r || !r.page) return;
+    const b = r.page.body, set = (sel, h) => { const el = b.querySelector(sel); if (el) fc.ui.setHtml(el, h); return el; };
+    const two = facts(r);
+    b.querySelector('.fclbMain').style.setProperty('--lc', fc.data.hashColor(two[0].n || r.rom));
+    r.page.setTitle(two[1].n ? two[0].n + ' vs ' + two[1].n : T('Live match'));
+    set('.fclbSide', sideHtml(r, two));
+    set('.fclbTop', topHtml(r, two));
+    set('.fclbEnd', `<span class="fclbTopB" role="button" tabindex="0" data-act="wr-close" title="${E(T('Close (Esc)'))}">${fc.ui.icon('close')}</span>`);
+    set('.fcrmOn', stageHtml(r, two));
+    b.querySelector('.fcrmStage').classList.toggle('live', r.step === 'live' && !(r.note && r.dock) && !r.away);
+    set('.fcrmInfo', infoHtml(r, two));
+    set('.fcrmWho', whoHtml(r));
+    set('.fcrmCh', `<b>${E(T('Live chat'))}</b><small>${E(T('Public'))}</small>`);
+    const log = set('.fcrmLog', logHtml(r));
+    if (r.stick) { log.scrollTop = log.scrollHeight; r.fresh = 0; }
+    set('.fcrmNew', !r.stick && r.fresh ? `<span role="button" tabindex="0" data-act="wr-down">${E(fc.t.plural(r.fresh, '{n} new message', '{n} new messages'))}</span>` : '');
+    const no = noWrite(r), ft = b.querySelector('.fcrmFt');
+    if (ft.__no !== no) {                                               // (kept between renders: you may be typing)
+        ft.__no = no;
+        ft.innerHTML = no ? `<div class="no">${E(T(no))}</div>` : `<div class="fclbBox"><input class="fcrmIn" type="text" maxlength="${MAX_TEXT}" placeholder="${E(T('Say something'))}" aria-label="${E(T('Say something'))}"></div>`;
+        const i = ft.querySelector('.fcrmIn');
+        if (i) i.addEventListener('keydown', (e) => { if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); e.stopPropagation(); if (send(i.value)) i.value = ''; });
+    }
+}
+
+function whoMenu(el, pk, n) {
+    const r = R, me = r && r.id && pk === r.id.pk;
+    if (!r || me) return;
+    const items = [{ label: T('Mute for me'), icon: 'ban', fn: () => { r.talk.mute(pk); render(); fc.ui.toast(T('{name} is muted in this room', { name: n }), { icon: 'ban', ms: 4000 }); } }];
+    // the two players keep their own room tidy
+    if (r.mode === 'play' && !r.talk.isPlayer(n) && r.overAt) {
+        items.push('sep', { label: T('Remove from the chat'), icon: 'trash', danger: true, fn: () => { say(r, { t: 'rm', pk }); r.talk.apply(r.id.pk, { t: 'rm', pk }, now()); render(); } });
+    }
+    fc.ui.menu(el, items, { side: 'left' });
+}
+function onClick(e) {
+    const a = e.target.closest('[data-act]'), r = R;
+    if (!a || !r) return;
+    const act = a.dataset.act;
+    if (act === 'wr-close') { r.page.close(); return; }
+    if (act === 'wr-leave') { leave(); return; }
+    if (act === 'wr-go') { fc.app.openUri(a.dataset.url); return; }
+    if (act === 'wr-who') { whoMenu(a, a.dataset.pk, a.dataset.n); return; }
+    if (act === 'wr-down') { r.stick = true; render(); return; }
+    if (act === 'wr-note') { if (r.dock && r.dock.note) r.dock.note(); return; }
+    if (act === 'wr-back') { backIn(r); return; }
+    if (act === 'wr-out') { stopDraw(r); if (r.dock) { r.dock.release(true); r.dock = null; } step(r, 'own'); return; }
+    if (act === 'wr-again') {
+        stopDraw(r);
+        if (r.dock) { r.dock.release(); r.dock = null; }
+        r.at = now(); r.step = ''; r.note = ''; step(r, 'open'); attach(r); launch(r);
+    }
+}
+
+const CSS = `
+#fcPage-room .fc-page-b { padding: 0; overflow: hidden; display: flex; }
+.fcrm .fcrmHd { cursor: default; }
+.fcrm .fcrmHd:hover { background: none; }
+.fcrm .fclbGame .fcrmGn { left: 10px; bottom: 10px; }
+.fcrmP { flex: none; display: flex; align-items: center; height: 34px; margin: 0 8px; padding: 0 8px; color: var(--fc-text); font: 500 var(--fc-fs-md)/1 var(--fc-font); }
+.fcrmP .fc-avatar { margin-right: 8px; }
+.fcrmP .nm { flex: 1; min-width: 0; line-height: 1.3; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fcrmP .fc-tag { margin-left: 6px; }
+.fcrm .fcrmL { font-size: var(--fc-fs-ui); }
+.fcrm .fcrmL span { line-height: 1.3; }
+.fcrmT { flex: none; max-width: 60%; color: var(--fc-head); font: 600 var(--fc-fs-lg)/1.3 var(--fc-font); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fcrmT i { font-style: normal; font-weight: 500; color: var(--fc-muted); }
+.fcrm .fclbSide, .fcrm .fclbMem { flex-shrink: 0; }
+.fcrm .fclbMain { overflow: hidden; }
+
+/* the game: a gap the emulator's window lies over; until then, the loading screen */
+.fcrmStage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #000; }
+.fcrmHole { position: absolute; background: #000; }
+.fcrmPic { display: block; width: 100%; height: 100%; }
+.fcrmOn { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--fc-s1); }
+.fcrmStage.live .fcrmOn { display: none; }
+.fcrmOn p { margin: 0; min-height: 20px; color: var(--fc-muted); font: var(--fc-fs-md)/20px var(--fc-font); text-align: center; }
+.fcrmOn .b { display: flex; justify-content: center; margin-top: 16px; }
+.fcrmOn .b .fc-btn + .fc-btn { margin-left: 8px; }
+.fcrmMsg0 { display: flex; flex-direction: column; align-items: center; max-width: 440px; text-align: center; }
+.fcrmMsg0 > .fc-ic { width: 32px; height: 32px; margin-bottom: 12px; color: var(--fc-muted); }
+.fcrmMsg0 > b { margin-bottom: 6px; color: var(--fc-head); font: 600 var(--fc-fs-xl)/1.25 var(--fc-font); }
+.fcrmSc { display: flex; align-items: center; margin-bottom: 8px; color: var(--fc-head); font: 400 72px/1 'FC Display', var(--fc-font); font-variant-numeric: tabular-nums; }
+.fcrmSc i { width: 18px; height: 6px; margin: 0 18px; background: var(--fc-muted); }
+.fcrmLoad { width: 100%; max-width: 460px; }
+.fcrmLoad .f { display: flex; align-items: flex-start; justify-content: center; margin-bottom: 28px; }
+.fcrmLoad .p { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.fcrmLoad .p .nm { max-width: 100%; margin: 12px 0 8px; color: var(--fc-head); font: 600 var(--fc-fs-lg)/1.3 var(--fc-font); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fcrmLoad .v { flex: none; margin: 0 20px; color: var(--fc-muted); font: 400 32px/88px 'FC Display', var(--fc-font); }
+.fcrmLoad .bar { height: 4px; margin-bottom: 20px; border-radius: 2px; background: var(--fc-s4); overflow: hidden; }
+.fcrmLoad .bar i { display: block; width: 34%; height: 100%; border-radius: 2px; background: var(--fc-accent); animation: fcrmBar 1.5s cubic-bezier(.45,0,.55,1) infinite alternate; }
+@keyframes fcrmBar { from { transform: translateX(-10%); } to { transform: translateX(204%); } }
+.fcrmLoad ol { list-style: none; margin: 0 auto 12px; padding: 0; width: -webkit-max-content; max-width: 100%; }
+.fcrmLoad li { display: flex; align-items: center; height: 28px; color: var(--fc-muted); font: 500 var(--fc-fs-chat)/1.2 var(--fc-font); }
+.fcrmLoad li .fc-ic, .fcrmLoad li u { flex: none; width: 18px; height: 18px; margin-right: 10px; box-sizing: border-box; color: var(--fc-success); text-decoration: none; }
+.fcrmLoad li u::before { content: ''; display: block; width: 8px; height: 8px; margin: 5px; border-radius: 50%; background: var(--fc-s4); }
+.fcrmLoad li.on { color: var(--fc-head); }
+.fcrmLoad li.on u::before { background: var(--fc-accent); }
+@media (prefers-reduced-motion: reduce) { .fcrmLoad .bar i { animation: none; width: var(--p); } }
+
+/* who plays, under the game */
+.fcrmInfo { flex: none; display: flex; align-items: center; min-height: 72px; padding: 8px 16px; box-sizing: border-box; border-top: 1px solid var(--fc-divider); }
+.fcrmVs { flex: 1; min-width: 0; display: flex; align-items: center; }
+.fcrmInfo .pl { min-width: 0; display: flex; align-items: center; }
+.fcrmInfo .pl .fc-avatar { flex: none; margin-right: 10px; }
+.fcrmInfo .tx { min-width: 0; }
+.fcrmInfo .tx b { display: flex; align-items: center; color: var(--fc-head); font: 600 var(--fc-fs-chat)/1.3 var(--fc-font); }
+.fcrmInfo .tx b .nm { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fcrmInfo .tx small { display: flex; align-items: center; min-height: 18px; color: var(--fc-muted); font: var(--fc-fs-ui)/1.3 var(--fc-font); white-space: nowrap; }
+.fcrmInfo .tx small > * { margin-right: 6px; }
+.fcrmInfo .sc { flex: none; display: flex; align-items: center; margin: 0 24px; color: var(--fc-head); font: 400 34px/1 'FC Display', var(--fc-font); font-variant-numeric: tabular-nums; }
+.fcrmInfo .sc b { font-weight: 400; }
+.fcrmInfo .sc i { width: 10px; height: 4px; margin: 0 10px; background: var(--fc-muted); }
+.fcrmInfo .sc.vs { color: var(--fc-muted); font-size: 22px; }
+.fcrmInfo .ac { flex: none; display: flex; align-items: center; margin-left: 16px; }
+.fcrmInfo .ac > * { margin-left: 10px; }
+.fcrmInfo .w { display: flex; align-items: center; color: var(--fc-muted); font: 500 var(--fc-fs-md)/1 var(--fc-font); white-space: nowrap; }
+.fcrmInfo .w .fc-ic { width: 18px; height: 18px; margin-right: 6px; }
+.fcrmInfo .hint { color: var(--fc-warning); font: 600 var(--fc-fs-md)/1 var(--fc-font); white-space: nowrap; }
+
+/* watching + the chat */
+.fcrm .fclbMem { width: 320px; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+.fcrmWho { flex: none; max-height: 30%; padding: 0 8px 8px; overflow: auto; }
+.fcrmWho .fclbMh { display: flex; align-items: center; justify-content: space-between; }
+.fcrmWho .fclbMh em { font-style: normal; font-variant-numeric: tabular-nums; }
+.fcrmWho .fcrmV { padding: 4px 8px; }
+.fcrmV .fc-avatar { margin-right: 10px; }
+.fcrmV .nm { flex: 1; min-width: 0; color: var(--fc-text); font: 500 var(--fc-fs-md)/1.3 var(--fc-font); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fcrmV small, .fcrmMore { color: var(--fc-muted); font: var(--fc-fs-ui)/1.4 var(--fc-font); }
+.fcrmMore { padding: 4px 8px; }
+.fcrmChat { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--fc-divider); }
+.fcrmCh { flex: none; display: flex; align-items: baseline; justify-content: space-between; padding: 12px 16px 8px; }
+.fcrmCh b { color: var(--fc-head); font: 600 var(--fc-fs-chat)/1.3 var(--fc-font); }
+.fcrmCh small { color: var(--fc-muted); font: var(--fc-fs-ui)/1.3 var(--fc-font); }
+.fcrmLog { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 8px; }
+.fcrmM { padding: 3px 0; color: var(--fc-text); font: var(--fc-fs-md)/1.45 var(--fc-font); word-wrap: break-word; overflow-wrap: anywhere; }
+.fcrmM .a { margin-right: 6px; color: var(--c); font-weight: 600; cursor: pointer; }
+.fcrmM .a:hover { text-decoration: underline; }
+.fcrmM .pt { margin-right: 6px; padding: 0 5px; border-radius: 3px; background: var(--fc-accent); color: var(--fc-on-accent, #fff); font: 600 var(--fc-fs-xs)/16px var(--fc-font); display: inline-block; vertical-align: 1px; }
+.fcrmQ { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; text-align: center; }
+.fcrmQ .fc-ic { width: 26px; height: 26px; margin-bottom: 10px; color: var(--fc-muted); }
+.fcrmQ b { color: var(--fc-head); font: 600 var(--fc-fs-chat)/1.3 var(--fc-font); }
+.fcrmQ p { margin: 6px 0 0; max-width: 240px; color: var(--fc-muted); font: var(--fc-fs-md)/1.45 var(--fc-font); }
+.fcrmNew { position: absolute; left: 0; right: 0; bottom: 68px; display: flex; justify-content: center; pointer-events: none; }
+.fcrmNew span { padding: 7px 12px; border-radius: 14px; background: var(--fc-accent); color: var(--fc-on-accent, #fff); font: 600 var(--fc-fs-ui)/1 var(--fc-font); cursor: pointer; pointer-events: auto; }
+.fcrmFt { flex: none; padding: 0 12px 12px; }
+.fcrmFt .fclbBox { padding: 0 12px; }
+.fcrmIn { flex: 1; min-width: 0; height: 42px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--fc-text); font: var(--fc-fs-md)/1.4 var(--fc-font); }
+.fcrmIn::placeholder { color: var(--fc-muted); }
+.fcrmFt .fclbBox:focus-within { box-shadow: 0 0 0 2px var(--fc-accent); }
+.fcrmFt .no { padding: 12px; border-radius: var(--fc-r2); background: var(--fc-s4); color: var(--fc-muted); font: var(--fc-fs-md)/1.35 var(--fc-font); text-align: center; }
+.fcrm [role="button"]:focus-visible, .fcrm .fc-btn:focus-visible { outline: 2px solid var(--fc-accent); outline-offset: 1px; }
+
+/* less room: first the left column goes, then the chat moves under the game */
+@media (max-width: 1180px) { .fcrm .fclbSide { display: none; } .fcrm .fclbMem { width: 280px; } }
+@media (max-width: 860px) { .fcrm { flex-direction: column; } .fcrm .fclbMain { flex: 1 1 60%; } .fcrm .fclbMem { width: auto; flex: 1 1 40%; min-height: 0; border-left: 0; border-top: 1px solid var(--fc-divider); } .fcrmWho { display: none; } }
+@media (max-width: 1400px) { .fcrmInfo .sc { margin: 0 14px; } .fcrmInfo .tx small > span:not(.fc-tag) { display: none; } }
+`;
+
+/* ------------------------------------------------------------------ module */
+
+// Fightcade's own Spectate (its match list, its right-click menu) opens the room too
+const patched = new Set();
+function patchNative() {
+    document.querySelectorAll('.usersListWrapper').forEach(el => {
+        let vm = el.__vue__;
+        for (let i = 0; vm && i < 4 && typeof vm.spectateMatch !== 'function'; i++) vm = vm.$parent;
+        if (!vm || typeof vm.spectateMatch !== 'function' || patched.has(vm)) return;
+        const was = vm.spectateMatch;
+        patched.add(vm);
+        vm.spectateMatch = function (u) {
+            try {
+                const c = vm.channel, p = u && u.playing;
+                if (c && c.spectators && p && take(fc.data.watchUrl({ emu: c.emulator, rom: p.gameId, quark: p.quarkId, port: p.port }))) return undefined;
+            } catch (e) { fc.log.warn('spectate', e.message); }
+            return was.apply(this, arguments);
+        };
+        vm.spectateMatch.__fcWas = was;
+    });
+}
+function unpatchNative() { patched.forEach(vm => { if (vm.spectateMatch && vm.spectateMatch.__fcWas) vm.spectateMatch = vm.spectateMatch.__fcWas; }); patched.clear(); }
+
+let bootAt = Date.now();
+function start(f) {
+    fc = f;
+    store = fc.config('live-rooms', { own: true, watch: true, chat: true, name: true });
+    cfg = store.data;
+    try { V = require(path.join(__dirname, 'voice.js')); } catch (e) { V = null; }
+    fc.ui.style('fcrmStyle', CSS);
+    fc.on('match:accepted', (m) => { if (m && m.opp) begin({ opp: m.opp, channel: m.channel }); });
+    // (a set that was already on when Fightcord started stays in its own window)
+    fc.on('match:start', (m) => { if (m && m.quark && (R || now() - bootAt > 15000)) begin(m); });
+    fc.on('match:end', (m) => { if (R && R.mode === 'play' && m && m.quark === R.quark) over(R, m); });
+    fc.watch(patchNative, { selector: '.usersListWrapper' });
+    timers.push(setInterval(slowTick, 1000));
+    fc.own(() => { timers.forEach(clearInterval); timers = []; leave(); unpatchNative(); fc.ui.style('fcrmStyle', null); });
+
+    const ok = can() || (typeof process !== 'undefined' && process.platform === 'win32');
+    fc.settings.block({
+        id: 'live-rooms', section: 'match', title: 'Live rooms', hint: 'Matches open inside Fightcord, with a chat for everyone watching',
+        store, order: 12,
+        fields: ok ? [
+            { key: 'watch', type: 'switch', label: 'Watch matches inside Fightcord', hint: 'FBNeo games. Off: the emulator opens in its own window' },
+            { key: 'own', type: 'switch', label: 'Play your matches inside Fightcord', hint: 'A room opens when a challenge is accepted. Off: the emulator opens in its own window' },
+            { key: 'chat', type: 'switch', label: 'Let people chat about my matches', hint: 'You see it after the set. People can still watch through Fightcade when this is off' },
+            { key: 'name', type: 'switch', label: 'Show my name when I watch', hint: 'Writing in the chat always shows it' }
+        ] : [{ type: 'note', label: 'Live rooms need Windows, so matches open in the emulator’s own window here.' }]
+    });
+    return api;
+}
+
+const api = {
+    take: (url) => take(url),
+    room: () => (R ? { mode: R.mode, quark: R.quark, step: R.step, shown: !!R.page } : null),
+    watching: () => (R && R.talk ? R.talk.watching().count : 0),
+    leave: () => leave({ keep: true }),
+    diag: () => ['Live rooms: watch ' + (cfg.watch ? 'on' : 'off') + ', own ' + (cfg.own ? 'on' : 'off') + (R ? ', now ' + R.mode + ' / ' + R.step + (R.why ? ' (' + R.why + ')' : '') + (R.mode === 'watch' ? R.draw ? ', drawn here (' + R.draw.n + ' pictures, ' + JSON.stringify(R.draw.paint.stats()) + ')' : ', in its window' + (R.noDraw ? ' (' + R.noDraw + ')' : '') : '') : '')],
+    // for the tests and the dev harness: a room with made-up people and no emulator
+    _demo(o) {
+        demo = true;
+        leave();
+        R = Object.assign({ mode: 'watch', quark: '1790000000001-1', rom: '', channel: fc.app.activeChannelId(), players: [], step: 'open', why: '', at: now(), stepAt: now(), stick: true }, o);
+        openTalk(R);
+        (o.people || []).forEach((n, i) => R.talk.apply(String(i + 1).padStart(64, '0'), { t: 'h', n }, now()));
+        (o.msgs || []).forEach(([n, x], i) => R.talk.apply(String((o.people || []).indexOf(n) + 1).padStart(64, '0'), { t: 'm', n, x }, now() - 600000 + i * 5000));
+        if (R.mode === 'watch' || R.overAt) hello(R, 'h');
+        show();
+        return R;
+    },
+    _state: () => R,
+    _booted: () => { bootAt = 0; },
+    _send: (t) => send(t),
+    _render: () => render()
+};
+
+module.exports = { id: 'watch-room', name: 'Live rooms', needs: ['lobbies', 'emu-dock'], start, parseStream, topicOf, keyOf, hasLink, cleanText, Talk, liveMatches, playersOf, LIVE };
+Object.keys(api).forEach(k => { if (!(k in module.exports)) Object.defineProperty(module.exports, k, Object.getOwnPropertyDescriptor(api, k)); });

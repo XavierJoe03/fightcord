@@ -313,7 +313,8 @@ function show() {
     const b = w.getBounds();
     if (b.x !== geo.x || b.y !== geo.y || b.width !== geo.w || b.height !== geo.h) w.setBounds({ x: geo.x, y: geo.y, width: geo.w, height: geo.h });
     push();
-    if (!w.isVisible()) w.showInactive();
+    // (moveTop: a game inside a live room is itself on top of other windows, emu-dock.js)
+    if (!w.isVisible()) { w.showInactive(); try { w.moveTop(); } catch (e) { /* older */ } }
 }
 
 function readIni() {

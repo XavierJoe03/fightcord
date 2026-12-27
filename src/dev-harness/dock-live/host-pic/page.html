@@ -1,0 +1,30 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#0b1512;overflow:hidden"><canvas id="c" width="1120" height="840" style="display:block;margin:10px auto;width:1120px;height:840px"></canvas>
+<script>
+// Takes whole pictures from picture.cs (FcPicture.Stream) and draws each with WebGL: sharp dots, soft only at their edges.
+const { spawn } = require('child_process'), path = require('path');
+const c = document.getElementById('c'), gl = c.getContext('webgl', { alpha: false, antialias: false, desynchronized: true });
+const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
+const pr = gl.createProgram();
+gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}'));
+gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, 'precision highp float;varying vec2 v;uniform sampler2D t;uniform vec2 s,k;void main(){vec2 x=v*s,f=floor(x)+.5,d=x-f;vec2 o=clamp((d+sign(d)*(-.5+.5/k))*k,-.5,.5);o=mix(vec2(0.),o,step(.5-.5/k,abs(d)));gl_FragColor=texture2D(t,(f+o)/s);}'));
+gl.linkProgram(pr); gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.bindAttribLocation(pr, 0, 'p'); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
+gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2);
+let W = 0, H = 0, buf = null, fill = 0, head = Buffer.alloc(16), hf = 0, next = null, kid, S;
+const fresh = () => ({ t: performance.now(), got: 0, drawn: 0, skipped: 0, lag: 0, worstLag: 0, last: 0, longest: 0, over25: 0 }); S = fresh();
+function feed(d) { // the pipe cuts pictures into pieces
+  let i = 0; while (i < d.length) {
+    if (hf < 16) { const n = Math.min(16 - hf, d.length - i); d.copy(head, hf, i, i + n); hf += n; i += n; if (hf < 16) return; if (head.readUInt32LE(0) !== 0x31504346) throw new Error('out of step'); W = head.readUInt32LE(4); H = head.readUInt32LE(8); buf = Buffer.alloc(W * H * 2); fill = 0; continue; }
+    const n = Math.min(buf.length - fill, d.length - i); d.copy(buf, fill, i, i + n); fill += n; i += n;
+    if (fill === buf.length) { if (next) S.skipped++; else requestAnimationFrame(draw); next = { b: buf, at: head.readInt32LE(12), W, H }; hf = 0; S.got++; }
+  }
+}
+let tw = 0;
+function draw() { const f = next; next = null; if (!f) return; const px = new Uint16Array(f.b.buffer, f.b.byteOffset, f.W * f.H);
+  if (tw !== f.W) { tw = f.W; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, f.W, f.H, 0, gl.RGB, gl.UNSIGNED_SHORT_5_6_5, px); gl.uniform2f(gl.getUniformLocation(pr, 's'), f.W, f.H); gl.uniform2f(gl.getUniformLocation(pr, 'k'), c.width / f.W, c.height / f.H); gl.viewport(0, 0, c.width, c.height); }
+  else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, f.W, f.H, gl.RGB, gl.UNSIGNED_SHORT_5_6_5, px);
+  gl.drawArrays(gl.TRIANGLES, 0, 3); const n = performance.now(), lag = Date.now() % 1e9 - f.at; S.drawn++; S.lag += lag; S.worstLag = Math.max(S.worstLag, lag); if (S.last) { const g = n - S.last; S.longest = Math.max(S.longest, g); if (g > 25) S.over25++; } S.last = n; }
+function start(pid, dir) { kid = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Add-Type -Path '${path.join(dir, 'picture.cs')}'; [FcPicture]::Stream(${pid})`], { windowsHide: true }); kid.stdout.on('data', feed); kid.stderr.on('data', d => console.error(String(d))); }
+function take() { const s = S, d = (performance.now() - s.t) / 1000; S = fresh(); S.last = s.last; return { got: +(s.got / d).toFixed(1), drawn: +(s.drawn / d).toFixed(1), skipped: s.skipped, lagMs: +(s.lag / Math.max(1, s.drawn)).toFixed(1), worstLagMs: s.worstLag, longestGapMs: Math.round(s.longest), over25: s.over25 }; }
+function stop() { kid.stdin.end(); }
+</script>

@@ -36,7 +36,7 @@ const NAMES = [
     '.floatingNotificationsWrapper .content',
     '.ccP.them b', '.fcsc-name', '.hcName', '.hcPlay b', '.fdName', '.frName', '.fcdLiveN b', '.fcdGSide b',
     '.fcsSet .o', '.fcsStats .who .nm', '.fcm-live', '.fcinF', '#fcmsSession td.o', '.fcfmName', '.ntEditWho', '.fcrcSide.r .fcrcName',
-    '#l4Match .l4Name', '.glCase .pl b', '.glCase .who b', '.glInfo h2.ppl'
+    '#l4Match .l4Name', '.fcrm .nm', '.fcrmT', '.fcrm .fcrmL span', '.fcrmM .a', '.glCase .pl b', '.glCase .who b', '.glInfo h2.ppl'
 ];
 const AVATARS = ['img.avatar', '.avatarWrapper img', '.fc-avatar img', '.matchItem img.image', '.pcFriends img', '.glCase .pl .ava', '.glCase .who .ava'];
 const OPP = ['#fcmsOverlay .player .pname', '#fcmsOverlay .sub'];
@@ -54,7 +54,7 @@ html.fc-streamer .ccP.me img, html.fc-streamer .userAvatarWrapper img { filter: 
     return `
 ${sel('fc-st-names', NAMES)} { ${blur} }
 ${sel('fc-st-avatars', AVATARS)} { ${blur} }
-${sel('fc-st-chat', ['.messageWrapper:not(.motd) .blocksContainer', '.fdText'])} { ${blur} }
+${sel('fc-st-chat', ['.messageWrapper:not(.motd) .blocksContainer', '.fdText', '.fcrmM .x'])} { ${blur} }
 ${sel('fc-st-opp', OPP)} { ${blur} }
 html.fc-streamer .userEmail, html.fc-streamer .userEmailWrapper { filter: blur(8px) !important; }
 ${mine}

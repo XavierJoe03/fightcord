@@ -128,6 +128,8 @@
     };
     if (m === 'path') return { join: (...a) => a.join('/'), resolve: (...a) => a.join('/'), dirname: (p) => String(p).replace(/\/[^/]*$/, '') || '.',
       basename: (p) => String(p).split('/').pop(), extname: (p) => { const m = /\.[^./]*$/.exec(String(p)); return m ? m[0] : ''; } };
+    // one of ours that was loaded before it
+    if (/^\.\//.test(m) && (window.__fcPlugins || {})[m.slice(2)]) return window.__fcPlugins[m.slice(2)];
     throw new Error('no module ' + m);
   };
   // names from the snapshot's user list, so avatars/status have something to read
@@ -487,6 +489,9 @@
   await load('../lobbies.js');
   await load('../lobby-tournament.js');
   await load('../dms.js');
+  await load('../emu-picture.js');
+  await load('../emu-dock.js');
+  await load('../watch-room.js');
   await load('../uploads.js');
   await load('../layout3.js');
   await load('../layout4.js');

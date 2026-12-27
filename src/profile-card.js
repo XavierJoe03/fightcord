@@ -148,7 +148,7 @@ function cardHtml() {
     const myBanner = pr && pr.bannerFor ? pr.bannerFor(d.me) : '';
     const shared = pr && pr.sharing ? pr.sharing() : false;
     // 3.2: your status in the bubble by your avatar, About me / badges / sharing in one inner panel
-    const profBits = mine && (mine.a || (mine.bd || []).length) ? pr.profileHtml(d.me, { status: false }) : '';
+    const profBits = mine && (mine.a || (mine.bd || []).length) || (pr && pr.isDev && pr.isDev(d.me)) ? pr.profileHtml(d.me, { status: false }) : '';
     return fc.ui.cardHead({
         name: d.me || T('You'), banner: myBanner || banner,
         avatar: fc.ui.avatar(d.me, { size: 80, status: st, ring: 'var(--fc-s0)' }),

@@ -379,13 +379,26 @@ function drawPulse(x, w, h, k, alpha, bass, acc, cyan, violet) {
 let lastDraw = 0, raf = 0, running = false;
 const target = { at: 0, cv: null, w: 0, h: 0, top: 0 };      // drawFrame's canvas and sizes
 const animated = () => cfg.style === 'particles' || cfg.style === 'snow' || cfg.style === 'visualizer';
+// Asking for a frame makes the browser redo the whole page, even when we then draw nothing: on a 144 Hz
+// screen that kept a processor core busy. So the snow and the particles (~30 a second) sleep in between.
+let nap = 0;
+function next() {
+    if (cfg.style === 'visualizer') { raf = requestAnimationFrame(drawFrame); return; }
+    nap = setTimeout(() => { nap = 0; if (running) raf = requestAnimationFrame(drawFrame); }, 30);
+}
+function halt() {
+    running = false;
+    if (raf) cancelAnimationFrame(raf);
+    clearTimeout(nap);
+    raf = nap = 0;
+}
 function drawFrame(now) {
     raf = 0;
     if (!running) return;
-    raf = requestAnimationFrame(drawFrame);
+    next();
     // the visualizer at your screen's rate (or 60 / 30, Settings), the drifting particles at ~30.
     // The gaps leave a little slack so 60 lands on every other frame of a 120-144 Hz screen.
-    const gap = cfg.style !== 'visualizer' ? 33 : cfg.fps === '30' ? 30 : cfg.fps === '60' ? 13 : 5;
+    const gap = cfg.style !== 'visualizer' ? 16 : cfg.fps === '30' ? 30 : cfg.fps === '60' ? 13 : 5;
     if (now - lastDraw < gap) return;
     viz.f = Math.min(4, Math.max(0.25, (now - (lastDraw || now - 33)) / 33.3));
     lastDraw = now;
@@ -414,11 +427,12 @@ function drawFrame(now) {
     frames++;
 }
 
-// the loop only runs for the particles and the visualizer
+// the loop only runs for the particles and the visualizer, and only while Fightcade is in front
+// (focus, blur and visibilitychange come through update)
 function loop() {
-    const want = active() && animated();
+    const want = active() && animated() && !paused();
     if (want && !running) { running = true; raf = requestAnimationFrame(drawFrame); }
-    else if (!want && running) { running = false; if (raf) cancelAnimationFrame(raf); raf = 0; }
+    else if (!want && running) halt();
 }
 
 // the AudioContext may only start after a click: wake it while the visualizer is on
@@ -485,8 +499,7 @@ function start(f) {
     listen(document, 'mousedown', onGesture, true);
     listen(document, 'keydown', onGesture, true);
     fc.own(() => {
-        running = false;
-        if (raf) cancelAnimationFrame(raf);
+        halt();
         document.querySelectorAll('.fcbgLayer').forEach(l => l.remove());
         ['fcbg-on', 'fcbg-paused'].forEach(c => document.documentElement.classList.remove(c));
         fc.ui.style('fcbgStyle', null);

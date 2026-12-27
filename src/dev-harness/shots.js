@@ -62,6 +62,27 @@ const SCENES = [
         const opp = Object.keys(fightcord.app.users()).filter(n => !fightcord.app.isMe(n) && !fightcord.app.playing(n))[5];
         fightcord.history.add({ opp, quark: '1793300094615-4244', at: Date.now() - 5000, rom: 'sfiii3nr1', channel: fightcord.app.activeChannelId(), myChar: 'Ken', oppChar: 'Chun-Li', mine: 3, theirs: 1, ft: 3, result: 'won', ranked: true, eloStart: 1488, eloEnd: 1503 });
         await sleep(1200);` },
+    // 4.5: live rooms. The game's spot is a plain stand-in (the emulator's window lies there in Fightcade)
+    ...[['load', 0, `mode: 'watch', step: 'open'`], ['live', 0, `mode: 'watch', step: 'live', people: v, msgs: m`], ['wait', 0, `mode: 'play', step: 'wait', quark: ''`],
+        ['own', 0, `mode: 'play', step: 'live', people: v, front: 'host'`], ['over', 0, `mode: 'play', step: 'over', people: v, msgs: m, overAt: Date.now(), result: { result: 'won', mine: 3, theirs: 1 }`],
+        ['fail', 0, `mode: 'watch', step: 'fail', why: 'emu'`], ['note', 0, `mode: 'watch', step: 'open', people: v, msgs: m, note: 'Can\\'t find the file sfiii3nr1.zip <b>', dock: { show() {}, hole() {}, see() {}, focus() {}, note() { window.__noted = 1; }, close() {}, release() {} }`], ['mid', 1100, `mode: 'watch', step: 'live', people: v, msgs: m`], ['small', 820, `mode: 'watch', step: 'live', people: v, msgs: m`]]
+        .map(([k, w, o]) => ({ name: 'room-' + k, snap: CHANNEL, w: w || undefined, wait: 9000, run: `
+        const all = Object.keys(fightcord.app.users()).filter(n => !fightcord.app.isMe(n)), me = fightcord.app.me(), v = all.slice(12, 18);
+        const m = [[v[0], 'that parry was so clean'], [v[1], 'he knew the super was coming'], [v[2], 'who are you all cheering for?'], [v[0], 'Ken, always'], [v[3], '3-2 or nothing \u{1F525}'], [v[1], 'last round, hold on']];
+        const o = { ${o}, rom: 'sfiii3nr1' }; o.players = o.mode === 'play' ? [me, all[3]] : [all[3], all[7]];
+        if (!fightcord.modules.has('watch-room')) throw new Error(JSON.stringify(fightcord.modules.list().filter(m => /room|dock|lobbies/.test(m.id))));
+        fightcord.modules.get('watch-room')._demo(o); await sleep(500);
+        const h = document.querySelector('.fcrmHole'); h.style.background = 'linear-gradient(#33507a 0 62%, #5a4a3a 62%)'; h.innerHTML = '<div style="position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);color:#fff;font:600 20px var(--fc-font);opacity:.7">The game</div>';
+        await sleep(900);` })),
+    // 4.5: a watched match, drawn by the page (emu-picture.js): made-up dots, and a pop-up over it
+    ...['', '-pop'].map(k => ({ name: 'room-drawn' + k, snap: CHANNEL, wait: 9000, run: `
+        const all = Object.keys(fightcord.app.users()).filter(n => !fightcord.app.isMe(n));
+        fightcord.modules.get('watch-room')._demo({ mode: 'watch', step: 'live', rom: 'sfiii3nr1', players: [all[3], all[7]], people: all.slice(12, 16), msgs: [[all[12], 'that parry was so clean']] }); await sleep(500);
+        const h = document.querySelector('.fcrmHole'), c = document.createElement('canvas'); c.className = 'fcrmPic'; h.appendChild(c); window.__lost = '';
+        const p = fightcord.modules.get('emu-dock').painter(c, w => { window.__lost = w; }), b = h.getBoundingClientRect(), k = devicePixelRatio; p.size(Math.round(b.width * k), Math.round(b.height * k));
+        const draw = () => { const f = p.spare(384 * 224 * 2), a = new Uint16Array(f); for (let y = 0; y < 224; y++) for (let x = 0; x < 384; x++) a[y * 384 + x] = y > 180 ? 0x5a87 : ((x >> 4) + (y >> 4)) % 2 ? 0x3a8f : 0x32ad; for (let y = 90; y < 180; y++) for (let x = 0; x < 30; x++) { a[y * 384 + 90 + x] = 0xe5c7; a[y * 384 + 264 + x] = 0x3d1b; } p.put(f, 384, 224); };
+        const t = setInterval(draw, 16); await sleep(1500); clearInterval(t); if (window.__lost) throw new Error('lost: ' + window.__lost);
+        ${k ? `fightcord.ui.toast('A pop-up over the game'); const M = fightcord.modules.get('switcher'); if (M && M.open) M.open(); await sleep(600);` : ''}` })),
     // 4.4: the overlay over the game, on a plain stand-in for the picture (its page as the see-through window has it)
     ...[['all', 1200, 900, ``, `null`], ['right', 1200, 900, `cfg.side = 'right';`, `null`], ['small', 640, 480, `cfg.msgText = true;`, `null`],
         ['states', 1200, 900, ``, `[{ id: 'a', k: 'voice', p: [{ t: 'Muted', i: 'micOff', bad: 1 }, { t: 'RinTohsaka_the_very_long_name', on: 1 }, { t: 'リュウ', on: 1 }] }, { id: 'b', k: 'line', i: 'mic', t: 'Ken wants to talk', s: 'Ctrl+Shift+M to join' }, { id: 'c', k: 'line', i: 'check', t: 'Goal done', n: '10 Parries' }, { id: 'd', k: 'line', i: 'sword', t: 'Chun challenges you' }, { id: 'e', k: 'line', i: 'chat', t: 'Message from <b>x</b>', s: 'a long message that has to be cut off somewhere before it covers the whole game picture' }]`]]

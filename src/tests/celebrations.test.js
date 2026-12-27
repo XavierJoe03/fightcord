@@ -48,6 +48,27 @@ test('a new best ELO: real ELO only, above your best, after 3 real points', () =
     assert.equal(P.bestElo(pts, { rom: 'new', elo: 1600, est: false }), null);
 });
 
+test('the flames move in steps on the burning names only, and stop when they go out', () => {
+    const el = () => ({ style: { backgroundPosition: '', removeProperty() { this.backgroundPosition = ''; } } });
+    const row = (n) => { const name = el(); return { n, name, classList: { contains: () => false }, getAttribute() { return this.n; }, querySelector: () => name }; };
+    const rows = [row('Hot'), row('Cold')], html = { still: false, classList: { contains: () => html.still } }, D = global.document;
+    let ws = 4;
+    const F = { config: (id, d) => ({ data: d }), ui: { style() {} }, own() {}, on() {}, tick() {}, settings: { block() {} }, history: { all: () => [], session: () => [] }, t: (s) => s, i18n: { t: (s) => s }, modules: { get: (id) => id === 'presence' ? { info: (n) => n === 'Hot' ? { ws } : null } : null }, app: { me: () => 'Me', isMe: (n) => n === 'Me', users: () => ({ Hot: {}, Cold: {} }) } };
+    global.document = { documentElement: html, querySelectorAll: () => rows, querySelector: () => null };
+    try {
+        C.start(F); C._hot(); C._flicker();
+        const a = rows[0].name.style.backgroundPosition; assert.match(a, /^-\d/); assert.equal(rows[1].name.style.backgroundPosition, '');
+        C._flicker(); assert.notEqual(rows[0].name.style.backgroundPosition, a);
+        rows[0].n = 'Cold'; for (let i = 0; i < 10; i++) C._flicker(); assert.equal(rows[0].name.style.backgroundPosition, '', 'the row shows someone else now');
+        rows[0].n = 'Hot'; for (let i = 0; i < 10; i++) C._flicker(); assert.notEqual(rows[0].name.style.backgroundPosition, '');
+        const at = rows[0].name.style.backgroundPosition; global.document.hasFocus = () => false; C._flicker(); assert.equal(rows[0].name.style.backgroundPosition, at, 'another program in front: they wait'); global.document.hasFocus = () => true;
+        const W = global.window; global.window = { innerHeight: 500 }; rows[0].name.getBoundingClientRect = () => ({ width: 50, top: 900, bottom: 920 });
+        for (let i = 0; i < 10; i++) C._flicker(); assert.equal(rows[0].name.style.backgroundPosition, '', 'scrolled out of sight');
+        rows[0].name.getBoundingClientRect = () => ({ width: 50, top: 100, bottom: 120 }); for (let i = 0; i < 10; i++) C._flicker(); assert.notEqual(rows[0].name.style.backgroundPosition, ''); global.window = W;
+        html.still = true; C._flicker(); assert.equal(rows[0].name.style.backgroundPosition, '', 'animations off');
+    } finally { if (D) global.document = D; else delete global.document; }
+});
+
 test('streak tags: the name burns, "🔥 5 in a row" in chat, "🔥 5" in the member list; names escaped', () => {
     const C = require('../celebrations.js');
     assert.equal(C.streakCss([], (n) => n + ' in a row'), '');
@@ -57,4 +78,5 @@ test('streak tags: the name burns, "🔥 5 in a row" in chat, "🔥 5" in the me
     assert.match(css, /#l3Panel \.l3Me/, 'your own panel name burns too');
     assert.match(css, /data-current-user="Odd\\"Name" i/, 'a quote in a name can’t break the rule');
     assert.equal((css.match(/#l3Panel/g) || []).length, 1, 'only for you');
+    assert.doesNotMatch(css, /animation/, 'an endless animation here redraws the whole page on every refresh');
 });

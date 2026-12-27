@@ -161,7 +161,7 @@ function onClick(e) {
     const card = e.currentTarget;
     const name = card.dataset.name;
     const w = e.target.closest('[data-watch]');
-    if (w) { try { (window.__fcdOpenUri || ((x) => window.location.assign(x)))(w.dataset.watch); } catch (err) { /* ignore */ } return; }
+    if (w) { fc.app.openUri(w.dataset.watch); return; }
     const b = e.target.closest('[data-hc]');
     if (!b || b.disabled) return;
     const act = b.dataset.hc;

@@ -47,6 +47,11 @@ function hashOf(name) {
 // A fresh install says "I'm new" (nw = its day 1..7) for its first week: Fightcord players in its
 // channel get a welcome line in their chat (days 1-3, once each), and its cards show a badge.
 const DAY = 86400000, NEW_DAYS = 7, ANNOUNCE_DAYS = 3, ANNOUNCE_PER_HOUR = 3;
+// 4.5: who makes Fightcord, by the fingerprint of their Fightcade name. Fightcade gives each name to one account,
+// so nobody can claim the badge: only use it where the name comes from Fightcade itself, never from the relays
+const DEVS = ['08ddc2e6705f8add38fabd4395d810cb'];
+const isDev = (name) => !!name && DEVS.indexOf(hashOf(name)) >= 0;
+
 // days since a fresh install: 1..7 in the first week, else 0 (0 also = not a fresh install)
 function newcomerDay(installedAt, now) {
     if (!installedAt || !(now >= installedAt)) return 0;
@@ -233,7 +238,7 @@ function badgesFrom(sets, bestSpot) {
 module.exports = {
     id: 'presence', name: 'Fightcord players',
     start: (f) => start(f),
-    hashOf, Book, react, validWs, KIND, TOPIC, BADGES, cleanText, cleanProfile, profileVersion, badgesFrom, newcomerDay, announceDecision,
+    hashOf, DEVS, isDev, Book, react, validWs, KIND, TOPIC, BADGES, cleanText, cleanProfile, profileVersion, badgesFrom, newcomerDay, announceDecision,
     FRAMES, PIC_HOSTS, picUrl, cleanPic, cleanLook, cleanFull, hasLook, lookVersion, lookMsg, mayLook,
     NAME_STYLES, NAME_COLOURED, DECOS, lum, readable, cleanExtras, hasExtras, extrasVersion, extrasMsg, cleanMains, mainsVersion
 };
@@ -621,15 +626,16 @@ function newDayOf(name) {
     const e = book.get(hashOf(name), Date.now());
     return e ? e.nw || 0 : 0;
 }
+const devHtml = (name) => (isDev(name) ? `<span class="fcBadge dev" title="${E(T('Makes Fightcord'))}">${fc.ui.ic('bolt', 'fill')}<span>${E(T('Fightcord developer'))}</span></span>` : '');
 function newbieHtml(name) {
     if (!newDayOf(name)) return '';
     const tip = T('New to Fightcord') + (fc.app.isMe(name) ? '' : ' · ' + T('from their Fightcord'));
     return `<span class="fcBadge new" title="${E(tip)}">${fc.ui.ic('rocket', 'fill')}<span>${E(T('New to Fightcord'))}</span></span>`;
 }
 // the status line, About me and badges for a card (opts.about / opts.status: false leaves them
-// out; a card showing the status in its bubble passes status: false)
+// out; a card showing the status in its bubble passes status: false; dev: false where the name isn't from Fightcade)
 function profileHtml(name, opts) {
-    const p = profile(name), nb = newbieHtml(name);
+    const p = profile(name), nb = (opts && opts.dev === false ? '' : devHtml(name)) + newbieHtml(name);
     if (!p) return nb ? `<div class="fcProf"><div class="fcBadges">${nb}</div></div>` : '';
     const o = opts || {};
     const badges = badgesHtml(p, fc.app.isMe(name));
@@ -679,8 +685,10 @@ function check(name, ms) {
 }
 
 function mark(name, big) {
-    const i = info(name);
-    if (!i) return '';
+    const i = info(name), dev = isDev(name);
+    if (!i && !dev) return '';
+    // (Dev takes the F's place: two marks would squeeze the name in the member list)
+    if (dev) return `<span class="fcPres dev${big ? ' big' : ''}" title="${E(T('Makes Fightcord'))}"><b>${E(T('Dev'))}</b>${i && i.voice ? fc.ui.ic('mic') : ''}</span>`;
     const tip = i.voice ? T('Uses Fightcord · voice chat on') : T('Uses Fightcord');
     return `<span class="fcPres${i.voice ? ' v' : ''}${big ? ' big' : ''}" title="${E(tip)}"><b>F</b>${i.voice ? fc.ui.ic('mic') : ''}</span>`;
 }
@@ -699,6 +707,9 @@ const CSS = `
 .fcPres.v { background: var(--fc-success); }
 .fcPres.big { height: 18px; padding: 0 5px; font-size: var(--fc-fs-sm); border-radius: 5px; }
 .fcPres.big .fc-ic { width: 12px; height: 13px; }
+.fcPres.dev { background: var(--fc-s4); color: var(--fc-head); box-shadow: inset 0 0 0 1px var(--fc-accent); }
+/* streamer mode blurs names: the mark would still say whose it is */
+html.fc-st-names .fcPres.dev, html.fc-st-names .fcBadge.dev { display: none; }
 .fcPresLine { display: flex; align-items: center; margin-top: 6px; font-size: var(--fc-fs-sm); color: var(--fc-muted); }
 .fcPresLine .fcPres { margin: 0 6px 0 0; }
 .fcProf { margin-top: 8px; }
@@ -714,6 +725,8 @@ const CSS = `
 .fcBadge.sets .fc-ic { color: var(--fc-accent); }
 .fcBadge.streak .fc-ic { color: #ff8a3d; }
 .fcBadge.top .fc-ic { color: var(--fc-warning); }
+.fcBadge.dev { color: var(--fc-head); box-shadow: inset 0 0 0 1px var(--fc-accent); }
+.fcBadge.dev .fc-ic { color: var(--fc-accent); }
 .fcBadge.new { background: linear-gradient(90deg, rgba(88,101,242,.35), rgba(235,69,158,.3)); }
 .fcBadge.new .fc-ic { color: #fff; }
 /* (beats the theme's plain system line: html.dc-layout .chatContent .messageWrapper:not(.chat):not(.motd)) */
@@ -788,6 +801,7 @@ const api = {
     info: (n) => info(n),
     check: (n, ms) => check(n, ms),
     mark: (n, big) => mark(n, big),
+    isDev: (n) => isDev(n),
     line: (n) => line(n),
     visible: () => !!(cfg && cfg.visible),
     profile: (n) => profile(n),

@@ -70,8 +70,10 @@
     if (!cp) { cb(null); return; }
     if (typeof process !== 'undefined' && process.platform === 'win32') {
       var root = (process.env && process.env.SystemRoot) ? process.env.SystemRoot : 'C:\\Windows';
-      cp.exec('"' + root + '\\System32\\tasklist.exe" /fo csv /nh', { timeout: 8000, maxBuffer: 8 * 1024 * 1024 }, function (err, stdout) {
-        cb(err ? null : String(stdout));
+      // Only the lines we look for (tasklist's own is always there: without it, the list didn't work). tasklist writes
+      // its hundreds of lines in thousands of tiny pieces, and every piece was work for the page.
+      cp.exec('"' + root + '\\System32\\tasklist.exe" /fo csv /nh | "' + root + '\\System32\\findstr.exe" /i "fcade flycast ggpofba fcv39 duckstation tasklist"', { timeout: 8000, windowsHide: true }, function (err, stdout) {
+        cb(!err && /tasklist/i.test(String(stdout)) ? String(stdout) : null);
       });
       return;
     }

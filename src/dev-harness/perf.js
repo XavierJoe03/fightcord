@@ -7,6 +7,7 @@
  *   node dev-harness/perf.js [--secs 15] [--snap <snapshot>] [--chat]   (--chat: a chat line every 2 s)
  *   node dev-harness/perf.js --viz [pulse|bars|wave]   with the music visualizer on, at the screen rate
  *   node dev-harness/perf.js --look xmas  with a Look on (its background included)
+ *   node dev-harness/perf.js --fire --quiet   three players on a win streak: their names burn, and do they still move
  *   node dev-harness/perf.js --bare        the same snapshot without Fightcord, to compare
  *   node dev-harness/perf.js --wall [blur] --scroll   a busy 1080p background picture (4.0.3), the chat scrolling every frame
  *   node dev-harness/perf.js --nobg --scroll          the same without a picture (animated background off too), to compare
@@ -22,6 +23,9 @@ const opt = (name, def) => { const i = args.indexOf('--' + name); return i >= 0 
 const SECS = +opt('secs', 15);
 const SNAP = opt('snap', '2026-09-27T19-44-38-street-fighter-iii-3rd-strike-fight-for-');
 const BARE = !!opt('bare', false), CHAT = !!opt('chat', false), WALL = opt('wall', false), SCROLL = !!opt('scroll', false), NOBG = !!opt('nobg', false);
+// --away: Fightcade behind another program
+// --quiet: don't count frames (counting asks for every frame, which is work of its own)
+const EV = opt('css', false) ? "(() => { const s = document.createElement('style'); s.textContent = " + JSON.stringify(String(opt('css'))) + "; document.head.appendChild(s); })();" : '';     // --css "rules": try a rule and compare
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 function serve() {
@@ -62,12 +66,13 @@ function cdp(url) {
     await c.send('Performance.enable');
     await c.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     // the page as if it had focus (headless never does: fc.tick and the background would pause)
-    await c.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+    await c.send('Emulation.setFocusEmulationEnabled', { enabled: !opt('away', false) });
     await c.send('Page.navigate', { url: `http://127.0.0.1:${srv.address().port}/dev-harness/snapshot.html?s=${encodeURIComponent(SNAP)}&demo=1${BARE ? '&plugins=0&theme=0' : ''}` });
     await sleep(9000);
-    await c.send('Runtime.evaluate', { expression: `window.__fcbgAlwaysOn = true;
+    await c.send('Runtime.evaluate', { expression: `window.__fcbgAlwaysOn = ${opt('away', false) ? 'false' : 'true'};${EV}
         ${opt('viz', false) ? "fightcord.modules.get('backgrounds').setLook({ style: 'visualizer', look: '" + (opt('viz') === true ? 'pulse' : opt('viz')) + "', fps: 'screen' }); __sim.music && __sim.music();" : ''}
         ${opt('look', false) ? "fightcord.modules.get('discord-theme').applyLook('" + opt('look') + "', true);" : ''}
+        ${opt('fire', false) ? "(() => { const P = fightcord.modules.get('presence'), was = P.info, on = [...new Set([...document.querySelectorAll('.messageWrapper[data-current-user], .userItem[data-current-user]')].map(x => x.getAttribute('data-current-user')))].filter(n => !fightcord.app.isMe(n)).slice(0, 3); Object.defineProperty(P, 'info', { configurable: true, value: (n) => on.indexOf(n) >= 0 ? Object.assign({}, was(n), { ws: 5 }) : was(n) }); fightcord.modules.get('celebrations')._hot(); })();" : ''}
         ${NOBG ? "fightcord.modules.get('backgrounds').setLook({ style: 'off' });" : ''}
         ${WALL ? `window.Buffer = window.Buffer || { from(s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; } };
             (() => { const c = document.createElement('canvas'); c.width = 1920; c.height = 1080; const x = c.getContext('2d');
@@ -90,7 +95,7 @@ function cdp(url) {
     await c.send('Profiler.setSamplingInterval', { interval: 250 });
     await c.send('Profiler.start');
     // frames drawn: count requestAnimationFrame callbacks over the run
-    await c.send('Runtime.evaluate', { expression: `window.__perfFrames = 0; (function f() { window.__perfFrames++; requestAnimationFrame(f); })(); 1` });
+    if (!opt('quiet', false)) await c.send('Runtime.evaluate', { expression: `window.__perfFrames = 0; (function f() { window.__perfFrames++; requestAnimationFrame(f); })(); 1` });
     await sleep(SECS * 1000);
     const prof = (await c.send('Profiler.stop')).result.profile;
     const m1 = await metrics();
@@ -98,8 +103,19 @@ function cdp(url) {
     const frames = (await c.send('Runtime.evaluate', { expression: 'window.__perfFrames', returnByValue: true })).result.result.value;
     const info = (await c.send('Runtime.evaluate', { returnByValue: true, expression: `({ nodes: document.getElementsByTagName('*').length, users: document.querySelectorAll('.usersOnlineList .userItem').length,
         canvases: [...document.querySelectorAll('canvas')].filter(x => x.offsetParent || getComputedStyle(x).position === 'fixed').map(x => (x.id || x.className || 'canvas') + ' ' + x.width + 'x' + x.height),
-        anims: document.getAnimations().length })` })).result.result.value;
+        anims: document.getAnimations().length,
+        kinds: Object.entries(document.getAnimations().reduce((o, a) => { const e = a.effect && a.effect.target, k = (a.animationName || a.transitionProperty || '?') + '  on ' + (e ? (e.id ? '#' + e.id : e.className && e.className.baseVal === undefined ? '.' + String(e.className).trim().split(/\\s+/).slice(0, 2).join('.') : e.nodeName) : '?') + (a.effect && a.effect.pseudoElement || '') + '  ' + a.playState + '  moves ' + [...new Set((a.effect && a.effect.getKeyframes() || []).flatMap(f => Object.keys(f).filter(x => !/^(offset|computedOffset|easing|composite)$/.test(x))))].join(','); o[k] = (o[k] || 0) + 1; return o; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 25) })` })).result.result.value;
 
+    if (opt('look', false) && !opt('away', false)) {          // still alive? the background's canvas and the Christmas lights must change
+        const alive = (await c.send('Runtime.evaluate', { awaitPromise: true, returnByValue: true, expression: `(async () => { const cv = document.querySelector('.fcbgLayer canvas'), w = document.querySelector('.channelContent .chatWrapper'), seen = new Set(), lit = new Set();
+            for (let i = 0; i < 24; i++) { if (cv) { const x = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let h = 0; for (let j = 3; j < x.length; j += 4) h = (h * 31 + x[j]) | 0; seen.add(h); } if (w) lit.add(getComputedStyle(w, '::after').backgroundImage.length); await new Promise(r => setTimeout(r, 150)); } return { background: seen.size, lights: lit.size }; })()` })).result.result.value;
+        console.log('  background pictures seen ' + alive.background + ' of 24, sets of lights ' + alive.lights);
+    }
+    if (opt('fire', false)) {
+        const f = (await c.send('Runtime.evaluate', { awaitPromise: true, returnByValue: true, expression: `(async () => { const els = [...document.querySelectorAll('.playerName, header .author, header .author *')].filter(e => e.style.backgroundPosition), seen = new Set(); for (let i = 0; i < 20; i++) { if (els[0]) seen.add(els[0].style.backgroundPosition); await new Promise(r => setTimeout(r, 100)); } return { names: els.length, places: seen.size, painted: els[0] && getComputedStyle(els[0]).backgroundImage.slice(0, 40), css: document.getAnimations().filter(a => a.animationName === 'fcclFire').length }; })()` })).result.result.value;
+        console.log('  burning names ' + JSON.stringify(f));
+    }
+    if (opt('anims', false)) { console.log('  running animations by kind:'); info.kinds.forEach(k => console.log('  ' + String(k[1]).padStart(6) + '  ' + k[0])); }
     const d = (k) => (m1[k] || 0) - (m0[k] || 0);
     const pct = (s) => (s / SECS * 100).toFixed(1) + '%';
     console.log(`\n${BARE ? 'WITHOUT Fightcord' : 'With Fightcord'}${WALL ? ' + background picture' + (WALL === true ? '' : ' (blur ' + WALL + 'px)') : NOBG ? ', no background' : ''}${SCROLL ? ', chat scrolling' : ''}  ·  ${SECS} s  ·  ${info.nodes} elements, ${info.users} member rows, ${info.anims} running animations`);

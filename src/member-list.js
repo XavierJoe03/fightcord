@@ -238,7 +238,7 @@ function renderRow(item, info, where) {
                     if (!w) return;
                     e.stopPropagation();
                     e.preventDefault();
-                    if (ev === 'click') { try { (window.__fcdOpenUri || ((x) => window.location.assign(x)))(w.dataset.watch); } catch (err) { /* ignore */ } }
+                    if (ev === 'click') fc.app.openUri(w.dataset.watch);
                 }, true));
                 nag.appendChild(lv);
             }
@@ -321,14 +321,21 @@ function onQuickChallenge(e) {
 
 /* ----------------------------------------------------------------- activity */
 
+// who plays in which match, once per sweep (looking through every player for each row was a quarter of the list's work)
+let byQuark = null;
+function matchMap() {
+    const m = new Map(), all = fc.app.users();
+    Object.keys(all).forEach(n => { const p = all[n].playing; if (p && p.quarkId) { if (m.has(p.quarkId)) m.get(p.quarkId).push(n); else m.set(p.quarkId, [n]); } });
+    return m;
+}
+
 const firstSeen = new Map();     // quark -> when we first saw the match
 const bootAt = Date.now();
 
 function liveLine(info) {
     const p = info.playing;
     if (!p) return '';
-    const all = fc.app.users();
-    const opp = Object.keys(all).find(n => n !== info.name && all[n].playing && all[n].playing.quarkId === p.quarkId) || '';
+    const opp = ((byQuark || matchMap()).get(p.quarkId) || []).find(n => n !== info.name) || '';
     if (!firstSeen.has(p.quarkId)) firstSeen.set(p.quarkId, Date.now());
     if (firstSeen.size > 300) firstSeen.delete(firstSeen.keys().next().value);
     const since = firstSeen.get(p.quarkId);
@@ -749,6 +756,7 @@ function applyLayout() {
 function sweep() {
     if (!cfg.enabled) return;
     applyLayout();
+    byQuark = matchMap();
     document.querySelectorAll('.usersListWrapper').forEach(w => {
         // other channels: when shown. (The wrapper is position:fixed, so offsetParent is always
         // null -- a hidden channel shows up as zero size instead.)
@@ -758,6 +766,7 @@ function sweep() {
         w.querySelectorAll('.usersOnlineList').forEach(l => { l.classList.toggle('fcm-colors', cfg.rankColors); processList(l, cfg.group); });
         w.querySelectorAll('.usersAwayList').forEach(l => { l.classList.toggle('fcm-colors', cfg.rankColors); processList(l, false, true); });
     });
+    byQuark = null;
 }
 
 function teardown() {
@@ -805,7 +814,7 @@ function start(f) {
     fc.ui.style('fcmStyle', css());
     fc.own(() => { fc.ui.style('fcmStyle', null); teardown(); window.__fcMemberListLoaded = false; });
 
-    fc.watch(sweep, { selector: '.usersListWrapper' });
+    fc.watch(sweep, { selector: '.usersListWrapper', within: '.usersListWrapper' });
     fc.tick(sweep, 2000);                                   // ping / matches / away change without a DOM change
     fc.tick(() => refreshOpponents(false), 60000, { delay: 3000 });
     fc.on('friends:changed', sweep);

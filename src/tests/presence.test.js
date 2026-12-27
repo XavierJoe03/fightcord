@@ -105,3 +105,11 @@ test('win streaks in the book: 3 and up only, a change is news', () => {
     assert.equal(b.get('s', 30).ws, 0);
     assert.deepEqual([p.validWs(3), p.validWs(2), p.validWs('7'), p.validWs(5.5), p.validWs(1000)], [3, 0, 0, 0, 0]);
 });
+
+test('the Dev badge: by Fightcade name, whatever the case, nobody else', () => {
+    assert.ok(p.DEVS.length && p.DEVS.every(h => /^[0-9a-f]{32}$/.test(h)));
+    assert.equal(p.isDev('NeutralKid82'), false);
+    assert.equal(p.isDev(''), false);
+    p.DEVS.push(p.hashOf('Some_Dev'));
+    try { assert.equal(p.isDev('some_dev'), true); assert.equal(p.isDev('Some_Dev2'), false); } finally { p.DEVS.pop(); }
+});

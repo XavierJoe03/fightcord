@@ -220,7 +220,7 @@ function openChannel(name) {
 }
 // fcade:// links (spectate) go through here; the harness swaps in a spy
 function openUri(u) {
-    try { (window.__fcdOpenUri || ((x) => window.location.assign(x)))(u); } catch (e) { LOG('open failed', e.message); }
+    fc.app.openUri(u);
 }
 
 /* --------------------------------------------------------------------- API */

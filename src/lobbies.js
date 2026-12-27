@@ -3154,7 +3154,7 @@ function oppOf(name) {
     return '';
 }
 function openUriL(u) {
-    try { (window.__fcdOpenUri || ((x) => window.location.assign(x)))(u); } catch (e) { fc.log('open failed', e.message); }
+    fc.app.openUri(u);
 }
 
 // the members for Home -> { free: [...], playing: [...] } (you left out), each { pk, n, name, v }
@@ -4744,6 +4744,9 @@ const api = {
     countKey: () => (crypto && cfg && /^[0-9a-f]{64}$/.test(cfg.secret || '') ? memberKey(cfg.secret, 'fightcord-count-v1') : null),
     // 4.1: the key your community trials are signed with (yours on every linked PC, not your ID itself)
     trialKey: () => (crypto && cfg && /^[0-9a-f]{64}$/.test(cfg.secret || '') ? memberKey(cfg.secret, 'fightcord-trials-v1') : null),
+    // 4.5: live rooms (watch-room.js) talk over the same relays, signed with your ID
+    roomKey: () => myId(),
+    relay() { if (!pool && !demo && crypto && V && typeof WebSocket !== 'undefined') pool = Pool(RELAYS, WebSocket); return pool; },
     // 3.7: your profile's looks are signed with your ID (a 32-byte hash in, the signature's hex out)
     signId: (msg) => { const id = myId(); return id && V && V.sign && crypto ? V.sign(msg, id.sk, crypto.randomBytes(32)).toString('hex') : ''; },
     setDms(on) { dmsOn = !!on; if (dmsOn) boot(); else { rooms.forEach(L => { if ((L.lb.dm || L.lb.group) && L.sub) { L.sub.close(); L.sub = null; } }); if (view.mode === 'dm' && view.page) view.page.close(); } },

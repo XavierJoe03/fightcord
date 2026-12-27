@@ -253,9 +253,9 @@ ${X} .channelContent .chatWrapper::before, ${X} .channelContent .chatWrapper::af
 /* messages scrolling up fade out behind it, so they never sit between the bulbs (not over your own picture: that one shows through) */
 ${X} .channelContent .chatWrapper::before { background: ${LIGHTS(0)} 0 0 / 160px 28px repeat-x, linear-gradient(180deg, var(--dc-bg) 0, var(--dc-bg) 20px, transparent 34px); height: 34px; }
 ${X}.dc-wall .channelContent .chatWrapper::before { background: ${LIGHTS(0)} 0 0 / 160px 28px repeat-x; }
-${X} .channelContent .chatWrapper::after { background: ${LIGHTS(1)} 0 0 / 160px 28px repeat-x; animation: fcssnA 3.2s steps(1) infinite; }
-@keyframes fcssnA { 0%, 100% { background-image: ${LIGHTS(1)}; } 50% { background-image: ${LIGHTS(2)}; } }
-html.fc-away .chatWrapper::after { animation-play-state: paused; }
+${X} .channelContent .chatWrapper::after { background: ${LIGHTS(1)} 0 0 / 160px 28px repeat-x; }
+/* the other set of bulbs. Switched by a timer (blink): as an endless animation it redrew the page 144 times a second for one change every 1.6 s */
+${X} .channelContent .chatWrapper[data-fcssn-lit]::after { background-image: ${LIGHTS(2)}; }
 /* the hat */
 ${X} .mainToolbar .logo { position: relative !important; overflow: visible !important; }
 ${X} .mainToolbar .logo::after { content: ''; position: absolute; right: -11px; top: -13px; width: 32px; height: 27px; background: ${HAT} center / contain no-repeat; transform: rotate(16deg); pointer-events: none; }
@@ -284,6 +284,13 @@ ${X}.l4 .fc-page-h .t::before { top: 50%; bottom: auto; width: 18px; height: 26p
 #fcNewYear .bt .fc-btn { margin: 0 5px 8px; }
 `;
 
+// the lights take turns. fc.tick rests while Fightcade is behind another program
+function blink() {
+    const h = document.documentElement.classList;
+    if (!h.contains('dc-preset-xmas') || h.contains('fc-still')) return;
+    document.querySelectorAll('.channelContent .chatWrapper').forEach(c => c.toggleAttribute('data-fcssn-lit'));
+}
+
 /* ------------------------------------------------------------------ module */
 
 function start(f) {
@@ -296,6 +303,7 @@ function start(f) {
     ['focus', 'blur'].forEach(n => { window.addEventListener(n, focus); fc.own(() => window.removeEventListener(n, focus)); });
     focus();
     fc.own(() => { fc.ui.style('fcssnStyle', null); document.documentElement.classList.remove('fc-away'); dropPill(); if (party) party.close(); });
+    fc.tick(blink, 1600);
     // every second only in the hours it matters
     fc.tick(() => { const d = new Date(clockNow()); if (pill || (d.getMonth() === 11 && d.getDate() === 31) || (d.getMonth() === 0 && d.getDate() <= LATE_DAYS)) tick(); }, 1000);
     // the offer: a while after the start, and only when it isn't in the way

@@ -196,16 +196,47 @@ const cssStr = (s) => '"' + String(s).replace(/["\\]/g, '\\$&').replace(/[\n\r]/
 function streakCss(entries, label) {
     if (!entries.length) return '';
     const fire = 'background: linear-gradient(90deg, #ff3d00, #ffb300, #ff6d00, #ffca28, #ff3d00) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; ' +
-        'color: transparent !important; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 4px rgba(255,109,0,.5)); animation: fcclFire 2.4s linear infinite;';
+        'color: transparent !important; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 4px rgba(255,109,0,.5)); ';
     const pill = 'display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px; font: 700 11px/16px var(--fc-font); vertical-align: 1px; white-space: nowrap; ' +
-        'color: #fff; -webkit-text-fill-color: #fff; background: linear-gradient(90deg, #ff3d00, #ff8f00); filter: none; animation: none;';
+        'color: #fff; -webkit-text-fill-color: #fff; background: linear-gradient(90deg, #ff3d00, #ff8f00); filter: none;';
     return entries.map(e => {
         const q = cssStr(e.name) + ' i';
         const names = [`.messageWrapper[data-current-user=${q}] header .author`, `[data-current-user=${q}] .playerName`].concat(e.me ? ['#l3Panel .l3Me .l3Who b'] : []);
         return `${names.join(', ')} { ${fire} }
 .messageWrapper[data-current-user=${q}] header .author::after { content: ${cssStr('🔥 ' + label(e.n))}; ${pill} }
 [data-current-user=${q}] .playerName::before { content: ${cssStr('🔥' + e.n)}; ${pill} margin: 0 4px 0 0; padding: 0 4px; font-size: 10px; line-height: 14px; }`;
-    }).join('\n') + '\n@keyframes fcclFire { to { background-position: -200% 0; } }';
+    }).join('\n');
+}
+
+// 4.5: the flames move in steps, 10 times a second. As a CSS animation they made Chromium redraw the page on every
+// refresh of the screen (half a processor core at 144 Hz, for three names; steps() too), a background can't move on the GPU
+const FLAME = 24;                                  // steps in a round of 2.4 s
+let hotNames = new Set(), flames = [], flameAt = 0;
+const flamePos = (k) => (-(k % FLAME) * 200 / FLAME).toFixed(2) + '% 0px';
+const inSight = (el) => { if (!el.getBoundingClientRect) return true; const r = el.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < window.innerHeight; };
+function flicker() {
+    if (typeof document === 'undefined') return;
+    if (!hotNames.size && !flames.length) return;
+    const still = document.documentElement.classList.contains('fc-still');
+    if (still && !flames.length) return;
+    if (!still && document.hasFocus && !document.hasFocus()) return;                 // you're in another program: they wait
+    if (still || flameAt % 10 === 0) {             // once a second: which names in sight burn (Fightcade re-uses its rows for others)
+        const now = [];
+        if (!still && hotNames.size) {
+            document.querySelectorAll('[data-current-user]').forEach(row => {
+                if (!hotNames.has(row.getAttribute('data-current-user').toLowerCase())) return;
+                const el = row.classList.contains('messageWrapper') ? row.querySelector('header .author') : row.querySelector('.playerName');
+                if (el && inSight(el)) now.push(el);
+            });
+            const me = fc.app.me(), mine = me && hotNames.has(me.toLowerCase()) && document.querySelector('#l3Panel .l3Me .l3Who b');
+            if (mine) now.push(mine);
+        }
+        flames.forEach(el => { if (now.indexOf(el) < 0) el.style.removeProperty('background-position'); });
+        flames = now;
+    }
+    flameAt++;
+    const at = flamePos(flameAt);
+    flames.forEach(el => { el.style.backgroundPosition = at; });
 }
 
 // yours (while you're on 3+ tonight) and the Fightcord players' you can see; tells them when yours changes
@@ -225,6 +256,7 @@ function hot() {
         });
     }
     const css = streakCss(out.slice(0, 200), (k) => T('{n} in a row', { n: k }));
+    hotNames = new Set(out.slice(0, 200).map(x => x.name.toLowerCase()));
     fc.ui.style('fcclHot', css || null);
 }
 
@@ -247,6 +279,8 @@ function start(f) {
     // a best ELO comes a minute after the set (progress.js asks then): its own moment, unless one just played
     fc.on('elo:best', (b) => { if (cfg.enabled && cfg.elo && b && Date.now() - lastShown > 20000) add({ kind: 'elo', rom: b.rom, elo: b.elo, prev: b.prev }); });
     fc.on('goal:done', (g) => { if (cfg.enabled && cfg.goal && g) add({ kind: 'goal', goal: g.goal }); });
+    fc.tick(flicker, 100, { pauseInMatch: true });
+    fc.own(() => { hotNames = new Set(); flames.forEach(el => el.style.removeProperty('background-position')); flames = []; });
     fc.tick(hot, 60000);             // (one style rule: it reaches rows drawn later by itself)
     fc.on('set:recorded', () => setTimeout(hot, 60));
     let hotT = 0;
@@ -274,6 +308,8 @@ const api = {
     // the harness: any moment, now
     _show: (m) => show(m),
     _onSet: (s) => onSet(s),
-    _flush: () => flush()
+    _flush: () => flush(),
+    _flicker: () => flicker(),
+    _hot: () => hot()
 };
 Object.keys(api).forEach(k => Object.defineProperty(module.exports, k, Object.getOwnPropertyDescriptor(api, k)));

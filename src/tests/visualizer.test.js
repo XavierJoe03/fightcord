@@ -61,3 +61,26 @@ test('visualizer: a beat is bass well above its running average, not every frame
     assert.equal(bg.beat(st, 0.8), true);
     assert.ok(bg.LOOKS.bars && bg.LOOKS.wave && bg.LOOKS.pulse);
 });
+
+// one check in its own process: it needs a stand-in window
+test('the snow sleeps between frames, and stops while Fightcade is behind another program', () => {
+    const { execFileSync } = require('node:child_process');
+    const out = execFileSync(process.execPath, ['-e', `
+        let focus = true, asked = 0; const on = {};
+        const list = { toggle() {}, contains: () => false, remove() {}, add() {} };
+        const any = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : any(), apply: () => undefined });
+        global.requestAnimationFrame = (f) => { asked++; return setTimeout(() => f(performance.now()), 1); }; global.cancelAnimationFrame = clearTimeout;
+        global.window = { addEventListener: (n, f) => { on[n] = f; }, removeEventListener() {} };
+        global.document = { documentElement: { classList: list, style: { setProperty() {} } }, querySelectorAll: () => [], querySelector: () => null, addEventListener() {}, removeEventListener() {}, hasFocus: () => focus, hidden: false };
+        const cfg = { style: 'snow', intensity: .5, look: 'bars', fps: 'screen' };
+        const fc = new Proxy({ config: () => ({ data: cfg, save() {} }), app: { channelElement: () => null }, own() {}, tick() {}, watch() {} }, { get: (t, k) => k in t ? t[k] : any() });
+        require('./backgrounds.js').start(fc);
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+        (async () => { on.focus(); asked = 0; await wait(700); const front = asked; focus = false; on.blur(); await wait(60); asked = 0; await wait(400); const behind = asked;
+            focus = true; on.focus(); await wait(300); console.log(JSON.stringify({ front, behind, again: asked })); process.exit(0); })();
+    `], { cwd: require('node:path').join(__dirname, '..'), encoding: 'utf8' });
+    const r = JSON.parse(out.trim().split('\n').pop());
+    assert.ok(r.front >= 5 && r.front <= 26, 'about 30 a second at most, was ' + r.front + ' in 0.7 s');
+    assert.equal(r.behind, 0);
+    assert.ok(r.again >= 2, 'goes on when you come back');
+});
