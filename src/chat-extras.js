@@ -989,8 +989,7 @@ html body .chatContent .messageWrapper.chat .message.chat .line.fcx-mention.fcx-
 html body .chatContent .messageWrapper.chat .message.chat.fcx-mention-head > header.fcx-hov { background: rgba(250,168,26,.17) !important; }
 
 /* ---- chat polish ---- */
-@keyframes fcxIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-html.fcx-anim body .chatContent .messageWrapper.fcx-in { animation: fcxIn .32s cubic-bezier(.2,.8,.2,1) both; }
+html.fcx-anim body .chatContent .messageWrapper.fcx-in { animation: fcRise var(--fc-med) var(--fc-ease) both; }
 html body .chatContent .messageWrapper.chat .message.chat:hover { border-radius: 6px !important; }
 html body .chatContent .messageWrapper.fcx-gap { position: relative !important; margin-top: 30px !important; }
 html body .chatContent .messageWrapper.fcx-gap > .message::before {

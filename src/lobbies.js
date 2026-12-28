@@ -3810,8 +3810,9 @@ function forwardTargets() {
         return { id: lb.id, lb, label: chatLabel(lb), at: Math.max(last, lb.joinedAt || 0), kind: lb.dm ? 'dm' : lb.group ? 'group' : 'lobby' };
     }).sort((a, b) => b.at - a.at);
 }
-function forwardModal(L, mid) {
-    const m = L.room.visible().find(x => x.id === mid);
+// o: { title, text, link() -> Promise of what to send, done } instead of a message: a clip (clips.js)
+function forwardModal(L, mid, o) {
+    const m = o ? { x: o.text } : L.room.visible().find(x => x.id === mid);
     if (!m) return;
     const all = forwardTargets();
     const picked = new Set();
@@ -3833,7 +3834,7 @@ function forwardModal(L, mid) {
         if (b) { b.disabled = !picked.size; b.textContent = picked.size > 1 ? T('Send to {n}', { n: picked.size }) : T('Send'); }
     };
     box.innerHTML = `<input class="fc-input fclbFwdQ" placeholder="${E(T('Search'))}"><div class="l"></div>` +
-        `<div class="fclbFwdP"><div class="fwl">${fc.ui.icon('forward')}<i>${E(T('Forwarded'))}</i></div><div class="tx">${E(fc.fmt.short(m.x.replace(/\s+/g, ' '), 160))}</div></div>` +
+        `<div class="fclbFwdP"><div class="fwl">${fc.ui.icon(o ? 'video' : 'forward')}<i>${E(o ? T('Clip') : T('Forwarded'))}</i></div><div class="tx">${E(fc.fmt.short(m.x.replace(/\s+/g, ' '), 160))}</div></div>` +
         `<input class="fc-input fclbFwdN" maxlength="${MAX_TEXT}" placeholder="${E(T('Add an optional message…'))}">`;
     box.addEventListener('click', (e) => {
         const r = e.target.closest('[data-fw]');
@@ -3844,12 +3845,20 @@ function forwardModal(L, mid) {
         draw();
     });
     box.addEventListener('input', (e) => { if (e.target.classList.contains('fclbFwdQ')) draw(); });
-    const fw = { n: nameOf(L, m.pk, m.n), at: m.at };
+    const fw = o ? null : { n: nameOf(L, m.pk, m.n), at: m.at };
     const mm = fc.ui.modal({
-        title: T('Forward To'), body: box, width: 460,
+        title: o ? o.title : T('Forward To'), body: box, width: 460,
         actions: [{ label: T('Cancel'), kind: 'ghost' }, { label: T('Send'), fn: (b) => {
             if (!picked.size) return false;
             const note = b.querySelector('.fclbFwdN').value.trim();
+            if (o) {
+                o.link().then(url => {
+                    let k = 0;
+                    picked.forEach(id => { const R = rooms.get(id); if (R) R.lastSend = 0; if (send(id, note ? note.slice(0, MAX_TEXT - url.length - 1) + ' ' + url : url)) k++; });
+                    o.done(k);
+                }, () => { /* the upload said why */ });
+                return;
+            }
             let n = 0;
             picked.forEach(id => {
                 if (send(id, m.x, '', fw)) n++;
@@ -4746,6 +4755,9 @@ const api = {
     trialKey: () => (crypto && cfg && /^[0-9a-f]{64}$/.test(cfg.secret || '') ? memberKey(cfg.secret, 'fightcord-trials-v1') : null),
     // 4.5: live rooms (watch-room.js) talk over the same relays, signed with your ID
     roomKey: () => myId(),
+    // 4.6: a link to a chat of your choice; false = there's none to send to
+    sendTo: (o) => { if (!forwardTargets().length) return false; forwardModal(null, '', o); return true; },
+    hasChats: () => forwardTargets().length > 0,
     relay() { if (!pool && !demo && crypto && V && typeof WebSocket !== 'undefined') pool = Pool(RELAYS, WebSocket); return pool; },
     // 3.7: your profile's looks are signed with your ID (a 32-byte hash in, the signature's hex out)
     signId: (msg) => { const id = myId(); return id && V && V.sign && crypto ? V.sign(msg, id.sk, crypto.randomBytes(32)).toString('hex') : ''; },

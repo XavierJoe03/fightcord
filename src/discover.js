@@ -87,7 +87,7 @@ const plugin = (file) => fc.modules.get(file);
 // line icons (24-unit grid, drawn in currentColor so they follow the item's text colour)
 const ICONS = {
     home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
-    pad: '<rect x="2" y="6" width="20" height="12" rx="6"/><path d="M6.5 12h4M8.5 10v4"/><circle cx="15.5" cy="11" r=".6"/><circle cx="18" cy="13.5" r=".6"/>',
+    pad: '<path d="M8 6h8a6 6 0 0 1 6 6a6 6 0 0 1 -6 6h-8a6 6 0 0 1 -6 -6a6 6 0 0 1 6 -6z"/><path d="M6.5 12h4M8.5 10v4"/><circle cx="15.5" cy="11" r=".6"/><circle cx="18" cy="13.5" r=".6"/>',
     star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
     chart: '<path d="M3 21h18M6 17v-5M11 17V6M16 17v-8M20.5 17v-3"/>',
     sword: '<path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/>',
@@ -97,10 +97,10 @@ const ICONS = {
     puzzle: '<path d="M4 4h6a2 2 0 1 1 4 0h6v6a2 2 0 1 0 0 4v6H4z"/>',
     ball: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6a9 9 0 0 1 0 12.8M18.4 5.6a9 9 0 0 0 0 12.8"/>',
     car: '<path d="M3 17v-4l2.2-5.2A1.5 1.5 0 0 1 6.6 7h10.8a1.5 1.5 0 0 1 1.4.8L21 13v4z"/><path d="M3 13h18"/><circle cx="7.5" cy="17" r="1.8"/><circle cx="16.5" cy="17" r="1.8"/>',
-    maze: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v10h6M17 7v14M11 17h6M7 17v4"/>',
+    maze: '<path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z"/><path d="M7 3v10h6M17 7v14M11 17h6M7 17v4"/>',
     quiz: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 1 1 3.7 2.4c-.7.3-1.2.9-1.2 1.6v.7M12 17h.01"/>',
     music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
-    dice: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01" stroke-width="3"/>',
+    dice: '<path d="M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12a3 3 0 0 1 3 -3z"/><path d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01" stroke-width="3"/>',
     pawn: '<circle cx="12" cy="6.5" r="2.5"/><path d="M10 9.5 9 14h6l-1-4.5M8.5 14l-1 5h9l-1-5M6 21h12"/>',
     paddle: '<path d="M4 5v14M20 5v14"/><circle cx="12" cy="10" r="2"/>',
     mountain: '<path d="M3 20 9.5 8l4 6.5L16 11l5 9z"/>',
@@ -1182,18 +1182,18 @@ html.fc-keys #fcdHub [data-act]:focus { box-shadow: 0 0 0 2px var(--dc-blurple, 
 }
 `;
 const HUB_ANIM = `
-@keyframes fcdHubIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-html.fcd-anim #fcdHub.has { animation: fcdHubIn .45s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes fcdHubIn { from { opacity: 0; transform: translateY(calc(10px * var(--fc-move, 1))); } to { opacity: 1; transform: none; } }
+html.fcd-anim #fcdHub.has { animation: fcdHubIn var(--fc-slow) var(--fc-ease) both; }
 html.fc-still #fcdHub.has { animation: none; }
 `;
 
 const ANIM = `
-@keyframes fcdRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-@keyframes fcdPop { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
-@keyframes fcdSlideIn { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+@keyframes fcdRise { from { opacity: 0; transform: translateY(calc(14px * var(--fc-move, 1))); } to { opacity: 1; transform: none; } }
+@keyframes fcdPop { from { opacity: 0; transform: translateY(calc(10px * var(--fc-move, 1))) scale(calc(1 - .04 * var(--fc-move, 1))); } to { opacity: 1; transform: none; } }
+@keyframes fcdSlideIn { from { opacity: 0; transform: translateX(calc(-16px * var(--fc-move, 1))); } to { opacity: 1; transform: none; } }
 @keyframes fcdKen { from { transform: scale(1); } to { transform: scale(1.09) translate(-1%, -1%); } }
 @keyframes fcdShimmer { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
-@keyframes fcdDrop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes fcdDrop { from { opacity: 0; transform: translateY(calc(-6px * var(--fc-move, 1))); } to { opacity: 1; transform: none; } }
 @keyframes fcdFlash { 0% { box-shadow: 0 0 0 0 var(--dc-blurple, #5865f2); } 100% { box-shadow: 0 0 0 14px rgba(88,101,242,0); } }
 html.fcd-anim.fcd-browse #fcdNav.fresh { animation: fcdSlideIn .35s cubic-bezier(.2,.8,.2,1) both; }
 html.fcd-anim .welcomeWrapper .contentWrapper > header { animation: fcdRise .45s cubic-bezier(.2,.8,.2,1) both; }
@@ -1218,12 +1218,12 @@ html.fcd-on:not(.fcd-anim) .fcdTile:hover, html.fcd-on:not(.fcd-anim) .categoryP
 html.fcd-on:not(.fcd-anim) .channelPreviewWrapper:hover .thumbnail, html.fcd-on:not(.fcd-anim) .eventPreviewWrapper:hover .thumbnail,
 html.fcd-on:not(.fcd-anim) .categoryPreviewWrapper:hover .thumbnail { background-size: 100% auto !important; }
 @keyframes fcdPulse { 0% { box-shadow: 0 0 0 0 rgba(242,63,67,.65); } 100% { box-shadow: 0 0 0 9px rgba(242,63,67,0); } }
-@keyframes fcdSpotIn { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
-html.fcd-anim .eventPreviewWrapper[data-fcd-live]::before, html.fcd-anim .fcdLivePill { animation: fcdPulse 1.6s ease-out infinite; }
+@keyframes fcdSpotIn { from { opacity: 0; transform: translateX(calc(-14px * var(--fc-move, 1))); } to { opacity: 1; transform: none; } }
+html.fcd-anim .eventPreviewWrapper[data-fcd-live]::before, html.fcd-anim .fcdLivePill { animation: fcdPulse 1.6s ease-out 3; }
 html.fcd-anim .fcdSpotText.fcd-in { animation: fcdSpotIn .5s cubic-bezier(.2,.8,.2,1) both; }
 html.fcd-anim .fcdCard.pop { animation: fcdPop .4s cubic-bezier(.2,.8,.2,1) both; }
 html.fcd-anim #fcdLive .fcdLiveCard, html.fcd-anim .fcdXRow .fcdPCard, html.fcd-anim .fcdXRow .fcdEvCard { animation: fcdPop .4s cubic-bezier(.2,.8,.2,1) both; }
-html.fcd-anim .fcdEvCard.live .fcdEvCount, html.fcd-anim .fcdPCard.playing .fcdLiveDot { animation: fcdPulse 1.6s ease-out infinite; }
+html.fcd-anim .fcdEvCard.live .fcdEvCount, html.fcd-anim .fcdPCard.playing .fcdLiveDot { animation: fcdPulse 1.6s ease-out 3; }
 html.fcd-anim .fcdSkel::after, html.fcd-anim .fcdSkelCard::after { animation: fcdShimmer 1.3s ease-in-out infinite; }
 .fcdSkelCard { cursor: default !important; }
 .fcdSkelCard::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 45%; background: linear-gradient(90deg, transparent, var(--fc-tint-2), transparent); }
@@ -2773,7 +2773,7 @@ function matchRow(q) {
     const known = a.score != null && b.score != null;
     const aw = known && a.score > b.score, bw = known && b.score > a.score;
     const tail = q.live ? '<span class="fcdLiveTag">● LIVE</span>'
-        : (q.date ? esc(ago(q.date)) : '') + (q.replay ? `<span class="fcdLink" data-replay="${esc(q.replay)}">${ET('Replay')}</span>` : '');
+        : (q.date ? esc(ago(q.date)) : '') + (q.replay ? `<span class="fcdLink" data-replay="${esc(q.replay)}" data-p1="${esc(a.name)}" data-p2="${esc(b.name)}">${ET('Replay')}</span>` : '');
     return `<div class="fcdGRow"><div class="fcdGMatch">
         <div class="fcdGSide">${flagImg(a.cc)}<b class="${aw ? 'win' : ''}">${esc(a.name)}</b></div>
         <span class="fcdGScore">${known ? a.score + ' – ' + b.score : 'vs'}</span>
@@ -2836,7 +2836,7 @@ function onGameClick(e) {
     const w = e.target.closest('[data-watch]');
     if (w) { const m = liveMatches().find(x => String(x.quark) === w.dataset.watch); if (m) watch(m); return; }
     const rp = e.target.closest('[data-replay]');
-    if (rp) { window.open(rp.dataset.replay, '_blank'); return; }
+    if (rp) { fc.app.openReplay(rp.dataset.replay, [rp.dataset.p1, rp.dataset.p2]); return; }
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act && game.ch) {
         runAction(act, chanCache.get(game.ch.name) || game.ch);

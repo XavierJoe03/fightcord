@@ -238,7 +238,7 @@ const CSS = `
 html.l3-tb #l3Title { position: fixed; top: 0; left: 0; right: 0; height: ${TOP}px; z-index: 45; display: flex; align-items: center; justify-content: center;
     background: var(--dc-bg3); color: var(--dc-muted); font: 600 13px/${TOP}px var(--fc-font); user-select: none; }
 #l3Title .l3Where { display: flex; align-items: center; min-width: 0; max-width: 50vw; }
-#l3Title .l3Where.l3Chg { animation: fcRise var(--fc-med) var(--fc-ease) both; }
+#l3Title .l3Where.l3Chg { animation: fcIn var(--fc-fast) ease both; }
 #l3Title .l3Where b { font-weight: 600; color: var(--dc-text); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #l3Title .l3Ic { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-right: 8px; border-radius: 5px;
     background: center / cover no-repeat; color: var(--dc-icon); image-rendering: pixelated; }
@@ -255,7 +255,7 @@ html.l3-tb #l3Title { position: fixed; top: 0; left: 0; right: 0; height: ${TOP}
 #l3Title .l3Btn .fc-ic { width: 18px; height: 18px; }
 .l3Btn[hidden] { display: none; }
 .l3Dot { position: absolute; top: 3px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--dc-red); box-shadow: 0 0 0 2px var(--dc-bg3);
-    transform: scale(0); transition: transform var(--fc-med) cubic-bezier(.3,1.6,.5,1); }
+    transform: scale(0); transition: transform var(--fc-med) var(--fc-punch); }
 .l3Btn.unread .l3Dot { transform: scale(1); }
 /* off: struck through in red, like Discord's muted mic */
 .l3Btn.off { color: var(--dc-red); }
@@ -269,8 +269,8 @@ html.l3-panel #l3Panel { position: fixed; bottom: 8px; left: 8px; height: 52px; 
     --l3-panel-bg: var(--dc-input, #222327);
     border-radius: 10px; background: var(--l3-panel-bg); box-shadow: var(--fc-elev-2); font-family: var(--fc-font);
     animation: l3Up var(--fc-slow) var(--fc-ease) both; }
-@keyframes l3Up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-html.l3-panel.l3-covered #l3Panel { opacity: 0; transform: translateY(12px); pointer-events: none; transition: opacity var(--fc-fast) ease, transform var(--fc-med) var(--fc-ease); }
+@keyframes l3Up { from { opacity: 0; transform: translateY(calc(12px * var(--fc-move, 1))); } to { opacity: 1; transform: none; } }
+html.l3-panel.l3-covered #l3Panel { opacity: 0; transform: translateY(calc(12px * var(--fc-move, 1))); pointer-events: none; transition: opacity var(--fc-fast) ease, transform var(--fc-med) var(--fc-ease); }
 html.l3-panel #l3Panel { transition: opacity var(--fc-fast) ease, transform var(--fc-med) var(--fc-ease); }
 /* docked at the foot of a page's left column: that column keeps room for it */
 /* (a border, not padding: what scrolls ends above the panel instead of showing around it) */

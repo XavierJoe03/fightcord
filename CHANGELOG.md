@@ -1,5 +1,18 @@
 # Changelog
 
+## 4.6.0
+
+> Clip the last 30 seconds of any match you watch, and watch replays inside Fightcord.
+
+- **Match clips.** In a room where you watch, press **Clip** (or the C key) and the last 30 seconds become a video. Watch it back, cut it to the good part, then save it or send it to the game's chat, a DM or a lobby. It has the game's own sound, never your voice chat or music. If the emulator closes right after the best part, you can still clip it for two minutes.
+- **Replays in a room.** Watch replay now opens inside Fightcord instead of a loose emulator window: from match results, Your stats, the game hub, Discover and links in chat. You can clip from a replay too, also from your own old sets. When it's over you can watch it again or clip the ending.
+- Clips are only kept in memory while you watch, never during your own matches, and nothing is saved until you press Clip. There's a switch in Settings, under Match clips.
+- Clips and rooms need Windows and an FBNeo game.
+- **Smoother, calmer motion.** The VS screen now parts like a curtain, a match appears between its two players when a room is ready, and a score lands when it changes. Menus open out of what you pressed, and notifications slide away instead of vanishing. Everyday things got quicker: opening a channel, player cards, pages, Settings and the quick switcher (Ctrl+K).
+- **Subtle animations are really subtle now.** More of Fightcord follows the Animations setting (Settings, General): Subtle fades without moving, Off stands still.
+- **Less stutter.** Signing and checking messages between Fightcords (lobbies, DMs, voice, profiles) is about 20 times quicker, so the page no longer hangs for a moment when one comes in. A busy channel's player list costs less too, and next to nothing while a page or room covers it.
+- **Menus work with the keyboard:** arrows, Tab, Enter and Escape, and you can see which button you're on.
+
 ## 4.5.0
 
 > Matches open inside Fightcord now, with a live chat for everyone watching

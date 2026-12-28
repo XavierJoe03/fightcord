@@ -377,7 +377,7 @@ function begin(ev) {
     const key = exeKey();
     const hint = cfg.base && cfg.base.key === key ? +cfg.base.off || 0 : 0;
     const match = cur = fresh(ev.quark);
-    const cmd = "Add-Type -Path '" + cs.replace(/'/g, "''") + "'; [FcFightReader]::Run(" + hint + ')';
+    const cmd = "Add-Type -Path '" + cs.replace(/['\u2018-\u201b]/g, (c) => c + c) + "'; [FcFightReader]::Run(" + hint + ')';
     let c;
     try {
         c = cp.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });

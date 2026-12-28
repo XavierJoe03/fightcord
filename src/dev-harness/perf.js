@@ -8,6 +8,7 @@
  *   node dev-harness/perf.js --viz [pulse|bars|wave]   with the music visualizer on, at the screen rate
  *   node dev-harness/perf.js --look xmas  with a Look on (its background included)
  *   node dev-harness/perf.js --fire --quiet   three players on a win streak: their names burn, and do they still move
+ *   node dev-harness/perf.js --art         with the game's art as the background
  *   node dev-harness/perf.js --bare        the same snapshot without Fightcord, to compare
  *   node dev-harness/perf.js --wall [blur] --scroll   a busy 1080p background picture (4.0.3), the chat scrolling every frame
  *   node dev-harness/perf.js --nobg --scroll          the same without a picture (animated background off too), to compare
@@ -26,6 +27,8 @@ const BARE = !!opt('bare', false), CHAT = !!opt('chat', false), WALL = opt('wall
 // --away: Fightcade behind another program
 // --quiet: don't count frames (counting asks for every frame, which is work of its own)
 const EV = opt('css', false) ? "(() => { const s = document.createElement('style'); s.textContent = " + JSON.stringify(String(opt('css'))) + "; document.head.appendChild(s); })();" : '';     // --css "rules": try a rule and compare
+// --do "js": bring the page into some state first (a challenge waiting, a room open ...)
+const DO = opt('do', false) ? String(opt('do')) + ';' : '';
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 function serve() {
@@ -69,8 +72,9 @@ function cdp(url) {
     await c.send('Emulation.setFocusEmulationEnabled', { enabled: !opt('away', false) });
     await c.send('Page.navigate', { url: `http://127.0.0.1:${srv.address().port}/dev-harness/snapshot.html?s=${encodeURIComponent(SNAP)}&demo=1${BARE ? '&plugins=0&theme=0' : ''}` });
     await sleep(9000);
-    await c.send('Runtime.evaluate', { expression: `window.__fcbgAlwaysOn = ${opt('away', false) ? 'false' : 'true'};${EV}
+    await c.send('Runtime.evaluate', { expression: `window.__fcbgAlwaysOn = ${opt('away', false) ? 'false' : 'true'};${EV}${DO}
         ${opt('viz', false) ? "fightcord.modules.get('backgrounds').setLook({ style: 'visualizer', look: '" + (opt('viz') === true ? 'pulse' : opt('viz')) + "', fps: 'screen' }); __sim.music && __sim.music();" : ''}
+        ${opt('art', false) ? "fightcord.modules.get('backgrounds').setLook({ style: 'art' });" : ''}
         ${opt('look', false) ? "fightcord.modules.get('discord-theme').applyLook('" + opt('look') + "', true);" : ''}
         ${opt('fire', false) ? "(() => { const P = fightcord.modules.get('presence'), was = P.info, on = [...new Set([...document.querySelectorAll('.messageWrapper[data-current-user], .userItem[data-current-user]')].map(x => x.getAttribute('data-current-user')))].filter(n => !fightcord.app.isMe(n)).slice(0, 3); Object.defineProperty(P, 'info', { configurable: true, value: (n) => on.indexOf(n) >= 0 ? Object.assign({}, was(n), { ws: 5 }) : was(n) }); fightcord.modules.get('celebrations')._hot(); })();" : ''}
         ${NOBG ? "fightcord.modules.get('backgrounds').setLook({ style: 'off' });" : ''}

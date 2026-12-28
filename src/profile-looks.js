@@ -295,7 +295,7 @@ function start(f) {
     fc.on('presence:profile', soon);
     fc.on('presence:changed', soon);
     let listAt = false;                                      // (both watchers can be due at once: then one full paint)
-    fc.watch(() => { listAt = true; paint(true); setTimeout(() => { listAt = false; }, 0); }, { selector: '.userItem', within: '.usersListWrapper' });
+    fc.watch(() => { listAt = true; paint(true); setTimeout(() => { listAt = false; }, 0); }, { selector: '.userItem', within: '.usersListWrapper', every: 350, inView: true });
     fc.watch(() => { if (!listAt) paint(false); }, { selector: 'img[src*="gravatar.com/avatar/"], .fc-avatar[data-av], .fc-ch[data-fclook], .chatContent .messageWrapper, .userItem' });
     fc.tick(() => paint(true), 5000);
     return api;

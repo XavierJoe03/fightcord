@@ -157,10 +157,12 @@ let unlayer = null;
 function closeOverlay() {
     const o = document.getElementById('fcmsOverlay');
     if (!o || o.classList.contains('out')) return;
+    // skipped while things still fly in: everything leaves from where it is
+    if (o.classList.contains('vs')) o.querySelectorAll('.shake > *, .fightw').forEach(e => { const c = getComputedStyle(e); e.style.setProperty('--o', c.opacity); e.style.setProperty('--t', c.transform); });
     o.classList.add('out');
     clearTimeout(overlayTimer); clearTimeout(fightTimer);
     if (unlayer) { unlayer(); unlayer = null; }
-    setTimeout(() => { o.remove(); fc.sound.duck(false); }, 450);
+    setTimeout(() => { o.remove(); fc.sound.duck(false); }, o.classList.contains('vs') ? 450 : 210);
 }
 
 function openOverlay(cls, html, ms) {
@@ -1105,7 +1107,18 @@ const CSS = `
     animation: fcms-in .25s ease-out both; }
 /* the Online Edition Look with your own files keeps the game's lettering */
 html.dc-oe-own #fcmsOverlay { --fcms-display: 'FC OE District', 'FC Display', 'Noto Sans', 'Segoe UI', sans-serif; }
-#fcmsOverlay.out { animation: fcms-out .45s ease-in both; }
+#fcmsOverlay.out { animation: fcms-out var(--fc-med) ease both; pointer-events: none; }
+/* 4.6: the VS screen opens like a curtain: the words go, the two halves part, and what's behind them is there. The way they came in */
+#fcmsOverlay.vs.out { animation: none; background: none; }
+#fcmsOverlay.vs.out .shake { animation: none; }
+#fcmsOverlay.vs.out .shake > *:not(.half), #fcmsOverlay.vs.out > .hint, #fcmsOverlay.vs.out .fightw { animation: fcms-go .14s ease both; }
+@keyframes fcms-go { from { opacity: var(--o, 1); transform: var(--t, none); } to { opacity: 0; transform: var(--t, none); } }
+/* (solid now, in the colour they had over the dark: the page behind them would shine through) */
+#fcmsOverlay.vs.out .half { background: linear-gradient(rgba(7,7,11,.08), rgba(7,7,11,.08)), var(--c); }
+#fcmsOverlay.vs.out .half.l { animation: fcms-partl .4s .04s var(--fc-ease-io) both; }
+#fcmsOverlay.vs.out .half.r { animation: fcms-partr .4s .04s var(--fc-ease-io) both; }
+@keyframes fcms-partl { from { opacity: 1; transform: var(--t, skewX(-14deg)); } to { opacity: var(--fc-move, 1); transform: translateX(calc(-100% * var(--fc-move, 1))) skewX(-14deg); } }
+@keyframes fcms-partr { from { opacity: 1; transform: var(--t, skewX(-14deg)); } to { opacity: var(--fc-move, 1); transform: translateX(calc(100% * var(--fc-move, 1))) skewX(-14deg); } }
 @keyframes fcms-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes fcms-out { from { opacity: 1; } to { opacity: 0; } }
 #fcmsOverlay .shake { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
@@ -1120,10 +1133,10 @@ html.dc-oe-own #fcmsOverlay { --fcms-display: 'FC OE District', 'FC Display', 'N
 /* the game's art behind everything, the slanted panels in the players' rank colours over it */
 #fcmsOverlay .art { position: absolute; left: -4%; top: -4%; right: -4%; bottom: -4%; background-size: cover; background-position: center;
     image-rendering: pixelated; filter: saturate(1.2) brightness(.5); animation: fcms-art 4.6s ease-out both; }
-@keyframes fcms-art { from { transform: scale(1.12); } to { transform: scale(1); } }
+@keyframes fcms-art { from { transform: scale(calc(1 + .12 * var(--fc-move, 1))); } to { transform: scale(1); } }
 #fcmsOverlay.vs .half { position: absolute; top: -10%; bottom: -10%; overflow: hidden; background: var(--c); opacity: .92; }
-#fcmsOverlay.vs .half.l { left: -14%; width: 64%; transform: skewX(-14deg); animation: fcms-left .5s cubic-bezier(.2,.9,.2,1) both; }
-#fcmsOverlay.vs .half.r { left: 50%; right: -14%; transform: skewX(-14deg); animation: fcms-right .5s cubic-bezier(.2,.9,.2,1) both; }
+#fcmsOverlay.vs .half.l { left: -14%; width: 64%; transform: skewX(-14deg); animation: fcms-left .5s var(--fc-ease) both; }
+#fcmsOverlay.vs .half.r { left: 50%; right: -14%; transform: skewX(-14deg); animation: fcms-right .5s var(--fc-ease) both; }
 /* fine slanted stripes (vertical in the skewed panel), light from the top, dark towards the floor and the edges */
 #fcmsOverlay.vs .half::before { content: ''; position: absolute; left: 0; top: 0; right: 0; bottom: 0;
     background: repeating-linear-gradient(90deg, rgba(255,255,255,.07) 0 .3vmin, transparent .3vmin 1.8vmin); }
@@ -1137,8 +1150,8 @@ html.dc-oe-own #fcmsOverlay { --fcms-display: 'FC OE District', 'FC Display', 'N
 /* the light seam where the two meet, and one sweep of light across */
 #fcmsOverlay.vs .seam { position: absolute; left: 50%; top: -10%; bottom: -10%; width: .6vmin; margin-left: -.3vmin; background: #fff;
     box-shadow: -.4vmin 0 2.6vmin .2vmin var(--ca), .4vmin 0 2.6vmin .2vmin var(--cb), 0 0 1.2vmin rgba(255,255,255,.9);
-    transform: skewX(-14deg); animation: fcms-seam .45s .3s cubic-bezier(.2,.9,.2,1) both; }
-@keyframes fcms-seam { from { opacity: 0; transform: skewX(-14deg) scaleY(0); } to { opacity: 1; transform: skewX(-14deg) scaleY(1); } }
+    transform: skewX(-14deg); animation: fcms-seam .45s .3s var(--fc-ease) both; }
+@keyframes fcms-seam { from { opacity: 0; transform: skewX(-14deg) scaleY(calc(1 - var(--fc-move, 1))); } to { opacity: 1; transform: skewX(-14deg) scaleY(1); } }
 #fcmsOverlay.vs .sweep { position: absolute; top: -10%; bottom: -10%; left: -26%; width: 20%; pointer-events: none;
     background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.18) 50%, rgba(255,255,255,0));
     opacity: 0; transform: skewX(-14deg); animation: fcms-sweep 1.2s .75s cubic-bezier(.4,0,.2,1) both; }
@@ -1183,13 +1196,13 @@ html.dc-oe-own #fcmsOverlay { --fcms-display: 'FC OE District', 'FC Display', 'N
 #fcmsOverlay .rqb .fc-ic { position: absolute; left: 1.2vmin; top: 1vmin; width: 2.4vmin; height: 2.4vmin; }
 #fcmsOverlay .rqb b { font-size: 2.4vmin; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
 #fcmsOverlay .rqb small { margin-top: .3vmin; font-size: 1.5vmin; font-weight: 600; opacity: .9; text-align: center; }
-@keyframes fcms-rq { from { opacity: 0; transform: scale(1.6) rotate(-4deg); } }
+@keyframes fcms-rq { from { opacity: 0; transform: scale(calc(1 + .6 * var(--fc-move, 1))) rotate(calc(-4deg * var(--fc-move, 1))); } }
 #fcmsOverlay .pmeta .ping { margin-left: 1.4vmin; padding: .2vmin 1vmin; border-radius: .6vmin; background: rgba(0,0,0,.5); font-size: 2vmin; }
 #fcmsOverlay .rank { display: inline-flex; align-items: center; margin-left: 1.2vmin; }
 #fcmsOverlay .rank .fc-tag { --sz: 4.4vmin; }
 /* the character, on a big slanted plate */
 #fcmsOverlay .cplate { position: relative; margin-top: 2.4vmin; padding: .2vmin 5vmin .4vmin; background: linear-gradient(180deg, #ffe08a 0%, var(--fc-arc-gold) 45%, #f0923a 100%);
-    transform: skewX(-14deg); box-shadow: inset 0 .4vmin 0 rgba(255,255,255,.55), 1.2vmin 1.2vmin 0 rgba(0,0,0,.45); animation: fcms-plate .45s .7s cubic-bezier(.2,1.6,.4,1) both; }
+    transform: skewX(-14deg); box-shadow: inset 0 .4vmin 0 rgba(255,255,255,.55), 1.2vmin 1.2vmin 0 rgba(0,0,0,.45); animation: fcms-plate .45s .7s var(--fc-punch) both; }
 #fcmsOverlay .cplate b { display: block; transform: skewX(14deg); color: #1a0d00; font-size: 5vmin; line-height: 1.12;
     letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; }
 #fcmsOverlay .cplate small { position: absolute; left: 50%; top: -1.6vmin; transform: translateX(-50%) skewX(14deg); padding: .1vmin 1.2vmin; border-radius: .5vmin;
@@ -1231,13 +1244,13 @@ html.dc-oe-own #fcmsOverlay { --fcms-display: 'FC OE District', 'FC Display', 'N
     background: linear-gradient(180deg, #ffffff 0%, #eef2f8 36%, #8d98ad 50%, #f7f9fc 63%, #b9c3d6 100%); -webkit-background-clip: text; background-clip: text;
     -webkit-text-stroke: .35vmin #11131a; transform: translate(-50%,-50%) skewX(-8deg);
     filter: drop-shadow(.9vmin 1.1vmin 0 #b3261e) drop-shadow(-.5vmin -.5vmin 0 var(--fc-cyan, #00d1ff)) drop-shadow(0 0 3.5vmin rgba(255,255,255,.4));
-    animation: fcms-slam .42s .7s cubic-bezier(.3,1.6,.5,1) both; }
+    animation: fcms-slam .42s .7s var(--fc-punch) both; }
 /* one shine over the result's title (VS gets the light sweep instead: a shine there repaints the big letters every frame) */
 #fcmsOverlay.res .big > span::after { content: attr(data-t); position: absolute; left: 0; top: 0; right: 0; bottom: 0; padding: inherit;
     color: transparent; -webkit-text-stroke: 0; background: linear-gradient(105deg, rgba(255,255,255,0) 38%, rgba(255,255,255,.95) 50%, rgba(255,255,255,0) 62%);
     background-size: 300% 100%; background-position: 100% 0; -webkit-background-clip: text; background-clip: text; animation: fcms-shine .9s 1.2s ease-in-out both; }
 @keyframes fcms-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
-@keyframes fcms-slam { from { opacity: 0; transform: translate(-50%,-50%) skewX(-8deg) scale(calc(1 + 2.2 * var(--fc-move, 1))) rotate(-10deg); }
+@keyframes fcms-slam { from { opacity: 0; transform: translate(-50%,-50%) skewX(-8deg) scale(calc(1 + 2.2 * var(--fc-move, 1))) rotate(calc(-10deg * var(--fc-move, 1))); }
                        to { opacity: 1; transform: translate(-50%,-50%) skewX(-8deg) scale(1) rotate(0); } }
 #fcmsOverlay.vs .ring { position: absolute; left: 50%; top: 33vh; width: 30vmin; height: 30vmin; margin: -15vmin 0 0 -15vmin; border-radius: 50%;
     border: 1vmin solid #fff; opacity: 0; pointer-events: none; animation: fcms-ring .7s .9s ease-out both; }
@@ -1274,8 +1287,8 @@ html.dc-oe-own #fcmsOverlay { --fcms-display: 'FC OE District', 'FC Display', 'N
 #fcmsOverlay .odds .pb { text-align: right; }
 #fcmsOverlay .odds .bar { position: relative; flex: 1; height: 2.2vmin; overflow: hidden; background: rgba(255,255,255,.1); transform: skewX(-14deg); }
 #fcmsOverlay .odds .bar i { position: absolute; top: 0; bottom: 0; width: 100%; }
-#fcmsOverlay .odds .ma { left: 0; background: var(--ca); transform-origin: 0 50%; transform: scaleX(var(--p)); animation: fcms-oddsa .9s 1.3s cubic-bezier(.2,.9,.2,1) both; }
-#fcmsOverlay .odds .mb { right: 0; background: var(--cb); transform-origin: 100% 50%; transform: scaleX(calc(1 - var(--p))); animation: fcms-oddsb .9s 1.3s cubic-bezier(.2,.9,.2,1) both; }
+#fcmsOverlay .odds .ma { left: 0; background: var(--ca); transform-origin: 0 50%; transform: scaleX(var(--p)); animation: fcms-oddsa .9s 1.3s var(--fc-ease) both; }
+#fcmsOverlay .odds .mb { right: 0; background: var(--cb); transform-origin: 100% 50%; transform: scaleX(calc(1 - var(--p))); animation: fcms-oddsb .9s 1.3s var(--fc-ease) both; }
 @keyframes fcms-oddsa { from { transform: scaleX(.5); } to { transform: scaleX(var(--p)); } }
 @keyframes fcms-oddsb { from { transform: scaleX(.5); } to { transform: scaleX(calc(1 - var(--p))); } }
 #fcmsOverlay .odds small { width: 100%; margin-top: .8vmin; text-align: center; color: rgba(255,255,255,.55); font-size: 1.6vmin; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
@@ -1293,7 +1306,7 @@ html.dc-oe-own #fcmsOverlay { --fcms-display: 'FC OE District', 'FC Display', 'N
     background: linear-gradient(180deg, #fffbe6 0%, var(--fc-arc-gold) 40%, #f0923a 55%, #ffe9a8 70%, #f0b232 100%); -webkit-background-clip: text; background-clip: text;
     -webkit-text-stroke: .35vmin #3a1d00; filter: drop-shadow(0 1.2vmin 0 #3a1d00) drop-shadow(0 0 4vmin rgba(240,178,50,.55)); }
 #fcmsOverlay.fight .fightw .rdy { animation: fcms-rdy .5s both; }
-#fcmsOverlay.fight .fightw .fgt { animation: fcms-fgt .4s .45s cubic-bezier(.3,1.6,.5,1) both; }
+#fcmsOverlay.fight .fightw .fgt { animation: fcms-fgt .4s .45s var(--fc-punch) both; }
 @keyframes fcms-rdy { 0% { opacity: 0; transform: translate(-50%,-50%) skewX(-8deg) scale(calc(1 + .2 * var(--fc-move, 1))); } 25%, 75% { opacity: 1; transform: translate(-50%,-50%) skewX(-8deg) scale(1); }
     100% { opacity: 0; transform: translate(-50%,-50%) skewX(-8deg) scale(1); } }
 @keyframes fcms-fgt { from { opacity: 0; transform: translate(-50%,-50%) skewX(-8deg) scale(calc(1 + 2 * var(--fc-move, 1))); } to { opacity: 1; transform: translate(-50%,-50%) skewX(-8deg) scale(1); } }
@@ -1305,6 +1318,8 @@ html.dc-oe-own #fcmsOverlay { --fcms-display: 'FC OE District', 'FC Display', 'N
 html.fc-still #fcmsOverlay .art, html.fc-still #fcmsOverlay .ring, html.fc-still #fcmsOverlay .spark, html.fc-still #fcmsOverlay .oeArt,
 html.fc-still #fcmsOverlay .sweep, html.fc-still #fcmsOverlay .flash, html.fc-still #fcmsOverlay .fflash { animation: none !important; }
 html.fc-still #fcmsOverlay .sweep { opacity: 0; }
+html.fc-subtle #fcmsOverlay .ring, html.fc-subtle #fcmsOverlay .sparks, html.fc-subtle #fcmsOverlay .flash, html.fc-subtle #fcmsOverlay .fflash, html.fc-subtle #fcmsOverlay .bit { display: none; }
+html.fc-subtle #fcmsOverlay .rays { animation: none !important; }
 /* your own 3rd Strike art: facing each other from the edges, under the names */
 #fcmsOverlay .oeArt { position: absolute; bottom: 0; height: 86vh; width: 40vw; pointer-events: none; display: flex; align-items: flex-end; }
 #fcmsOverlay .oeArt img { max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 0 3vmin rgba(0,0,0,.55)); }
@@ -1319,8 +1334,8 @@ html.fc-still #fcmsOverlay .sweep { opacity: 0; }
 #fcmsOverlay .oePort.l .oeName { left: 4vw; }
 #fcmsOverlay .oePort.r .oeName { right: 4vw; transform: none; }
 #fcmsOverlay .art.own { image-rendering: auto; filter: none; }
-@keyframes fcms-oe-l { from { opacity: 0; transform: translateX(-8vw); } }
-@keyframes fcms-oe-r { from { opacity: 0; transform: translateX(8vw); } }
+@keyframes fcms-oe-l { from { opacity: 0; transform: translateX(calc(-8vw * var(--fc-move, 1))); } }
+@keyframes fcms-oe-r { from { opacity: 0; transform: translateX(calc(8vw * var(--fc-move, 1))); } }
 
 /* ---------- results (3.13: broadcast) ---------- */
 #fcmsOverlay.res .art { filter: saturate(1.1) brightness(.26) blur(.4vmin); }
@@ -1337,7 +1352,7 @@ html.fc-still #fcmsOverlay .sweep { opacity: 0; }
 #fcmsOverlay.res .calls { position: absolute; left: 0; right: 0; top: calc(50% + 6.4vmin); display: flex; justify-content: center; pointer-events: none; }
 #fcmsOverlay.res .call { margin: 0 1.2vmin; padding: .1vmin 2.4vmin .3vmin; font-size: 4.4vmin; line-height: 1.15; letter-spacing: .1em; color: #2a1a00;
     background: linear-gradient(180deg, #fff3c4 0%, var(--fc-arc-gold) 55%, #f0923a 100%); transform: rotate(-5deg) skewX(-10deg);
-    box-shadow: 0 0 0 .4vmin #2a1a00, .9vmin .9vmin 0 rgba(0,0,0,.45), 0 0 3vmin rgba(255,209,102,.55); animation: fcms-stamp .42s cubic-bezier(.3,1.6,.5,1) both; }
+    box-shadow: 0 0 0 .4vmin #2a1a00, .9vmin .9vmin 0 rgba(0,0,0,.45), 0 0 3vmin rgba(255,209,102,.55); animation: fcms-stamp .42s var(--fc-punch) both; }
 #fcmsOverlay.res .call.upset, #fcmsOverlay.res .call.comeback { background: linear-gradient(180deg, #ffd0ea 0%, #ff4fa3 55%, #c2186b 100%); color: #fff; box-shadow: 0 0 0 .4vmin #3a0020, .9vmin .9vmin 0 rgba(0,0,0,.45), 0 0 3vmin rgba(255,79,163,.5); }
 #fcmsOverlay.res .call.rankup { background: linear-gradient(180deg, #d9fff0 0%, #3be59a 55%, #13a86b 100%); color: #032a18; box-shadow: 0 0 0 .4vmin #032a18, .9vmin .9vmin 0 rgba(0,0,0,.45), 0 0 3vmin rgba(59,229,154,.5); }
 #fcmsOverlay.res .call.close { background: rgba(255,255,255,.92); color: #3a0003; box-shadow: 0 0 0 .4vmin #3a0003, .9vmin .9vmin 0 rgba(0,0,0,.45); }
@@ -1352,8 +1367,8 @@ html.fc-still #fcmsOverlay .sweep { opacity: 0; }
 #fcmsOverlay.res .score .n { display: inline-block; min-width: 12vmin; padding: .4vmin 2.2vmin .8vmin; text-align: center; background: rgba(0,0,0,.62); color: rgba(255,255,255,.7);
     font-size: 12vmin; line-height: 1.05; transform: skewX(-12deg); box-shadow: inset 0 0 0 .3vmin rgba(255,255,255,.15), 1vmin 1vmin 0 rgba(0,0,0,.4); }
 #fcmsOverlay.res .score .n.w { color: #fff; box-shadow: inset 0 0 0 .4vmin rgba(255,255,255,.6), 1vmin 1vmin 0 rgba(0,0,0,.4), 0 0 4vmin var(--glow, rgba(255,209,102,.5)); }
-#fcmsOverlay.res .score .n.land { animation: fcms-land .38s cubic-bezier(.3,1.7,.5,1) both; }
-#fcmsOverlay.res .score .n.land0 { animation: fcms-land .38s .65s cubic-bezier(.3,1.7,.5,1) both; }
+#fcmsOverlay.res .score .n.land { animation: fcms-land .38s var(--fc-punch) both; }
+#fcmsOverlay.res .score .n.land0 { animation: fcms-land .38s .65s var(--fc-punch) both; }
 @keyframes fcms-land { from { transform: skewX(-12deg) scale(calc(1 + .45 * var(--fc-move, 1))); } to { transform: skewX(-12deg) scale(1); } }
 #fcmsOverlay.res .score i { margin: 0 2vmin; color: rgba(255,255,255,.6); font-size: 6vmin; font-weight: 900; font-style: italic; }
 #fcmsOverlay.res .shake.hit { animation: fcms-hit .3s linear both; }
@@ -1362,12 +1377,12 @@ html.fc-still #fcmsOverlay .sweep { opacity: 0; }
 /* game by game, one plate after the other with the score */
 #fcmsOverlay.res .games { display: flex; flex-wrap: wrap; justify-content: center; max-width: 88vw; margin-top: 3vmin; }
 #fcmsOverlay.res .games .g { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 5.8vmin; margin: 0 .5vmin .8vmin; padding: .2vmin 1.2vmin .4vmin;
-    transform: skewX(-12deg); animation: fcms-game .34s calc(.9s + var(--i) * .28s) cubic-bezier(.2,1.6,.4,1) both; }
+    transform: skewX(-12deg); animation: fcms-game .34s calc(.9s + var(--i) * .28s) var(--fc-punch) both; }
 #fcmsOverlay.res .games .g b { transform: skewX(12deg); font-size: 3.6vmin; line-height: 1.15; }
 #fcmsOverlay.res .games .g small { transform: skewX(12deg); font-size: 1.4vmin; font-weight: 800; font-style: normal; white-space: nowrap; opacity: .85; }
 #fcmsOverlay.res .games .g.w { background: var(--fc-arc-gold); color: #2a1a00; box-shadow: 0 0 2vmin rgba(255,209,102,.45); }
 #fcmsOverlay.res .games .g.l { background: rgba(242,63,67,.88); color: #fff; }
-@keyframes fcms-game { from { opacity: 0; transform: skewX(-12deg) rotateX(90deg) scale(.7); } to { opacity: 1; transform: skewX(-12deg); } }
+@keyframes fcms-game { from { opacity: 0; transform: skewX(-12deg) rotateX(calc(90deg * var(--fc-move, 1))) scale(calc(1 - .3 * var(--fc-move, 1))); } to { opacity: 1; transform: skewX(-12deg); } }
 /* ELO + rank progress */
 #fcmsOverlay.res .elo { display: flex; flex-wrap: wrap; align-items: center; width: 56vmin; margin-top: 3vmin; color: #fff; animation: fcms-in .4s .8s both; }
 #fcmsOverlay.res .elo > .fc-tag { --sz: 6vmin; margin-right: 2vmin; }
@@ -1379,7 +1394,7 @@ html.fc-still #fcmsOverlay .sweep { opacity: 0; }
 #fcmsOverlay.res .elo .d.dn { background: #b3261e; }
 #fcmsOverlay.res .elo .bar { position: relative; width: 100%; height: 1.6vmin; margin-top: 1vmin; overflow: hidden; background: rgba(255,255,255,.12); transform: skewX(-14deg); }
 #fcmsOverlay.res .elo .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: var(--c); transform-origin: 0 50%; transform: scaleX(var(--b));
-    animation: fcms-rank 1.1s .9s cubic-bezier(.2,.9,.2,1) both; }
+    animation: fcms-rank 1.1s .9s var(--fc-ease) both; }
 @keyframes fcms-rank { from { transform: scaleX(var(--a)); } to { transform: scaleX(var(--b)); } }
 #fcmsOverlay.res .elo .nx { width: 100%; margin-top: .8vmin; text-align: right; color: rgba(255,255,255,.65); font-size: 1.8vmin; font-weight: 700; }
 #fcmsOverlay.res .sub { margin-top: 2.6vmin; text-align: center; color: rgba(255,255,255,.92);
@@ -1391,7 +1406,7 @@ html.fc-still #fcmsOverlay .sweep { opacity: 0; }
 #fcmsOverlay.won .rays { background: repeating-conic-gradient(from 0deg, rgba(255,209,102,.45) 0deg 6deg, transparent 6deg 18deg); }
 #fcmsOverlay.won .big > span { background-image: linear-gradient(180deg, #fffbe6 0%, var(--fc-arc-gold) 38%, #f0923a 52%, #ffe9a8 66%, #f0b232 100%);
     -webkit-text-stroke: .35vmin #5a3a00; filter: drop-shadow(0 1.2vmin 0 #5a3a00) drop-shadow(0 0 3vmin rgba(240,178,50,.6));
-    animation: fcms-punch .55s .1s cubic-bezier(.2,1.7,.4,1) both; }
+    animation: fcms-punch .55s .1s var(--fc-punch) both; }
 @keyframes fcms-punch { from { opacity: 0; transform: skewX(-6deg) scale(calc(1 - .8 * var(--fc-move, 1))); } to { opacity: 1; transform: skewX(-6deg) scale(1); } }
 #fcmsOverlay.won .shake { animation: fcms-shake .35s .55s linear both; }
 #fcmsOverlay.won .bit { position: absolute; left: 50%; top: 19vh; width: 1.6vmin; height: 1.6vmin; border-radius: .3vmin;
@@ -1405,7 +1420,7 @@ html.fc-still #fcmsOverlay .sweep { opacity: 0; }
 #fcmsOverlay.lost .big > span { background-image: linear-gradient(180deg, #ffe0e0 0%, #c9ccd6 38%, #f23f43 52%, #8b0000 70%, #f23f43 100%);
     -webkit-text-stroke: .3vmin #2a0003; filter: drop-shadow(0 1.2vmin 0 #3a0003) drop-shadow(0 0 4vmin rgba(139,0,0,.8));
     animation: fcms-drop .5s .1s cubic-bezier(.5,0,.8,.4) both; }
-@keyframes fcms-drop { from { opacity: 0; transform: skewX(-6deg) translateY(calc(-40vh * var(--fc-move, 1))) scale(1.3); } to { opacity: 1; transform: skewX(-6deg); } }
+@keyframes fcms-drop { from { opacity: 0; transform: skewX(-6deg) translateY(calc(-40vh * var(--fc-move, 1))) scale(calc(1 + .3 * var(--fc-move, 1))); } to { opacity: 1; transform: skewX(-6deg); } }
 #fcmsOverlay.lost .crack { position: absolute; left: 50%; top: 50%; width: 70vmin; height: 6vmin; margin: -3vmin 0 0 -35vmin; overflow: visible; pointer-events: none; }
 #fcmsOverlay.lost .crack path { fill: none; stroke: rgba(255,255,255,.85); stroke-width: .6; vector-effect: non-scaling-stroke; stroke-dasharray: 140; stroke-dashoffset: 140;
     animation: fcms-crack .35s .6s ease-out both; }
@@ -1417,20 +1432,20 @@ html.fc-still #fcmsOverlay .sweep { opacity: 0; }
 
 #fcmsOverlay.draw { background: #080a12; }
 #fcmsOverlay.draw .dsplit { position: absolute; top: -10%; bottom: -10%; background: var(--c); opacity: .28; }
-#fcmsOverlay.draw .dsplit.l { left: -14%; width: 64%; transform: skewX(-14deg); animation: fcms-left .6s cubic-bezier(.2,.9,.2,1) both; }
-#fcmsOverlay.draw .dsplit.r { left: 50%; right: -14%; transform: skewX(-14deg); animation: fcms-right .6s cubic-bezier(.2,.9,.2,1) both; }
+#fcmsOverlay.draw .dsplit.l { left: -14%; width: 64%; transform: skewX(-14deg); animation: fcms-left .6s var(--fc-ease) both; }
+#fcmsOverlay.draw .dsplit.r { left: 50%; right: -14%; transform: skewX(-14deg); animation: fcms-right .6s var(--fc-ease) both; }
 #fcmsOverlay.draw .dsplit::after { content: ''; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: linear-gradient(180deg, rgba(88,101,242,.3), rgba(0,0,0,.7)); }
 #fcmsOverlay.draw .rays { background: repeating-conic-gradient(from 0deg, rgba(160,180,220,.25) 0deg 5deg, transparent 5deg 20deg); opacity: .22; }
 #fcmsOverlay.draw .big > span { background-image: linear-gradient(180deg, #ffffff 0%, #cfd8ea 45%, #7f8db0 60%, #dfe6f5 100%);
     -webkit-text-stroke: .3vmin #20263a; filter: drop-shadow(0 1.2vmin 0 #20263a) drop-shadow(0 0 4vmin rgba(88,101,242,.6));
-    animation: fcms-punch .55s .1s cubic-bezier(.2,1.5,.4,1) both; }
+    animation: fcms-punch .55s .1s var(--fc-punch) both; }
 #fcmsOverlay.draw .score .n { --glow: rgba(160,180,220,.4); }
 #fcmsOverlay.res .streak { display: inline-block; margin: 0 1.6vmin; padding: .2vmin 2.4vmin .4vmin; font-size: 3vmin; letter-spacing: .08em;
-    transform: skewX(-12deg); animation: fcms-pop2 .5s 1.2s cubic-bezier(.2,1.6,.4,1) both; }
+    transform: skewX(-12deg); animation: fcms-pop2 .5s 1.2s var(--fc-punch) both; }
 #fcmsOverlay.res .streak .fc-ic { width: 2.6vmin; height: 2.6vmin; margin-right: .6vmin; vertical-align: -.3vmin; }
 #fcmsOverlay.res .streak.hot { background: var(--fc-arc-gold); color: var(--fc-arc-gold-ink); box-shadow: 0 0 3vmin rgba(255,209,102,.6); }
 #fcmsOverlay.res .streak.cold { background: rgba(255,255,255,.12); color: rgba(255,255,255,.85); }
-@keyframes fcms-pop2 { from { opacity: 0; transform: skewX(-12deg) scale(.4); } to { opacity: 1; transform: skewX(-12deg) scale(1); } }
+@keyframes fcms-pop2 { from { opacity: 0; transform: skewX(-12deg) scale(calc(1 - .6 * var(--fc-move, 1))); } to { opacity: 1; transform: skewX(-12deg) scale(1); } }
 #fcmsOverlay.res .rematch { display: inline-block; margin: 2.4vmin 0 0; padding: 1vmin 3.6vmin 1.2vmin; cursor: pointer; transform: skewX(-12deg);
     font-size: 2.6vmin; letter-spacing: .08em; color: #fff; background: rgba(88,101,242,.95);
     box-shadow: 0 0 0 .2vmin rgba(255,255,255,.3), .8vmin .8vmin 0 rgba(0,0,0,.4), 0 0 2.4vmin rgba(88,101,242,.6); pointer-events: auto; transition: transform var(--fc-fast) ease, filter var(--fc-fast) ease; }

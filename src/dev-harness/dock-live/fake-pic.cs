@@ -5,6 +5,7 @@ public class FcFakePic : Form {
     [DllImport("kernel32.dll")] static extern IntPtr CreateWaitableTimerExW(IntPtr a, IntPtr n, uint f, uint acc);
     [DllImport("kernel32.dll")] static extern bool SetWaitableTimer(IntPtr t, ref long due, int per, IntPtr c, IntPtr d, bool r);
     [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr t, uint ms);
+    [DllImport("kernel32.dll")] static extern bool VirtualProtect(IntPtr a, IntPtr n, uint p, out uint was);
     [DllImport("user32.dll")] static extern int GetWindowRgnBox(IntPtr h, out Rectangle r);
     protected override bool ShowWithoutActivation { get { return !grab; } }
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Rectangle r); [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowW(string c, string t); [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
@@ -51,5 +52,7 @@ public class FcFakePic : Form {
             }
         }); t.IsBackground = true; t.Priority = ThreadPriority.AboveNormal; if (last != "empty") t.Start();
         Application.Run(new FcFakePic(last == "tall"));
+        // "slow": like the real one closing: its memory can't be read any more while Windows still calls it running
+        if (last == "slow") { uint was; Thread.Sleep(60); VirtualProtect((IntPtr)m, (IntPtr)(P * H + 4096), 1, out was); Thread.Sleep(900); }
     }
 }

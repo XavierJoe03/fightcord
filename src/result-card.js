@@ -216,7 +216,7 @@ function onClick(e) {
     if (!r || b.disabled) return;
     const what = b.dataset.rc;
     const label = (t) => { b.lastChild.textContent = t; };
-    if (what === 'replay') { try { window.open(r.replay, '_blank'); } catch (err) { /* blocked */ } }
+    if (what === 'replay') fc.app.openReplay(r.replay, [r.me || fc.app.me(), r.opp]);
     else if (what === 'review') { const sr = mod('set-review'); if (sr) sr.open(r.quark); }
     else if (what === 'copy') { label(fc.ui.copy(r.replay) ? T('Copied') : T('Copy failed')); setTimeout(() => label(T('Copy link')), 1500); }
     else if (what === 'save') {

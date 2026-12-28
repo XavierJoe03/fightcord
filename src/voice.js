@@ -46,19 +46,39 @@ function inv(a, m) {
     while (low > 1n) { const r = high / low; [lm, hm] = [hm - lm * r, lm]; [low, high] = [high - low * r, low]; }
     return mod(lm, m);
 }
-function add(p, q) {
+// Times a number, in Jacobian coordinates (x = X/Z^2, y = Y/Z^3): one division at the very end instead of one per
+// step. Signing and checking happen on the page's own thread, for every message: 38 ms each before 4.6, about 2 now.
+const F = (a) => { const r = a % P; return r >= 0n ? r : r + P; };
+function dbl(p) {
+    if (!p || !p[1]) return null;
+    const [X, Y, Z] = p, a = F(Y * Y), s = F(4n * X * a), m = F(3n * X * X), x = F(m * m - 2n * s);
+    return [x, F(m * (s - x) - 8n * a * a), F(2n * Y * Z)];
+}
+function addJ(p, q) {
     if (!p) return q;
     if (!q) return p;
-    if (p[0] === q[0] && p[1] !== q[1]) return null;
-    const l = p[0] === q[0] ? mod(3n * p[0] * p[0] * inv(2n * p[1], P)) : mod((q[1] - p[1]) * inv(q[0] - p[0], P));
-    const x = mod(l * l - p[0] - q[0]);
-    return [x, mod(l * (p[0] - x) - p[1])];
+    const zz = F(p[2] * p[2]), ww = F(q[2] * q[2]), u = F(p[0] * ww), h = F(q[0] * zz - u), s = F(p[1] * ww * q[2]), r = F(q[1] * zz * p[2] - s);
+    if (!h) return r ? null : dbl(p);
+    const hh = F(h * h), hhh = F(h * hh), v = F(u * hh), x = F(r * r - hhh - 2n * v);
+    return [x, F(r * (v - x) - s * hhh), F(h * p[2] * q[2])];
 }
-function mul(p, k) {
-    let r = null, a = p;
-    while (k > 0n) { if (k & 1n) r = add(r, a); a = add(a, a); k >>= 1n; }
-    return r;
+// 0 to 15 times a point
+const row = (p) => { const t = [null, [p[0], p[1], 1n]]; for (let i = 2; i < 16; i++) t.push(addJ(t[i - 1], t[1])); return t; };
+let gRow = null;
+// the sum of point x number, all in one go: [[point, number], ...] -> an affine point, null = none
+function sum(list) {
+    const l = list.filter(([p, k]) => p && k > 0n).map(([p, k]) => ({ t: p === G ? gRow || (gRow = row(G)) : row(p), k: k.toString(16) }));
+    const len = Math.max(0, ...l.map(x => x.k.length));
+    let r = null;
+    for (let i = len; i > 0; i--) {
+        if (r) r = dbl(dbl(dbl(dbl(r))));
+        for (const x of l) if (x.k.length >= i) r = addJ(r, x.t[parseInt(x.k[x.k.length - i], 16)]);
+    }
+    if (!r) return null;
+    const z = inv(r[2], P), zz = F(z * z);
+    return [F(r[0] * zz), F(r[1] * zz * z)];
 }
+const mul = (p, k) => sum([[p, k]]);
 const toBig = (b) => BigInt('0x' + (Buffer.from(b).toString('hex') || '0'));
 const to32 = (n) => Buffer.from(n.toString(16).padStart(64, '0'), 'hex');
 const sha = (...parts) => crypto.createHash('sha256').update(Buffer.concat(parts.map(p => Buffer.isBuffer(p) ? p : Buffer.from(p)))).digest();
@@ -119,7 +139,7 @@ function verify(msg, pk, sig) {
     const r = toBig(sig.slice(0, 32)), s = toBig(sig.slice(32));
     if (r >= P || s >= N) return false;
     const e = mod(toBig(tagged('BIP0340/challenge', sig.slice(0, 32), pk, msg)), N);
-    const R = add(mul(G, s), mul(Pt, N - e));
+    const R = sum([[G, s], [Pt, N - e]]);
     return !!R && R[1] % 2n === 0n && R[0] === r;
 }
 
@@ -134,6 +154,8 @@ function makeEvent(sk, kind, tags, content, at) {
 }
 function checkEvent(ev) {
     try {
+        // (Buffer.from(x, 'hex') stops at the first odd character: 'the key"><img' would count as the key)
+        if (!/^[0-9a-f]{64}$/.test(ev.pubkey) || !/^[0-9a-f]{128}$/.test(ev.sig)) return false;
         const id = sha(JSON.stringify([0, ev.pubkey, ev.created_at, ev.kind, ev.tags, ev.content]));
         return id.toString('hex') === ev.id && verify(id, Buffer.from(ev.pubkey, 'hex'), Buffer.from(ev.sig, 'hex'));
     } catch (e) { return false; }

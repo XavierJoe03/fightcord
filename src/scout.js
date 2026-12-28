@@ -327,7 +327,7 @@ function onCardClick(e, card, name) {
 
 const CSS = `
 .fc-pop.fcsc-pop { padding: 0; overflow-x: hidden; }
-.fc-pop.fcsc-pop:not(.fc-out) { animation: fcCardIn var(--fc-slow) var(--fc-spring) both; }
+.fc-pop.fcsc-pop:not(.fc-out) { animation: fcCardIn var(--fc-med) var(--fc-ease) both; }
 .fcsc { position: relative; width: 320px; }
 .fcsc-body { padding: 0 16px 16px; }
 .fcsc-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; vertical-align: 1px; background: #80848e; }

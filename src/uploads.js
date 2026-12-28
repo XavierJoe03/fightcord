@@ -537,6 +537,27 @@ async function go() {
     }
 }
 
+// 4.6: a file made in Fightcord (a clip) -> its link, by the same way as the tray's files
+function put(data, type, onProgress) {
+    const job = uploadRetry(data, type, onProgress, { onRetry: (n, host) => fc.log('upload: trying ' + host + ' again (' + n + ')') });
+    return { cancel: () => job.cancel(), promise: job.promise.then(got => {
+        if (got.host === 'uguu') fc.ui.toast(T('Sent through uguu.se: catbox.moe is down'), { icon: 'share', sub: T('This one disappears after 3 hours.') });
+        if (got.host === 'blossom') mirror(data, type, got).then(m => fc.log('upload: copy on ' + (m || 'no other server')));
+        return got.url;
+    }) };
+}
+// a link into the game's public chat, past whatever you were typing there. to: the chat box it was meant for (an upload
+// takes a while, and you can be in another channel by then: false, and nothing is sent)
+function post(link, to) {
+    const el = fc.app.chatInput();
+    if (!el || (to && to !== el)) return false;
+    const was = el.value;
+    fc.app.setChatText('');
+    send(el, link);
+    if (was) setTimeout(() => { if (el.isConnected && !el.value && fc.app.chatInput() === el) fc.app.setChatText(was); }, 300);
+    return true;
+}
+
 // the link into the chat box, then Enter (the same way chat macros send)
 function send(input, link) {
     const el = input && input.isConnected ? input : fc.app.chatInput();
@@ -1007,6 +1028,8 @@ const api = {
     isFav: (link) => !!cfg && isFav(link),
     toggleFav: (item) => toggleFav(item),
     favorites: () => (cfg ? cfg.favorites.slice() : []),
+    put: (data, type, onProgress) => put(data, type, onProgress),
+    post: (link) => post(link),
     openPicker: (btn, input, type) => openPicker(btn, input, type),
     pick: (input) => pick(input),
     searchGifs: (q, get) => searchGifs(q, get),

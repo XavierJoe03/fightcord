@@ -3,7 +3,7 @@
 'use strict';
 const { spawn, execFileSync } = require('child_process'), path = require('path'), http = require('http'), fs = require('fs'), os = require('os');
 const arg = (k) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : null; };
-const Q = '1790000000001-4242', tmp = path.resolve(arg('tmp')), kids = [], D = require('../../emu-dock.js'), { receiver } = require('../../emu-picture.js');
+const Q = '1790000000001-4242', tmp = path.resolve(arg('tmp')), kids = [], D = require(arg('dock') || '../../emu-dock.js'), { receiver } = require('../../emu-picture.js');
 const run = (exe, a, o) => { const c = spawn(exe, a, Object.assign({ stdio: ['pipe', 'pipe', 'pipe'] }, o)); kids.push(c); c.got = []; let b = ''; c.err = ''; c.stdout.on('data', d => { b += d; let i; while ((i = b.indexOf('\n')) >= 0) { const l = b.slice(0, i).trim(); b = b.slice(i + 1); if (l) c.got.push(l); } }); c.stderr.on('data', d => { c.err += d; }); return c; };
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const until = async (f, ms, what) => { const t = Date.now(); while (Date.now() - t < (ms || 12000)) { const v = f(); if (v) return v; await sleep(20); } throw new Error('waited for ' + what); };
@@ -35,13 +35,34 @@ public static void Go() { SetThreadDpiAwarenessContext((IntPtr)(-4)); string l; 
   const ask = (e, r, st) => `draw ${r.rx.pipe} ${st || stamp} ${image} ${e.at} ${e.shape}`;
   let v; const out = (v) => v.x + v.w <= v.left || v.x >= v.right;
 
+  // --busy: a page that's stuck most of the time still gives a clip with every picture. About 20 s
+  if (process.argv.includes('--busy')) {
+    const e = await emu(), d = helper(), r = rec(), f = path.join(tmp, 'busy' + Date.now() + '.fcmclip'); d.say('show 0'); d.say(ask(e, r)); d.say('hole 40 50 640 480'); await until(() => r.n, 15000, 'the first picture'); d.say('clip 1');
+    const t0 = Date.now(); r.n = 0; while (Date.now() - t0 < 10000) { const x = Date.now(); while (Date.now() - x < 140); await new Promise(ok => setImmediate(ok)); }
+    d.say('save ' + Buffer.from(f).toString('base64')); await until(() => d.got.some(l => /"clip":/.test(l)), 8000, 'the clip'); const h2 = Buffer.alloc(16), fd = fs.openSync(f, 'r'); fs.readSync(fd, h2, 0, 16, 0); fs.closeSync(fd);
+    const ms = +d.got.find(l => /"clip":/.test(l)).match(/"clip":(\d+)/)[1], fps = h2.readInt32LE(12) / ms * 1000; check('a busy page: the clip keeps every picture', fps > 57, { fps: +fps.toFixed(1), ms, page: +(r.n / 10).toFixed(1), torn: r.torn }); fs.unlinkSync(f);
+    kids.forEach(k => k.kill()); process.exit(bad ? 1 : 0);
+  }
+  // --shut: a replay that is over: the emulator is closed from here, nobody sees its window, and a clip can still be made. About 20 s
+  if (process.argv.includes('--shut')) {
+    const e = await emu('slow'), d = helper(), r = rec(), f = path.join(tmp, 'shut' + Date.now() + '.fcmclip'); let ended = false; e.on('exit', () => { ended = true; });
+    d.say('show 0'); d.say(ask(e, r)); d.say('hole 40 50 640 480'); await until(() => r.n, 15000, 'the first picture'); d.say('clip 1'); await sleep(4000);
+    d.stdout.on('data', (x) => { if (/"pics":0/.test(x)) d.say('nodraw'); });          // (what the room does when there's no picture to be had)
+    d.say('shut'); await until(() => d.got.some(l => /"st":"gone"/.test(l)), 8000, 'gone'); const g = d.got.find(l => /"st":"gone"/.test(l));
+    await until(() => ended, 5000, 'the emulator closing'); check('the emulator closes, and the room hears about it once', d.got.filter(l => /"st":"gone"/.test(l)).length === 1, g); check('what was kept is still there', /"past":1/.test(g)); check('closing is no "no picture"', !d.has('"pics":0'), d.got.filter(l => /"pics":0/.test(l)));
+    d.say('save ' + Buffer.from(f).toString('base64')); await until(() => d.got.some(l => /"clip":/.test(l)), 8000, 'the clip'); const ms = +d.got.find(l => /"clip":/.test(l)).match(/"clip":(\d+)/)[1]; check('a clip after it closed', ms > 3000 && fs.existsSync(f), { ms }); if (fs.existsSync(f)) fs.unlinkSync(f);
+    await sleep(3500); check('and not later either', !d.has('"pics":0'));
+    check('no errors', !d.got.some(l => /"err"/.test(l)), d.got.filter(l => /"err"/.test(l)));
+    kids.forEach(k => k.kill()); process.exit(bad ? 1 : 0);
+  }
   const all = [], only = process.argv.includes('--start');         // --start: just the opening, about 15 s
   if (!only) {
   const e = await emu(), d = helper(), r = rec();
   d.say('show 0'); d.say(ask(e, r)); d.say('hole 40 50 640 480');
   await until(() => r.n, 15000, 'the first picture'); check('pictures come in', d.has('"pics":1'), { w: r.w, h: r.h });
   await sleep(700); const n0 = r.n, t0 = Date.now(); await sleep(5000); const rate = (r.n - n0) / (Date.now() - t0) * 1000;
-  check('about 60 a second', rate > 57.5 && rate < 61, { rate: +rate.toFixed(1) }); check('none half-drawn', r.torn === 0, { of: r.n });
+  check('about 60 a second', rate > 57.5 && rate < 61, { rate: +rate.toFixed(1) }); if (process.argv.includes('--torn')) { await sleep(5000); console.log('torn', r.torn, 'of', r.n, 'rate', rate.toFixed(1)); kids.forEach(k => k.kill()); process.exit(0); }       // --torn: only that, 15 s
+  check('none half-drawn', r.torn === 0, { of: r.n, torn: r.torn });
   v = await look(e.win); check('its window is off every screen, no icon', out(v) && v.tool === 1 && !v.border, { x: v.x, w: v.w, left: v.left });
   d.say('see 0'); await sleep(300); const n1 = r.n; await sleep(700); check('nobody looking: no pictures', r.n - n1 <= 1, { came: r.n - n1 });
   d.say('see 1'); await sleep(500); check('and again when someone does', r.n > n1 + 15);
@@ -57,6 +78,13 @@ public static void Go() { SetThreadDpiAwarenessContext((IntPtr)(-4)); string l; 
   const d3 = helper(), r3 = rec(); d3.say('show 0'); d3.say(ask(e, r3)); d3.say('hole 40 50 640 480'); await until(() => r3.n > 5, 12000, 'pictures'); await sleep(500); d3.say('close');
   await until(() => e.got.find(l => l[0] === 'C'), 8000, 'closing'); const c = e.got.find(l => l[0] === 'C').split(' ').map(Number); check('Leave closes it from its own place, out of sight', c[1] === v.x && c[3] === v.w && c[5] === 1, c.slice(1));
   await until(() => e.exitCode !== null, 5000, 'the end');
+  // a clip (4.6): kept while it draws, also right after the emulator closed; nothing kept when nobody asked
+  { const { make } = require('../../emu-clip.js'), e4 = await emu(), d7 = helper(), r8 = rec(), f = (n) => path.join(tmp, n + Date.now() + '.fcclip'), save = async (to) => { const n = d7.got.length; d7.say('save ' + Buffer.from(to).toString('base64')); return JSON.parse(await until(() => d7.got.slice(n).find(l => l.includes('"clip"')), 9000, 'the clip')).clip; };
+    d7.say('show 0'); d7.say(ask(e4, r8)); d7.say('hole 40 50 640 480'); await until(() => r8.n > 5, 15000, 'pictures'); check('no clip when it is off', await save(f('no')) === 0);
+    d7.say('clip 1'); await sleep(3000); const n8 = r8.n; await sleep(3000); const rate8 = (r8.n - n8) / 3; check('as many pictures while it keeps them', rate8 > 57, { rate: +rate8.toFixed(1) });
+    const a = f('é live'), ms = await save(a); check('the last seconds are kept', ms > 5000 && ms < 8500, { ms }); const m = await make({ from: a, to: a + '.mp4' }).catch(x => ({ err: x.message })); check('and make a video, silent like the stand-in', m.ms > 5000 && m.sound === 0, m);
+    r8.rx.close; e4.kill(); await until(() => d7.has('"st":"gone"'), 8000, 'the end'); check('the emulator closed: still there', d7.has('"past":1')); await sleep(1500); const ms2 = await save(f('past')); check('and still a clip', ms2 >= ms, { ms: ms2 });
+    d7.say('release'); await until(() => d7.exitCode !== null, 5000, 'letting go'); all.push(d7); fs.readdirSync(tmp).filter(x => /fcclip/.test(x)).forEach(x => fs.unlinkSync(path.join(tmp, x))); }
   // what can't be drawn says so
   const e2 = await emu('tall'), d4 = helper(), r4 = rec(); d4.say('show 0'); d4.say(ask(e2, r4)); d4.say('hole 40 50 640 480'); await until(() => d4.has('"pics":0'), 12000, 'an answer'); check('a game for a standing screen: its window instead', d4.has('"why":"tall"'), d4.got.filter(l => l.includes('pics')));
   const r5 = rec(); d4.say(ask(e2, r5, stamp + 1)); await until(() => d4.has('"why":"exe"'), 5000, 'an answer'); check('another emulator version: its window instead', true); d4.say('close'); await until(() => e2.exitCode !== null, 8000, 'closing');

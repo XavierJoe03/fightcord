@@ -875,16 +875,16 @@ ${OE}.fc-still:not(#oe-a):not(#oe-b) *, ${OE}.fc-still:not(#oe-a):not(#oe-b) *::
 `;
 // (written as they are: important() would put !important inside @keyframes, where it isn't allowed)
 const OE_KEYFRAMES = `
-@keyframes oeBarIn { from { background-size: 0% 100%; } to { background-size: 100% 100%; } }
-@keyframes oeNudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(3px); } }
-@keyframes oeShine { 0% { background-position: 100% 0; } 22%, 100% { background-position: 0% 0; } }
-@keyframes oeGlint { 0% { background-position: -200px 0; } 40%, 100% { background-position: calc(100% + 200px) 0; } }
-@keyframes oeHeroIn { from { opacity: 0; transform: translateX(60px); } to { opacity: .2; transform: none; } }
-@keyframes oeWipe { from { clip-path: inset(0 100% 0 0); transform: translateX(-14px); } to { clip-path: inset(0 0 0 0); transform: none; } }
-@keyframes oeCornerA { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(2px, -2px); } }
-@keyframes oeCornerB { 0%, 100% { transform: rotate(180deg) translate(0, 0); } 50% { transform: rotate(180deg) translate(2px, -2px); } }
-@keyframes oeSlam { from { opacity: 0; transform: scale(1.07); filter: brightness(1.8); } 60% { opacity: 1; filter: brightness(1.15); } to { opacity: 1; transform: none; filter: none; } }
-@keyframes oeToastIn { from { opacity: 0; transform: translateX(40px); clip-path: inset(0 0 0 100%); } to { opacity: 1; transform: none; clip-path: inset(0 0 0 0); } }
+@keyframes oeBarIn { from { background-size: calc(100% - 100% * var(--fc-move, 1)) 100%; } to { background-size: 100% 100%; } }
+@keyframes oeNudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(calc(3px * var(--fc-move, 1))); } }
+@keyframes oeShine { 0% { background-position: calc(100% * var(--fc-move, 1)) 0; } 22%, 100% { background-position: 0% 0; } }
+@keyframes oeGlint { 0% { background-position: -200px 0; } 40%, 100% { background-position: calc(-200px + (100% + 400px) * var(--fc-move, 1)) 0; } }
+@keyframes oeHeroIn { from { opacity: 0; transform: translateX(calc(60px * var(--fc-move, 1))); } to { opacity: .2; transform: none; } }
+@keyframes oeWipe { from { clip-path: inset(0 calc(100% * var(--fc-move, 1)) 0 0); transform: translateX(calc(-14px * var(--fc-move, 1))); } to { clip-path: inset(0 0 0 0); transform: none; } }
+@keyframes oeCornerA { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(calc(2px * var(--fc-move, 1)), calc(-2px * var(--fc-move, 1))); } }
+@keyframes oeCornerB { 0%, 100% { transform: rotate(180deg) translate(0, 0); } 50% { transform: rotate(180deg) translate(calc(2px * var(--fc-move, 1)), calc(-2px * var(--fc-move, 1))); } }
+@keyframes oeSlam { from { opacity: 0; transform: scale(calc(1 + .07 * var(--fc-move, 1))); filter: brightness(1.8); } 60% { opacity: 1; filter: brightness(1.15); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes oeToastIn { from { opacity: 0; transform: translateX(calc(40px * var(--fc-move, 1))); clip-path: inset(0 0 0 calc(100% * var(--fc-move, 1))); } to { opacity: 1; transform: none; clip-path: inset(0 0 0 0); } }
 @keyframes oeGlow { from { opacity: 0; } to { opacity: 1; } }
 `;
 

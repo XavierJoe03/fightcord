@@ -474,7 +474,7 @@ function runTasks() {
     const hidden = hasDom() && document.hidden;
     let match = null;
     tasks.forEach(job => {
-        if (t < job.due || job.owner.dead) return;
+        if ((t < job.due && job.due - t <= job.ms) || job.owner.dead) return;               // (further off than that: the PC's clock was set back)
         if (hidden && !job.whileHidden) return;
         if (job.pauseInMatch) {
             if (match === null) match = app.inMatch();
@@ -507,7 +507,7 @@ function tickFor(owner) {
 // right away, before the browser paints (for restyling something the moment it appears --
 // keep those cheap). Watchers must be idempotent: "add X if it's missing".
 const watchers = new Set();
-let mo = null, moTimer = 0, moRuns = 0;
+let mo = null, moTimer = 0, moRuns = 0, heldTimer = 0;
 
 // 4.5: opts.within: only when something changed inside such an element, or you switched channels (for the watchers
 // that go through every player in the list: most changes on the page are somewhere else)
@@ -518,18 +518,37 @@ const touches = (r, sel) => {
     for (let i = 0; i < r.addedNodes.length; i++) { const n = r.addedNodes[i]; if (n.nodeType === 1 && (n.matches(sel) || n.querySelector(sel))) return true; }
     return false;
 };
+// 4.6: a page of ours (stats, a room ...) lies over the whole channel
+const covered = () => hasDom() && !!document.querySelector('.fc-page');
+
+// 4.6: opts.every (ms): at most once in that time, and opts.inView: not while one of our pages covers the channel. What
+// changed in the meantime isn't lost: it runs as soon as it may. (Both with opts.within: for the jobs over every player.)
+// -> 0: run it now, > 0: wait this many ms, -1: until the page closes
+function heldFor(w, t, cover) {
+    if (w.inView && cover()) return -1;
+    return w.every ? Math.min(w.every, Math.max(0, w.last + w.every - t)) : 0;            // (never longer: the PC's clock can be set back)
+}
 const markWithin = (recs) => watchers.forEach(w => { if (w.within && !w.hit && recs.some(r => touches(r, w.within))) w.hit = true; });
 
 function flushWatchers(sync) {
     if (!sync) { moTimer = 0; moRuns++; }
     const ch = sync ? withinIn : app.activeChannelId(), moved = ch !== withinIn;
     withinIn = ch;
+    const t = now();
+    let next = 0, cov = null;
+    const cover = () => { if (cov === null) cov = covered(); return cov; };
     watchers.forEach(w => {
         if (w.owner.dead || !!w.sync !== !!sync) return;
-        if (w.within) { if (!w.hit && !moved) return; w.hit = false; }
+        if (w.within) {
+            if (!w.hit && !moved) return;
+            const wait = moved ? 0 : heldFor(w, t, cover);
+            if (wait) { if (wait > 0) next = next ? Math.min(next, wait) : wait; return; }
+            w.hit = false; w.last = t;
+        }
         if (w.selector && !document.querySelector(w.selector)) return;
         w.fn();
     });
+    if (next && !sync) { clearTimeout(heldTimer); heldTimer = setTimeout(() => { if (!moTimer) flushWatchers(); }, next); }      // (its own timer: the others don't wait along)
 }
 let syncWatchers = 0;
 
@@ -556,7 +575,7 @@ function ensureObserver() {
 
 function watchFor(owner) {
     return function watch(fn, opts) {
-        const w = { fn: guard(owner, fn, 'watcher'), selector: (opts && opts.selector) || '', sync: !!(opts && opts.sync), within: (opts && opts.within) || '', hit: false, owner };
+        const w = { fn: guard(owner, fn, 'watcher'), selector: (opts && opts.selector) || '', sync: !!(opts && opts.sync), within: (opts && opts.within) || '', every: (opts && +opts.every) || 0, inView: !!(opts && opts.inView), last: 0, hit: false, owner };
         watchers.add(w);
         if (w.sync) syncWatchers++;
         ensureObserver();
@@ -883,6 +902,12 @@ const app = {
         const r = modules.get('watch-room');
         try { if (r && r.take && r.take(u)) return; } catch (e) { LOG.warn('live room', e); }
         app.launch(u);
+    },
+    // Watch a replay (https://replay.fightcade.com/...): in a room too (4.6), else through Fightcade's page, as always. who: [name, name]
+    openReplay(url, who) {
+        const r = modules.get('watch-room');
+        try { if (r && r.take && r.take(url, who)) return; } catch (e) { LOG.warn('replay room', e); }
+        try { window.open(url, '_blank'); } catch (e) { LOG.warn('open failed', e); }
     },
     // hand a link to Fightcade itself (the harness swaps in a spy)
     launch(u) { try { (window.__fcdOpenUri || ((x) => window.location.assign(x)))(u); } catch (e) { LOG.warn('open failed', e); } },
@@ -1891,10 +1916,10 @@ const emu = {
 
 const ICONS = {
     home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
-    pad: '<rect x="2" y="6" width="20" height="12" rx="6"/><path d="M6.5 12h4M8.5 10v4"/><circle cx="15.5" cy="11" r=".6"/><circle cx="18" cy="13.5" r=".6"/>',
+    pad: '<path d="M8 6h8a6 6 0 0 1 6 6a6 6 0 0 1 -6 6h-8a6 6 0 0 1 -6 -6a6 6 0 0 1 6 -6z"/><path d="M6.5 12h4M8.5 10v4"/><circle cx="15.5" cy="11" r=".6"/><circle cx="18" cy="13.5" r=".6"/>',
     star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
     chart: '<path d="M3 21h18M6 17v-5M11 17V6M16 17v-8M20.5 17v-3"/>',
-    poll: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h4M7 12h10M7 15h7"/>',
+    poll: '<path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2z"/><path d="M7 9h4M7 12h10M7 15h7"/>',
     bracket: '<path d="M4 5h6v14H4M10 12h10"/>',
     trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
     sword: '<path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/>',
@@ -1912,7 +1937,7 @@ const ICONS = {
     eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     eyeOff: '<path d="M9.9 9.9a3 3 0 1 0 4.2 4.2"/><path d="M10.7 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a13 13 0 0 1-1.7 2.7"/><path d="M6.6 6.6A13.5 13.5 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M2 2l20 20"/>',
     play: '<path d="M7 4v16l13-8z"/>',
-    pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
+    pause: '<path d="M7 4h2a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1v-14a1 1 0 0 1 1 -1z"/><path d="M15 4h2a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1v-14a1 1 0 0 1 1 -1z"/>',
     trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 13v4M8 21h8M9 17h6v4H9z"/>',
     target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
     flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
@@ -1923,7 +1948,7 @@ const ICONS = {
     plus: '<path d="M12 5v14M5 12h14"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
-    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V5a1 1 0 0 1 1-1h11"/>',
+    copy: '<path d="M10 8h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2z"/><path d="M4 16V5a1 1 0 0 1 1-1h11"/>',
     download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
     share: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
@@ -1942,38 +1967,38 @@ const ICONS = {
     more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
     refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
     shield: '<path d="M12 3l8 3v6c0 4.5-3.5 8-8 9-4.5-1-8-4.5-8-9V6z"/>',
-    bug: '<rect x="7" y="8" width="10" height="12" rx="5"/><path d="M12 8v12M7 13H3M21 13h-4M8 9 5 6M16 9l3-3M7 18l-3 2M17 18l3 2M9 5a3 3 0 0 1 6 0"/>',
+    bug: '<path d="M12 8a5 5 0 0 1 5 5v2a5 5 0 0 1 -5 5a5 5 0 0 1 -5 -5v-2a5 5 0 0 1 5 -5z"/><path d="M12 8v12M7 13H3M21 13h-4M8 9 5 6M16 9l3-3M7 18l-3 2M17 18l3 2M9 5a3 3 0 0 1 6 0"/>',
     // from Lucide (ISC license): swords, wifi, ban, log-out, handshake, pin, crown, reply, calendar, image
     swords: '<path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M14.5 6.5 18 3h3v3l-3.5 3.5M5 14l4 4M7 17l-3 3M3 19l2 2"/>',
     wifi: '<path d="M12 20h.01M2 8.82a15 15 0 0 1 20 0M5 12.86a10 10 0 0 1 14 0M8.5 16.43a5 5 0 0 1 7 0"/>',
     ban: '<circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/>',
     logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
-    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/>',
-    headset: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="7" rx="2"/><rect x="16.5" y="14" width="4.5" height="7" rx="2"/>',
+    mic: '<path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3v-5a3 3 0 0 1 3 -3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/>',
+    headset: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><path d="M5 14h0.5a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-0.5a2 2 0 0 1 -2 -2v-3a2 2 0 0 1 2 -2z"/><path d="M18.5 14h0.5a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-0.5a2 2 0 0 1 -2 -2v-3a2 2 0 0 1 2 -2z"/>',
     help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.7.3-1.2.9-1.2 1.7v.4M12 17.4h.01"/>',
     handshake: '<path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3M3 4h8"/>',
     live: '<circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="9"/>',
     at: '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>',
     smile: '<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9.5h.01M15 9.5h.01"/>',
-    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>',
+    lock: '<path d="M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2z"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>',
     hash: '<path d="M5 9h14M5 15h14M10.5 4 8.5 20M15.5 4l-2 16"/>',
     speaker: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>',
     pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
     crown: '<path d="M11.56 3.27a.5.5 0 0 1 .88 0l2.95 5.6a1 1 0 0 0 1.52.3l4.27-3.67a.5.5 0 0 1 .8.52l-2.83 10.25a1 1 0 0 1-.96.73H5.81a1 1 0 0 1-.96-.73L2.02 6.02a.5.5 0 0 1 .8-.52l4.27 3.67a1 1 0 0 0 1.52-.3z"/><path d="M5 21h14"/>',
     reply: '<path d="M20 18v-2a4 4 0 0 0-4-4H4"/><path d="m9 17-5-5 5-5"/>',
-    calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
-    image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+    calendar: '<path d="M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+    image: '<path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
     // 3.8: calls with video, forwarding, stickers
-    video: '<path d="m16 13 5.2 3.5a.5.5 0 0 0 .8-.4V7.9a.5.5 0 0 0-.8-.4L16 11"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
+    video: '<path d="m16 13 5.2 3.5a.5.5 0 0 0 .8-.4V7.9a.5.5 0 0 0-.8-.4L16 11"/><path d="M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2z"/>',
     videoOff: '<path d="M10.7 6H14a2 2 0 0 1 2 2v3.3l1 1L22 7v10M16 16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2M2 2l20 20"/>',
-    screen: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+    screen: '<path d="M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2z"/><path d="M8 21h8M12 17v4"/>',
     forward: '<path d="m15 17 5-5-5-5"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/>',
     sticker: '<path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9.5L21 14.5V5a2 2 0 0 0-2-2z"/><path d="M14 21v-4a3 3 0 0 1 3-3h4M8 13h.01M16 9h.01M10 16s.8 1 2 1"/>',
     expand: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
     bellOff: '<path d="M8.7 3.9A6 6 0 0 1 18 9v5M18 18H4l2-2v-5a6 6 0 0 1 .3-1.8M10 20a2 2 0 0 0 4 0M2 2l20 20"/>',
     unread: '<path d="M22 12a10 10 0 1 1-6-9.2"/><circle cx="19" cy="5" r="3"/>',
     sparkle: '<path d="M9.94 14.06 4 12l5.94-2.06L12 4l2.06 5.94L20 12l-5.94 2.06L12 20z"/><path d="M19 3v4M17 5h4M5 17v3M3.5 18.5h3"/>',
-    wrapped: '<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 13h18M12 8c-2-4-6-4-6-1.5S10 8 12 8zM12 8c2-4 6-4 6-1.5S14 8 12 8z"/>'
+    wrapped: '<path d="M5 8h14a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2z"/><path d="M12 8v13M3 13h18M12 8c-2-4-6-4-6-1.5S10 8 12 8zM12 8c2-4 6-4 6-1.5S14 8 12 8z"/>'
 };
 
 // an icon as a CSS url(): a mask (black) or a picture in one colour, for ::before / ::after and backgrounds
@@ -2023,6 +2048,8 @@ const STYLE = `
   --fc-z-page: 20; --fc-z-modal: 1000; --fc-z-float: 100000; --fc-z-pop: 100001; --fc-z-stack: 100002; --fc-z-toast: 100004; --fc-z-top: 2147483000;
   --fc-fast: .12s; --fc-med: .2s; --fc-slow: .35s; --fc-ease: cubic-bezier(.2,.8,.2,1);
   --fc-spring: cubic-bezier(.3,1.45,.5,1); --fc-out: 150ms; --fc-move: 1;
+  /* 4.6: things that part or travel across the screen; and the hard landing of a score or a stamp */
+  --fc-ease-io: cubic-bezier(.77,0,.175,1); --fc-punch: cubic-bezier(.3,1.6,.5,1);
   --fc-font: var(--dc-font, 'gg sans', 'Noto Sans', 'Segoe UI', sans-serif);
 }
 html.fc-still *, html.fc-still *::before, html.fc-still *::after { animation-duration: 0s !important; animation-delay: 0s !important; transition-duration: 0s !important; }
@@ -2039,7 +2066,7 @@ html.fc-subtle { --fc-fast: .08s; --fc-med: .12s; --fc-slow: .18s; --fc-move: 0;
 .fc-mask.fc-out, .fc-page.fc-out { animation: fcFadeOut var(--fc-out) ease both !important; pointer-events: none; }
 /* player cards (3.2): spring in, fade out */
 @keyframes fcCardIn { from { opacity: 0; transform: translateY(calc(6px * var(--fc-move, 1))) scale(calc(1 - .05 * var(--fc-move, 1))); } to { opacity: 1; transform: none; } }
-.fc-cardpop { animation: fcCardIn var(--fc-slow) var(--fc-spring) both; }
+.fc-cardpop { animation: fcCardIn var(--fc-med) var(--fc-ease) both; }
 .fc-cardpop.fc-out { animation: fcOut var(--fc-out) ease both !important; pointer-events: none; }
 /* buttons give a little when pressed */
 .fc-btn { transition: background-color var(--fc-fast) ease, box-shadow var(--fc-fast) ease, transform var(--fc-fast) var(--fc-ease), filter var(--fc-fast) ease; }
@@ -2052,24 +2079,25 @@ html.fc-subtle { --fc-fast: .08s; --fc-med: .12s; --fc-slow: .18s; --fc-move: 0;
 #fcCeleb.out { opacity: 0; transition: opacity var(--fc-slow) ease; }
 #fcCeleb .glow { position: absolute; width: 70vmin; height: 70vmin; border-radius: 50%; background: radial-gradient(circle, var(--c), transparent 65%); opacity: .35;
     animation: fcCelebPulse 1.6s ease-in-out infinite alternate; }
-@keyframes fcCelebPulse { to { transform: scale(1.15); opacity: .55; } }
+@keyframes fcCelebPulse { to { transform: scale(calc(1 + .15 * var(--fc-move, 1))); opacity: .55; } }
 #fcCeleb .big { position: relative; max-width: 90vw; font-size: var(--big, 14vmin); line-height: 1.05; font-weight: 900; font-style: italic; color: #fff; letter-spacing: -.02em;
     text-shadow: 0 0 4vmin rgba(79,99,240,.8), 0 1vmin 0 #2b2f8a; animation: fcCelebPunch .6s .1s cubic-bezier(.2,1.7,.4,1) both; }
-@keyframes fcCelebPunch { from { opacity: 0; transform: scale(.2); } to { opacity: 1; transform: none; } }
+@keyframes fcCelebPunch { from { opacity: 0; transform: scale(calc(1 - .8 * var(--fc-move, 1))); } to { opacity: 1; transform: none; } }
 #fcCeleb .mid { position: relative; margin-top: 3vmin; animation: fcRise .5s .5s both; }
 #fcCeleb .sub { position: relative; max-width: 80vw; margin-top: 3vmin; font-size: 2.6vmin; font-weight: 700; letter-spacing: .3em; text-transform: uppercase; color: rgba(255,255,255,.75);
     animation: fcRise .5s .7s both; }
 #fcCeleb .note { position: relative; max-width: 70vw; margin-top: 2vmin; font-size: 1.9vmin; color: rgba(255,255,255,.55); animation: fcRise .5s .9s both; }
 #fcCeleb .hint { position: absolute; right: 2.4vmin; bottom: 2vmin; font-size: 1.6vmin; color: rgba(255,255,255,.35); }
 #fcCeleb .bit { position: absolute; left: 50%; top: 45%; width: 1.6vmin; height: 1.6vmin; border-radius: .3vmin; animation: fcCelebBurst 1.8s cubic-bezier(.1,.8,.3,1) both; }
+html.fc-subtle #fcCeleb .bit { display: none; }
 @keyframes fcCelebBurst { from { transform: translate(0,0) rotate(0); opacity: 1; } to { transform: translate(var(--x), var(--y)) rotate(var(--r)); opacity: 0; } }
 /* 3.9: the small one, top-right under the header (clear of the message box) */
 #fcCelebS { position: fixed; right: 24px; top: 72px; z-index: var(--fc-z-top); pointer-events: none; font-family: var(--fc-font); transition: opacity var(--fc-slow), transform var(--fc-slow); }
-#fcCelebS.out { opacity: 0; transform: translateY(-12px); }
+#fcCelebS.out { opacity: 0; transform: translateY(calc(-12px * var(--fc-move, 1))); }
 #fcCelebS .card { position: relative; display: flex; align-items: center; min-width: 240px; max-width: 360px; padding: 14px 18px 14px 14px; border-radius: 14px; pointer-events: auto; cursor: pointer;
     background: linear-gradient(135deg, #2a1d4a, #121428); color: #fff; box-shadow: 0 12px 40px var(--fc-scrim-3), 0 0 0 1px var(--fc-tint-3), 0 0 28px -4px var(--c);
     animation: fcCelebSIn .55s cubic-bezier(.2,1.5,.4,1) both; }
-@keyframes fcCelebSIn { from { opacity: 0; transform: translateY(-24px) scale(calc(1 - .3 * var(--fc-move))); } }
+@keyframes fcCelebSIn { from { opacity: 0; transform: translateY(calc(-24px * var(--fc-move, 1))) scale(calc(1 - .3 * var(--fc-move, 1))); } }
 #fcCelebS .ic { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-right: 12px; border-radius: 50%;
     background: var(--c); box-shadow: 0 0 16px var(--c); animation: fcCelebPunch .5s .15s cubic-bezier(.2,1.7,.4,1) both; }
 #fcCelebS .ic .fc-ic { width: 24px; height: 24px; color: #fff; }
@@ -2162,7 +2190,7 @@ html.fc-keys .fc-btn:focus, html.fc-keys .fc-select:focus, html.fc-keys [data-fc
 .fc-tab.on { color: var(--fc-head); }
 .fc-tab.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: var(--fc-accent);
     animation: fcTabIn var(--fc-med) var(--fc-ease) both; }
-@keyframes fcTabIn { from { transform: scaleX(.3); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fcTabIn { from { transform: scaleX(calc(1 - .7 * var(--fc-move, 1))); opacity: 0; } to { transform: none; opacity: 1; } }
 .fc-tab .n { margin-left: 6px; font-size: var(--fc-fs-sm); color: var(--fc-faint); }
 
 .fc-switch-in { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
@@ -2229,11 +2257,12 @@ label.fc-field { cursor: pointer; }
 .fc-pop { position: fixed; z-index: var(--fc-z-pop); min-width: 180px; max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); overflow: auto;
   padding: 8px; border-radius: var(--fc-r3); background: var(--fc-s0); color: var(--fc-text); box-shadow: var(--fc-elev-2);
   font: var(--fc-fs-md)/1.4 var(--fc-font); animation: fcPop var(--fc-fast) var(--fc-ease) both; box-sizing: border-box; }
-.fc-pop.fc-pop-card:not(.fc-out) { animation: fcCardIn var(--fc-slow) var(--fc-spring) both; }
+.fc-pop.fc-pop-card:not(.fc-out) { animation: fcCardIn var(--fc-med) var(--fc-ease) both; }
 .fc-menu-item { display: flex; align-items: center; padding: 7px 8px; border-radius: 6px; cursor: pointer; color: var(--fc-text); }
-.fc-menu-item:hover { background: var(--fc-s4); color: var(--fc-head); }
+.fc-menu-item:hover, html.fc-keys .fc-menu-item:focus { background: var(--fc-s4); color: var(--fc-head); }
 .fc-menu-item.danger { color: var(--fc-danger); }
-.fc-menu-item.danger:hover { background: var(--fc-danger); color: #fff; }
+.fc-menu-item.danger:hover, html.fc-keys .fc-menu-item.danger:focus { background: var(--fc-danger); color: #fff; }
+.fc-menu-item:focus { outline: none; }
 .fc-menu-item > .fc-ic { width: 16px; height: 16px; margin-right: 8px; }
 .fc-menu-sep { height: 1px; margin: 4px 6px; background: var(--fc-divider); }
 
@@ -2249,7 +2278,7 @@ label.fc-field { cursor: pointer; }
 .fc-modal-f > .fc-btn + .fc-btn { margin-left: 8px; }
 
 .fc-page { position: fixed; top: 0; bottom: 0; right: 0; left: var(--fcd-left, 72px); z-index: var(--fc-z-page); display: flex; flex-direction: column;
-  background: var(--fc-s3); color: var(--fc-text); font: var(--fc-fs-md)/1.45 var(--fc-font); animation: fcPageIn var(--fc-slow) var(--fc-ease) both; }
+  background: var(--fc-s3); color: var(--fc-text); font: var(--fc-fs-md)/1.45 var(--fc-font); animation: fcPageIn var(--fc-med) var(--fc-ease) both; }
 @keyframes fcPageIn { from { opacity: 0; transform: translateY(calc(10px * var(--fc-move, 1))); } to { opacity: 1; transform: none; } }
 .fc-enter { animation: fcRise var(--fc-med) var(--fc-ease) both; }
 .fc-skel i { display: block; margin-bottom: 6px; border-radius: var(--fc-r2); background: linear-gradient(90deg, rgba(255,255,255,.03), var(--fc-tint-3), rgba(255,255,255,.03));
@@ -2270,7 +2299,9 @@ html.fcd-browse .fc-page { left: calc(var(--fcd-left, 72px) + 232px); }
 .fc-toast { pointer-events: auto; width: 340px; max-width: calc(100vw - 48px); margin-top: 8px; padding: 12px 14px; box-sizing: border-box;
   border-radius: var(--fc-r2); border-left: 3px solid var(--c, var(--fc-accent)); background: var(--fc-s0); color: var(--fc-text);
   box-shadow: var(--fc-elev-2); font: var(--fc-fs-md)/1.4 var(--fc-font); animation: fcSlide var(--fc-med) var(--fc-ease) both; cursor: pointer; }
-.fc-toast.out { opacity: 0; transform: translateX(24px); transition: opacity var(--fc-med), transform var(--fc-med); }
+/* (an animation: the opening one holds on to opacity and transform, so a transition here never showed) */
+.fc-toast.out { animation: fcToastOut var(--fc-out) ease both; pointer-events: none; }
+@keyframes fcToastOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(calc(24px * var(--fc-move, 1))); } }
 .fc-toast.success { --c: var(--fc-success); }
 .fc-toast.danger { --c: var(--fc-danger); }
 .fc-toast.warning { --c: var(--fc-warning); }
@@ -2502,6 +2533,21 @@ function animateOut(el, done) {
     setTimeout(fin, OUT_MS);
 }
 
+// may things move? (Animations: Full. Subtle fades only, Off does nothing)
+function moves() {
+    const c = hasDom() && document.documentElement.classList;
+    return !!c && !c.contains('fc-still') && !c.contains('fc-subtle');
+}
+// change what's in a stack, and let what stays slide to its new place instead of jumping there
+function slideOver(host, change) {
+    const was = moves() && host.animate ? [...host.children].map(e => [e, e.getBoundingClientRect().top]) : [];          // (on the screen: the stack itself grows from the bottom)
+    change();
+    was.forEach(([e, y]) => {
+        const d = e.isConnected ? Math.round(y - e.getBoundingClientRect().top) : 0;
+        if (d && !e.classList.contains('out')) e.animate([{ transform: 'translateY(' + d + 'px)' }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    });
+}
+
 function toEl(content) {
     if (content instanceof Element) return content;
     const d = document.createElement('div');
@@ -2567,6 +2613,11 @@ const ui = {
     // el.innerHTML = html, only when it's different from what was put there last. (Comparing with
     // el.innerHTML doesn't work: the browser writes it back its own way, so it always looks
     // changed, and every rewrite wakes every fc.watch -- which rewrote it again, ~8 times a second)
+    moves,
+    // a number that just changed: it lands (once, only on a real change)
+    land(el) {
+        if (el && el.animate && moves()) el.animate([{ transform: 'scale(1.45)' }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.3,1.6,.5,1)' });
+    },
     setHtml(el, html) {
         if (!el) return false;
         const s = String(html);
@@ -2716,8 +2767,9 @@ const ui = {
         const close = (fast) => {
             clearTimeout(timer);
             if (fast) { el.remove(); return; }
+            if (el.classList.contains('out')) return;
             el.classList.add('out');
-            setTimeout(() => el.remove(), 220);
+            setTimeout(() => slideOver(host, () => el.remove()), OUT_MS);
         };
         el.__fcClose = close;
         el.addEventListener('click', (e) => {
@@ -2728,7 +2780,7 @@ const ui = {
         });
         el.addEventListener('mouseenter', () => clearTimeout(timer));
         el.addEventListener('mouseleave', () => { if (p.ms !== 0) timer = setTimeout(close, 2000); });
-        host.appendChild(el);
+        slideOver(host, () => host.appendChild(el));
         if (p.ms !== 0) timer = setTimeout(close, p.ms || 4500);
         return { el, close };
     },
@@ -2777,16 +2829,33 @@ const ui = {
             if (y < m) y = Math.min(vh - h - m, rect.bottom + m);
             x = rect.left;
         }
-        el.style.left = Math.max(m, Math.min(vw - w - m, x)) + 'px';
-        el.style.top = Math.max(m, Math.min(vh - h - m, y)) + 'px';
+        const L = Math.max(m, Math.min(vw - w - m, x)), Y = Math.max(m, Math.min(vh - h - m, y));
+        el.style.left = L + 'px';
+        el.style.top = Y + 'px';
+        // it opens out of what you pressed, not out of its own middle
+        const to = (a, b, from, size) => Math.max(0, Math.min(size, (a + b) / 2 - from));
+        el.style.transformOrigin = to(rect.left, rect.right, L, w).toFixed(0) + 'px ' + to(rect.top, rect.bottom, Y, h).toFixed(0) + 'px';
     },
 
     // a little menu: items [{ label, icon, fn, danger }] | 'sep'
     menu(anchor, items, o) {
         const box = document.createElement('div');
         box.innerHTML = items.map((it, i) => it === 'sep' ? '<div class="fc-menu-sep"></div>'
-            : `<div class="fc-menu-item${it.danger ? ' danger' : ''}" data-i="${i}">${it.icon ? ui.icon(it.icon) : ''}${fmt.esc(it.label)}</div>`).join('');
+            : `<div class="fc-menu-item${it.danger ? ' danger' : ''}" data-i="${i}" role="menuitem" tabindex="-1">${it.icon ? ui.icon(it.icon) : ''}${fmt.esc(it.label)}</div>`).join('');
+        box.setAttribute('role', 'menu');
+        const from = document.activeElement;
         const pop = ui.popover(anchor, box, o);
+        // by keyboard: the arrows (or Tab) go through it, Enter picks. With the mouse the focus stays where you were typing
+        const rows = [...box.querySelectorAll('[data-i]')], keys = document.documentElement.classList.contains('fc-keys');
+        if (keys && rows.length) rows[0].focus();
+        box.addEventListener('keydown', (e) => {
+            const at = rows.indexOf(document.activeElement);
+            const d = e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey) ? 1 : e.key === 'ArrowUp' || e.key === 'Tab' ? -1 : 0;
+            if (at < 0 || (!d && e.key !== 'Enter' && e.key !== ' ')) return;
+            e.preventDefault(); e.stopPropagation();
+            if (d) rows[(at + d + rows.length) % rows.length].focus();
+            else if (!e.repeat) { if (from && from.isConnected && from.focus) from.focus(); rows[at].click(); }
+        });
         box.addEventListener('click', (e) => {
             const row = e.target.closest('[data-i]');
             if (!row) return;
@@ -3536,7 +3605,7 @@ module.exports.fc = fc;
 module.exports.isCore = true;
 module.exports.CORE_API = CORE_API;
 // for the tests (plain Node, no page)
-module.exports._test = {touches, winList, WIN_LIST, EMU_PROCS, 
+module.exports._test = {touches, heldFor, winList, WIN_LIST, EMU_PROCS, 
     settingsApi: () => settingsFor(CORE),
     valueText: (f, v) => valueText(f, v),
     fmt, data, sound, history, emu, api, apiState, modules, makeOwner, fault, guard, emit, eventsFor, configFor, tickFor, runTasks, tasks,

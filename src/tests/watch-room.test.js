@@ -86,12 +86,12 @@ test('the emulator’s own window place goes back, and only that', () => {
 function rig(o) {
     const wires = o.wires, sent = [], launched = [], docks = [], on = {}, toasts = [], owned = [];
     const id = o.id || { sk: o.sk, pk: V.pubkey(o.sk).toString('hex') };
-    const dockApi = { supported: true, fitBox: D.fitBox, open: (x) => { const d = { o: x, calls: [], hole(f) { d.at = f; }, show(v) { d.shown = v; }, focus() { d.calls.push('focus'); }, draw(x) { d.calls.push(x ? 'draw' : 'nodraw'); }, see(v) { d.seen = v; }, quark(q) { d.q = q; }, release(front) { d.calls.push(front ? 'popout' : 'release'); }, ready: o.ready, close() { d.calls.push('close'); } }; docks.push(d); return d; } };
+    const dockApi = { supported: true, fitBox: D.fitBox, open: (x) => { const d = { o: x, calls: [], hole(f) { d.at = f; }, show(v) { d.shown = v; }, focus() { d.calls.push('focus'); }, draw(x) { d.calls.push(x ? 'draw' : 'nodraw'); }, clips: [], clip(v) { d.clips.push(v); }, save: async () => 1234, see(v) { d.seen = v; }, quark(q) { d.q = q; }, release(front) { d.calls.push(front ? 'popout' : 'release'); }, ready: o.ready, close() { d.calls.push('close'); } }; docks.push(d); return d; } };
     const pool = { sub: (f, ev) => { const s = { ev, topic: f()[0]['#t'][0] }; wires.add(s); return { close: () => wires.delete(s) }; },
         pub: (ev) => { sent.push(ev); const t = ev.tags[0][1]; [...wires].forEach(s => { if (s.topic === t) s.ev(JSON.parse(JSON.stringify(ev))); }); } };
     delete require.cache[require.resolve('../watch-room.js')];
     const M = require('../watch-room.js');
-    const mods = { lobbies: { relay: () => pool, roomKey: () => id }, 'emu-dock': dockApi, presence: { info: (n) => (o.ids[n] ? { dk: o.ids[n] } : null) } };
+    const mods = { clips: o.clips, lobbies: { relay: () => pool, roomKey: () => id }, 'emu-dock': dockApi, presence: { info: (n) => (o.ids[n] ? { dk: o.ids[n] } : null) } };
     const fc = { t: Object.assign((s, v) => String(s).replace(/\{(\w+)\}/g, (m, k) => (v ? v[k] : m)), { plural: (n, a, b) => (n === 1 ? a : b).replace('{n}', n) }), fmt: { esc: String },
         log: Object.assign(() => {}, { warn: (...a) => { throw new Error(a.join(' ')); } }), modules: { get: (k) => mods[k] || null },
         config: (k, d) => ({ data: Object.assign(d, o.cfg), save() {} }), on: (e, f) => { on[e] = f; }, emit() {}, own: (f) => owned.push(f), watch() {}, settings: { block() {} }, emu: { match: () => o.emuMatch || null },
@@ -322,6 +322,104 @@ test('two people in one room and the player after the set', async () => {
     } finally { x.stop(); y.stop(); p.stop(); }
 });
 
+const RURL = 'https://replay.fightcade.com/fbneo/sfiii3nr1/' + Q, RGO = 'fcade://stream/fbneo/sfiii3nr1/' + Q + '.7,7100';
+test('a replay’s link, its page or where that leads', () => {
+    const want = { emu: 'fbneo', rom: 'sfiii3nr1', quark: Q, port: 7100, replay: true, url: RGO };
+    assert.deepEqual(W.parseStream(RURL), want); assert.deepEqual(W.parseStream(RURL + '/'), want); assert.deepEqual(W.parseStream(RGO), want);
+    assert.equal(W.parseStream(URL1).replay, undefined);
+    ['https://replay.fightcade.com/fbneo/sfiii3nr1/', 'http://replay.fightcade.com/fbneo/sfiii3nr1/' + Q, RURL + '/../x', RURL + '?a=1', 'https://replay.fightcade.com.x.io/fbneo/a/' + Q].forEach(u => assert.equal(W.parseStream(u), null, u));
+});
+test('a replay in a room: no chat, no messages to anyone, its own words, and again when it ends', async () => {
+    const r = rig({ wires: new Set(), sk: crypto.randomBytes(32), me: 'Cy', users: {}, ids: {} });
+    try {
+        assert.equal(r.api.take(RURL, ['Ann', 'Ben']), true);
+        assert.deepEqual(r.launched, [RGO]);
+        assert.match(r.html['.fcrmOn'], /Loading the replay/); assert.match(r.html['.fcrmOn'], /Ann[^]*Ben/);
+        r.docks[0].o.onState({ st: 'docked' }); r.api._state().stepAt -= 7000; r.api._state().at -= 60000;
+        await until(() => r.docks[0].shown, 'the game');
+        await sleep(1200);
+        assert.equal(r.api.room().step, 'live', 'nobody plays it now, and that ends nothing');
+        assert.doesNotMatch(r.html['.fcrmInfo'], /watching/); assert.match(r.html['.fclbTop'], /Replay/);
+        r.docks[0].o.onState({ st: 'gone' });
+        assert.match(r.html['.fcrmOn'], /The replay is over[^]*wr-again/);
+        r.pages[0].press('wr-again'); assert.deepEqual([r.docks.length, r.launched.length], [2, 2]);
+        r.pages[0].close(); assert.equal(r.sent.length, 0, 'nothing went to the relays');
+    } finally { r.stop(); }
+    const b = rig({ wires: new Set(), sk: crypto.randomBytes(32), me: 'Cy', users: {}, ids: {}, busy: true });
+    try { assert.equal(b.api.take(RURL), false, 'not during your own match'); } finally { b.stop(); }
+});
+test('a game that stands still: it says so after a few seconds, closes after a minute, never while Fightcade is out of sight', () => {
+    const go = (d, from, to, seen) => { for (let t = from; t <= to; t += 1000) if (W._still(d, t, seen) > 10000) return t - from; return -1; };
+    assert.equal(go({ n: 900, at: 1e6, tick: 1e6 }, 1e6, 1e6 + 60000, true), 11000);
+    // how many pictures there were, how long none came -> 1: say so, 2: close it too
+    assert.deepEqual([3000, 4000, 59000, 61000].map(t => W._ended(900, t, true)), [0, 1, 1, 2]);
+    assert.deepEqual([4000, 29000, 31000, 90000].map(t => W._ended(200, t, true)), [0, 0, 1, 1], 'it had hardly begun: later, and never closed');
+    assert.equal(W._ended(200, 90000, false), 0, 'a live match says itself when it is over');
+    const d = { n: 900, at: 1e6, tick: 1e6 };
+    assert.equal(go(d, 1e6, 1e6 + 60000, false), -1, 'minimized: no pictures come in');
+    assert.equal(go(d, 1e6 + 61000, 1e6 + 69000, true), -1, 'and back again: it gets its ten seconds');
+    assert.equal(W._still({ n: 900, at: 1e6, tick: 1e6 }, 1e6 + 50000, true), 0, 'the timer slept');
+});
+test('the end of a replay: the emulator only stands still, so the room closes it and says so', async () => {
+    const o = { wires: new Set(), sk: crypto.randomBytes(32), me: 'Cy', users: {}, ids: {}, draws: true, clips: { on: () => true, take() {} } }, r = rig(o);
+    try {
+        r.api.take(RURL, ['Ann', 'Ben']); const d = r.docks[0]; let shut = 0; d.shut = () => { shut++; };
+        d.o.onState({ st: 'docked' }); for (let i = 0; i < 700; i++) r.recs[0].pic(new ArrayBuffer(8), 384, 224);
+        r.api._state().stepAt -= 9000; await until(() => r.api.room().step === 'live', 'the game');
+        await sleep(1300); assert.equal(shut, 0, 'it plays'); assert.doesNotMatch(r.html['.fcrmOn'], /over/);
+        // it says so within seconds, with the emulator still there; and takes it back when the game goes on
+        r.api._state().draw.at -= 4000; await until(() => /The replay is over[^]*wr-again[^]*wr-clip/.test(r.html['.fcrmOn']), 'the message', 3000); assert.equal(shut, 0);
+        r.recs[0].pic(new ArrayBuffer(8), 384, 224); await until(() => !/over/.test(r.html['.fcrmOn']), 'going on', 3000); assert.equal(shut, 0);
+        // Watch again right then: the old emulator goes first, then a new one opens
+        r.api._state().draw.at -= 4000; await until(() => /wr-again/.test(r.html['.fcrmOn']), 'the message', 3000);
+        r.pages[0].press('wr-again'); assert.deepEqual([shut, r.launched.length, r.docks.length], [1, 1, 1]); assert.match(r.html['.fcrmOn'], /Loading the replay/);
+        d.o.onState({ st: 'gone', past: 1 }); await until(() => r.launched.length === 2, 'opening again'); assert.equal(r.docks.length, 2);
+        await sleep(200); shut = 0; const d2 = r.docks[1]; d2.shut = d.shut;
+        d2.o.onState({ st: 'docked' }); for (let i = 0; i < 700; i++) r.recs[1].pic(new ArrayBuffer(8), 384, 224);
+        r.api._state().stepAt -= 9000; await until(() => r.api.room().step === 'live', 'the game again');
+        await sleep(1300); assert.equal(shut, 0, 'the new one plays');
+        // paused for a while: nothing is closed, you can clip it, and it goes on. (Pop out would leave the message standing: not offered)
+        r.api._state().draw.at -= 40000; await until(() => /over/.test(r.html['.fcrmOn']), 'the message', 3000); await sleep(1200); assert.equal(shut, 0);
+        assert.doesNotMatch(r.html['.fcrmInfo'], /wr-out/); assert.equal(r.pages[0].esc(), true, 'Esc closes it');
+        r.recs[1].pic(new ArrayBuffer(8), 384, 224); await until(() => !/over/.test(r.html['.fcrmOn']), 'going on', 3000);
+        assert.match(r.html['.fcrmInfo'], /wr-out/); assert.equal(r.pages[0].esc(), false);
+        r.api._state().draw.at -= 61000; await until(() => shut === 1, 'closing it', 3000);
+        await sleep(1200); assert.equal(shut, 1, 'once');
+        assert.match(r.html['.fcrmOn'], /The replay is over/, 'the message stays while it closes');
+        d2.o.onState({ st: 'gone', past: 1 });
+        assert.match(r.html['.fcrmOn'], /The replay is over[^]*wr-again[^]*wr-clip/);
+        r.pages[0].press('wr-again'); assert.equal(r.api._state().shut, false); await until(() => r.launched.length === 3, 'and again');
+    } finally { r.stop(); }
+    // a live match: a still picture ends nothing while the two still play
+    const l = rig(Object.assign({}, o, { wires: new Set(), users: { Ann: { playing }, Ben: { playing } } }));
+    try {
+        l.api.take(URL1); const d = l.docks[0]; let shut = 0; d.shut = () => { shut++; };
+        d.o.onState({ st: 'docked' }); for (let i = 0; i < 700; i++) l.recs[0].pic(new ArrayBuffer(8), 384, 224);
+        l.api._state().stepAt -= 9000; await until(() => l.api.room().step === 'live', 'the game');
+        l.api._state().draw.at -= 60000; await sleep(1300); assert.equal(shut, 0);
+        l.api._state().overAt = Date.now(); l.api._state().draw.at -= 60000; await until(() => shut === 1, 'after the set', 3000);
+    } finally { l.stop(); }
+});
+test('a clip: only when the page draws a match you watch, and for a while after the emulator closed', async () => {
+    const took = [], o = { wires: new Set(), sk: crypto.randomBytes(32), me: 'Cy', users: { Ann: { playing }, Ben: { playing } }, ids: {}, draws: true, clips: { on: () => true, take: (x) => took.push(x) } };
+    const r = rig(o);
+    try {
+        r.api.take(URL1); const d = r.docks[0];
+        assert.deepEqual(d.clips, [true]);
+        d.o.onState({ st: 'docked' }); for (let i = 0; i < 70; i++) r.recs[0].pic(new ArrayBuffer(8), 384, 224);
+        assert.doesNotMatch(r.html['.fcrmInfo'], /wr-clip/, 'not while it loads');
+        r.api._state().stepAt -= 9000; await until(() => r.api.room().step === 'live', 'the game');
+        assert.match(r.html['.fcrmInfo'], /wr-clip/);
+        r.pages[0].press('wr-clip'); assert.deepEqual([took[0].players, took[0].game], [['Ann', 'Ben'], 'Game']); assert.equal(await took[0].save('f'), 1234);
+        d.o.onState({ st: 'gone', past: 1 }); assert.match(r.html['.fcrmOn'], /wr-clip/);
+        r.pages[0].press('wr-clip'); assert.equal(await took[1].save('f'), 1234);
+        d.o.onState({ past: 0 }); assert.doesNotMatch(r.html['.fcrmOn'], /wr-clip/);
+        d.o.onState({ st: 'gone', past: 1 });
+    } finally { r.stop(); }
+    const w = rig(Object.assign({}, o, { wires: new Set(), clips: { on: () => false, take() {} } })); try { w.api.take(URL1); assert.deepEqual(w.docks[0].clips, []); } finally { w.stop(); }
+    const m = rig(Object.assign({}, o, { wires: new Set(), me: 'Ann', busy: true })); try { m.on['match:accepted']({ opp: 'Ben', channel: 'c' }); m.on['match:start']({ quark: Q, opp: 'Ben', rom: 'sfiii3nr1', channel: 'c' }); assert.deepEqual(m.docks[0].clips, [], 'never in your own match'); } finally { m.stop(); }
+});
+
 test('which matches it takes: only FBNeo ones, not with the switch off, not during your own', () => {
     const base = { wires: new Set(), sk: crypto.randomBytes(32), me: 'Cy', users: {}, ids: {} };
     const url = 'fcade://stream/fbneo/sfiii3nr1/' + Q + '.2,7000';
@@ -330,4 +428,8 @@ test('which matches it takes: only FBNeo ones, not with the switch off, not duri
         assert.equal(r.api.take(u), false);
         r.stop();
     }
+});
+test('your own set starts: what you were watching closes, also with both switches for your own matches off', async () => {
+    const r = rig({ wires: new Set(), sk: crypto.randomBytes(32), me: 'Cy', users: {}, ids: {}, cfg: { own: false, chat: false } });
+    try { r.api.take(RURL, ['Ann', 'Ben']); assert.equal(r.api.room().mode, 'watch'); r.on['match:start']({ quark: Q, opp: 'Ben', rom: 'sfiii3nr1', channel: 'c' }); assert.equal(r.api.room(), null); assert.ok(r.docks[0].calls.includes('close')); } finally { r.stop(); }
 });

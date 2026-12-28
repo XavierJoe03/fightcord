@@ -116,7 +116,7 @@ function startTracker() {
     try { cp = require('child_process'); } catch (e) { return; }
     let cs;
     try { cs = csFile(); } catch (e) { fc.log('could not write the window helper', e && e.message); return; }
-    const cmd = "Add-Type -Path '" + cs.replace(/'/g, "''") + "'; [FcWinTracker]::Run()";
+    const cmd = "Add-Type -Path '" + cs.replace(/['\u2018-\u201b]/g, (c) => c + c) + "'; [FcWinTracker]::Run()";
     let c;
     try { c = cp.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] }); } catch (e) { return; }
     tracker = c;
@@ -150,8 +150,8 @@ const TITLE = 'Fightcord names';
 // The page inside. Names and messages come from other people: text only ever goes in as textContent, and the
 // icons are the fixed ones below.
 const ICONS = {
-    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
-    micOff: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M3 3l18 18"/>',
+    mic: '<path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3v-5a3 3 0 0 1 3 -3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+    micOff: '<path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3v-5a3 3 0 0 1 3 -3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M3 3l18 18"/>',
     chat: '<path d="M4 5h16v11H9l-5 4z"/>',
     sword: '<path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>'

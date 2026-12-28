@@ -103,8 +103,8 @@ const CSS = `
 .mask > .menu.fccm { padding: 6px 8px !important; border-radius: var(--fc-r2) !important; min-width: 200px !important;
     background: var(--fc-s0) !important; background-image: none !important; border: 0 !important;
     box-shadow: var(--fc-elev-2) !important;
-    font-family: var(--fc-font) !important; animation: fccmIn .12s ease-out both; }
-@keyframes fccmIn { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+    font-family: var(--fc-font) !important; animation: fccmIn var(--fc-fast) var(--fc-ease) both; }
+@keyframes fccmIn { from { opacity: 0; transform: scale(calc(1 - .04 * var(--fc-move, 1))); } to { opacity: 1; transform: none; } }
 .mask > .menu.fccm::before, .mask > .menu.fccm::after { display: none !important; }
 .mask > .menu.fccm .contextMenuItemsWrapper { padding: 0 !important; margin: 0 !important; background: none !important; border: 0 !important; }
 .mask > .menu.fccm .contextMenuItemsWrapper > *, .mask > .menu.fccm .challengeButtonWrapper > * {

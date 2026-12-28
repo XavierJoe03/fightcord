@@ -703,7 +703,7 @@ function onPageClick(e) {
     const seg = e.target.closest('[data-p]');
     if (seg) { view.period = seg.dataset.p; render(); return; }
     const rp = e.target.closest('[data-replay]');
-    if (rp) { window.open(rp.dataset.replay, '_blank'); return; }
+    if (rp) { fc.app.openReplay(rp.dataset.replay); return; }
     const rv = e.target.closest('[data-review]');
     if (rv) { mod('set-review').open(rv.dataset.review); return; }
     const a = e.target.closest('[data-act]');

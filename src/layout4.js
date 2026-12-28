@@ -446,7 +446,7 @@ html.l4.l4-strip #l4Match.open .l4Fold { transform: none; }
 #l4Match .l4SBtn.on { color: var(--fc-accent); }
 #l4Match .l4SBtn .fc-ic { width: 20px; height: 20px; }
 
-#l4Match .l4Sec { margin-bottom: 18px; animation: fcRise var(--fc-med) var(--fc-ease) both; }
+#l4Match .l4Sec { margin-bottom: 18px; animation: fcIn var(--fc-fast) ease both; }
 #l4Match .l4Sec[hidden] { display: none; }
 #l4Match .l4H { display: flex; align-items: center; height: 24px; margin: 0 0 8px; padding-left: 10px; position: relative; }
 #l4Match .l4H::before { content: ''; position: absolute; left: 0; top: 5px; bottom: 5px; width: 3px; background: var(--fc-accent); transform: skewX(-12deg); }
@@ -544,6 +544,8 @@ html.l4 .l4Meter .segs i.u { background: var(--dc-active); }
 
 /* ============ Fightcord's own pieces (fc.ui) in the 4.0 look ============ */
 html.l4 .fc-btn:not(.sec):not(.ghost):not(.icon):not(.danger):not(.success) { clip-path: var(--l4-cut-sm); border-radius: 0; }
+/* (the cut corner cuts an outline off too: this one is drawn inside) */
+html.l4.fc-keys .fc-btn:not(.sec):not(.ghost):not(.icon):not(.danger):not(.success):focus { outline: 2px solid var(--fc-on-accent, #fff) !important; outline-offset: -5px; }
 html.l4 .fc-btn { border-radius: 4px; }
 /* 4.2: the main button is the accent here (Invite, Accept... were still the old purple) */
 html.l4 .fc-btn.brand { background: var(--fc-accent); color: var(--dc-on-accent, #14100a); box-shadow: none; }
@@ -627,7 +629,7 @@ html.l4 .fc-cardpop { border-radius: 6px !important; box-shadow: 0 0 0 1px var(-
 #l4Match .l4After .elo em { margin-left: 4px; font-style: normal; font-weight: 700; }
 #l4Match .l4After .elo em.up { color: var(--fc-success); }
 #l4Match .l4After .elo em.down { color: #ff3d5a; }
-@keyframes l4Slam { 0% { opacity: 0; transform: translateX(28px) skewX(-6deg); } 70% { opacity: 1; transform: translateX(-3px) skewX(0); } 100% { opacity: 1; transform: none; } }
+@keyframes l4Slam { 0% { opacity: 0; transform: translateX(calc(28px * var(--fc-move, 1))) skewX(calc(-6deg * var(--fc-move, 1))); } 70% { opacity: 1; transform: translateX(calc(-3px * var(--fc-move, 1))) skewX(0); } 100% { opacity: 1; transform: none; } }
 html.l4 .l4Meter .segs i.n { animation: l4Seg .9s ease-out .25s both; }
 @keyframes l4Seg { 0% { transform: skewX(-20deg) scaleY(.2); filter: brightness(2.2); } 60% { transform: skewX(-20deg) scaleY(1.25); filter: brightness(1.6); } 100% { transform: skewX(-20deg); filter: none; } }
 

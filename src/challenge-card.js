@@ -254,8 +254,8 @@ const CSS = `
 .ccP b .fc-flag { margin-right: 6px; }
 .ccP.me b { font-size: var(--fc-fs-ui); font-weight: 600; color: var(--fc-muted); }
 .ccRing { position: relative; line-height: 0; border-radius: 50%; padding: 3px; background: var(--fc-accent); }
-.ccRing::after { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: 50%; animation: ccPulse 1.4s ease-out infinite; }
-@keyframes ccPulse { 0% { box-shadow: 0 0 0 0 var(--fc-accent); opacity: .9; } 100% { box-shadow: 0 0 0 16px var(--fc-accent); opacity: 0; } }
+.ccRing::after { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: 50%; border: 4px solid var(--fc-accent); box-sizing: border-box; pointer-events: none; animation: ccPulse 1.4s ease-out infinite; }
+@keyframes ccPulse { from { transform: none; opacity: .9; } to { transform: scale(calc(1 + .4 * var(--fc-move, 1))); opacity: 0; } }
 .ccStar { color: var(--fc-warning); }
 .ccMeta { margin-top: 3px; display: flex; align-items: center; font-size: var(--fc-fs-sm); color: var(--fc-muted); }
 .ccMeta .fc-tag { margin-right: 6px; }

@@ -55,12 +55,12 @@ function sync() {
         layer.dataset.style = cfg.style;
         if (animated()) layer.innerHTML = '<canvas></canvas>';
         else if (cfg.style === 'waves') layer.innerHTML = '<i class="w1"></i><i class="w2"></i><i class="w3"></i>';
-        else layer.innerHTML = '<i class="art"></i>';
+        else layer.innerHTML = '<i class="art"><b></b></i>';
         chat.appendChild(layer);                    // last child: safe next to Fightcade's own nodes
     }
     if (cfg.style === 'art') {
         const rom = romOf(chat);
-        const art = layer.querySelector('.art');
+        const art = layer.querySelector('.art b');
         if (rom && art.dataset.rom !== rom) {
             art.dataset.rom = rom;
             art.style.setProperty('background-image', 'url("' + fc.data.artUrl(rom, 'https://web.fightcade.com/') + '")', 'important');
@@ -473,11 +473,11 @@ html.fcbg-on body .chatWrapper .chatContent .messageWrapper:not(.chat):not(.motd
     animation: fcbgW1 40s ease-in-out infinite alternate-reverse; }
 @keyframes fcbgW1 { from { transform: translate(-6%, -4%) rotate(0deg); } to { transform: translate(6%, 5%) rotate(25deg); } }
 @keyframes fcbgW2 { from { transform: translate(5%, 4%) rotate(0deg); } to { transform: translate(-6%, -5%) rotate(-30deg); } }
-.fcbgLayer .art { top: -8%; left: -8%; width: 116%; height: 116%; background-size: cover; background-position: center; image-rendering: pixelated;
-    filter: blur(calc(26px - var(--fcbg-k, .5) * 14px)) saturate(1.3) brightness(calc(.22 + var(--fcbg-k, .5) * .25));
-    transform: translate(var(--px, 0px), var(--py, 0px)); transition: transform .6s ease-out; }
-.fcbgLayer .art { animation: fcbgKen 38s ease-in-out infinite alternate; }
-@keyframes fcbgKen { from { background-position: 40% 35%; background-size: 115% auto; } to { background-position: 60% 55%; background-size: 135% auto; } }
+.fcbgLayer .art { top: -8%; left: -8%; width: 116%; height: 116%; transform: translate(var(--px, 0px), var(--py, 0px)); transition: transform .6s ease-out; }
+/* (4.6: the picture is blurred once and only slides. It used to change its size, which blurred the whole chat's background again every frame) */
+.fcbgLayer .art b { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-size: cover; background-position: center; image-rendering: pixelated;
+    filter: blur(calc(26px - var(--fcbg-k, .5) * 14px)) saturate(1.3) brightness(calc(.22 + var(--fcbg-k, .5) * .25)); animation: fcbgKen 38s ease-in-out infinite alternate; will-change: transform; }
+@keyframes fcbgKen { from { transform: scale(1.02) translate(1.5%, 1.5%); } to { transform: scale(1.18) translate(-2%, -2%); } }
 html.fcbg-paused .fcbgLayer, html.fcbg-paused .fcbgLayer * { animation-play-state: paused !important; }
 `;
 

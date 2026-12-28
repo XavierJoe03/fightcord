@@ -29,6 +29,15 @@ test('watch within: a change counts when it is inside that element, or brings on
     assert.equal(T.touches(rec(node(false), { nodeType: 3 }, node(false)), '.list'), false, 'a chat message');
 });
 
+test('watch every / inView: a busy job waits its turn, and rests while a page covers the channel', () => {
+    const no = () => false, yes = () => true;
+    assert.equal(T.heldFor({ last: 1000, every: 350 }, 1100, no), 250, 'ran just now: the rest of its time');
+    assert.equal(T.heldFor({ last: 1000, every: 350 }, 1350, no), 0);
+    assert.equal(T.heldFor({ last: 0, every: 350 }, 90000, no), 0, 'the first change after a quiet moment: at once');
+    assert.equal(T.heldFor({ last: 0, every: 0, inView: true }, 5000, yes), -1, 'until the page closes');
+    assert.equal(T.heldFor({ last: 0, every: 0 }, 5000, yes), 0, 'others go on under a page');
+});
+
 test('fmt.ago buckets', () => {
     const t = 1_700_000_000_000;
     assert.equal(fmt.ago(t - 10e3, t), 'just now');

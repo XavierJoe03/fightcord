@@ -554,6 +554,7 @@ function css() {
     return `
 ${P} .fcm-list.fcm-grouped { display: flex !important; flex-direction: column !important; }
 ${P} .fcm-list { display: flex !important; flex-direction: column !important; }
+${P} .fcm-list > .userItem:not(.fcm-row) { order: 999999; }   /* a new one, until it has its place */
 ${P} .userItem.fcm-hidden { display: none !important; }
 ${P} .userItem.fcm-row.fcm-first { margin-top: 36px !important; }
 ${P} .userItem.fcm-row { position: relative !important; }
@@ -666,8 +667,8 @@ html.fcm-compact body .usersListWrapper .userItem .avatarWrapper, html.fcm-compa
 html.fcm-compact.dc-layout body .usersListWrapper .userItem:not(.fcm-playing) { height: 36px !important; min-height: 36px !important; }
 ${P} .fcm-st { display: block; font-size: var(--fc-fs-sm); line-height: 16px; color: var(--fc-muted); font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 3.2, the Discord 2025 list (the new layout): 32 px avatars and 42 px rows even with one line,
-   rounded rows, small capital group headings, rows fading in the first time they show */
-html.dc-refresh body .usersListWrapper .userItem.fcm-row { border-radius: var(--fc-r2) !important; animation: fcRise var(--fc-med) ease both; }
+   rounded rows, small capital group headings. (4.6: no fade per row: opening a channel started one for every player, 500 at once) */
+html.dc-refresh body .usersListWrapper .userItem.fcm-row { border-radius: var(--fc-r2) !important; }
 html.dc-refresh.fcm-compact body .usersListWrapper .userItem .avatarWrapper,
 html.dc-refresh.fcm-compact body .usersListWrapper .userItem .avatarWrapper .image { width: 32px !important; height: 32px !important; }
 html.dc-refresh.fcm-compact.dc-layout body .usersListWrapper .userItem:not(.fcm-playing):not(.fcm-folded-head) { height: 42px !important; min-height: 42px !important; }
@@ -814,8 +815,8 @@ function start(f) {
     fc.ui.style('fcmStyle', css());
     fc.own(() => { fc.ui.style('fcmStyle', null); teardown(); window.__fcMemberListLoaded = false; });
 
-    fc.watch(sweep, { selector: '.usersListWrapper', within: '.usersListWrapper' });
-    fc.tick(sweep, 2000);                                   // ping / matches / away change without a DOM change
+    fc.watch(sweep, { selector: '.usersListWrapper', within: '.usersListWrapper', every: 350, inView: true });
+    fc.tick(() => { if (!document.querySelector('.fc-page')) sweep(); }, 2000);                                   // ping / matches / away change without a DOM change
     fc.tick(() => refreshOpponents(false), 60000, { delay: 3000 });
     fc.on('friends:changed', sweep);
     fc.on('presence:changed', sweep);

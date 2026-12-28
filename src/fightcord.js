@@ -70,7 +70,7 @@ const PLUGIN_GROUPS = [
     [N_('Look'), ['discord-theme.js', 'branding.js', 'layout3.js', 'layout4.js', 'channel-banner.js', 'backgrounds.js', 'rank-icons.js', 'system-logos.js', 'login-screen.js', 'emu-skin.js', 'music.js', 'seasons.js']],
     [N_('Chat'), ['chat-extras.js', 'translate.js', 'emoji.js', 'fontstyle.js', 'uploads.js', 'inbox.js', 'context-menu.js']],
     [N_('Players & friends'), ['member-list.js', 'hover-cards.js', 'profile-card.js', 'notes.js', 'friends.js', 'presence.js', 'headcount.js', 'lobbies.js', 'voice.js']],
-    [N_('Matches'), ['scout.js', 'challenge-filters.js', 'find-match.js', 'discord-link.js', 'match-screens.js', 'challenge-card.js', 'goals.js', 'game-overlay.js', 'watch-room.js']],
+    [N_('Matches'), ['scout.js', 'challenge-filters.js', 'find-match.js', 'discord-link.js', 'match-screens.js', 'challenge-card.js', 'goals.js', 'game-overlay.js', 'watch-room.js', 'clips.js']],
     [N_('Stats & games'), ['stats.js', 'analytics.js', 'progress.js', 'set-review.js', 'game-hub.js', 'feed.js', 'events.js', 'welcome.js']]
 ];
 const APP_GROUP = N_('App');
@@ -91,7 +91,7 @@ const PLUGINS = [
     ['analytics.js', N_('Match analytics')], ['progress.js', N_('Rank & ELO history')], ['goals.js', N_('Training goals')], ['feed.js', N_('Lobby feed')], ['welcome.js', N_('Welcome screen & tour')], ['events.js', N_('Event reminders')], ['friends.js', N_('Friends')], ['notes.js', N_('Player notes & tags')],
     ['challenge-card.js', N_('Challenge card')], ['channel-banner.js', N_('Channel banner')], ['hover-cards.js', N_('Member hover cards')],
     ['profile-card.js', N_('Profile popout')], ['context-menu.js', N_('Right-click menu')], ['inbox.js', N_('Notification inbox')], ['backgrounds.js', N_('Animated backgrounds')], ['music.js', N_('Background music')], ['discord-rpc.js', N_('Discord status')], ['streamer.js', N_('Streamer mode & OBS overlay')], ['login-screen.js', N_('Login screen')], ['emu-skin.js', N_('Emulator overlay')], ['game-hub.js', N_('Game hub (Rankings, Replays, Events, Profile)')], ['presence.js', N_('Fightcord players (who has Fightcord)')], ['headcount.js', N_('Fightcord player count')], ['rank-icons.js', N_('Rank icons')], ['system-logos.js', N_('System logos')], ['voice.js', N_('Voice chat with opponents')], ['lobbies.js', N_('Private lobbies')], ['uploads.js', N_('Pictures in chat')], ['layout3.js', N_('Fightcord layout (title bar, your panel)')], ['layout4.js', N_('Match panel (4.0 layout)')], ['switcher.js', N_('Quick switcher & shortcuts')],
-    ['backup.js', N_('Automatic backups')], ['saved-replays.js', N_('Saved replays')], ['set-review.js', N_('3rd Strike set review')], ['game-overlay.js', N_('Overlay over the game')], ['emu-dock.js', N_('Emulator in a page')], ['watch-room.js', N_('Live rooms')], ['seasons.js', N_('Christmas and New Year')], ['lobby-tournament.js', N_('Lobby tournaments')],
+    ['backup.js', N_('Automatic backups')], ['saved-replays.js', N_('Saved replays')], ['set-review.js', N_('3rd Strike set review')], ['game-overlay.js', N_('Overlay over the game')], ['emu-dock.js', N_('Emulator in a page')], ['watch-room.js', N_('Live rooms')], ['clips.js', N_('Match clips')], ['seasons.js', N_('Christmas and New Year')], ['lobby-tournament.js', N_('Lobby tournaments')],
     ['snapshot.js', N_('Snapshot tool (dev)')]
 ];
 
@@ -715,7 +715,9 @@ function restartFightcade(popup) {
         fc.config.flush();
         try {
             const { remote } = require('electron');
-            remote.app.relaunch();
+            // (as it was started, but never again with a measuring port open)
+            const args = remote.process && Array.isArray(remote.process.argv) ? remote.process.argv.slice(1).filter(a => !/^--remote-debugging/.test(a)) : null;
+            remote.app.relaunch(args ? { args } : undefined);
             remote.app.exit(0);
         } catch (e) {
             note('restart', T('Close Fightcade from its tray icon (Quit) and open it again.'));
@@ -997,7 +999,7 @@ const CSS = `
 .fcSndMsg { min-height: 16px; margin-top: 6px; font-size: var(--fc-fs-sm); color: var(--fc-success); }
 .fcSndMsg.bad { color: var(--fc-danger); }
 .mainToolbar .buttonBar > .fcordUpd { width: 40px; height: 40px; margin: 0 auto 8px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-    cursor: pointer; color: #fff; background: var(--fc-success); box-shadow: 0 0 0 0 rgba(35,165,90,.6); animation: fcordUpdPulse 2s ease-out infinite; transition: border-radius .15s ease; }
+    cursor: pointer; color: #fff; background: var(--fc-success); box-shadow: 0 0 0 0 rgba(35,165,90,.6); animation: fcordUpdPulse 2s ease-out 3; transition: border-radius var(--fc-fast) ease; }
 .mainToolbar .buttonBar > .fcordUpd:hover { border-radius: 14px; }
 .mainToolbar .buttonBar > .fcordUpd .fc-ic { width: 22px; height: 22px; }
 @keyframes fcordUpdPulse { 0% { box-shadow: 0 0 0 0 rgba(35,165,90,.6); } 70%, 100% { box-shadow: 0 0 0 10px rgba(35,165,90,0); } }
@@ -1021,13 +1023,13 @@ html body .chatContent .messageWrapper.bot.fcUpdLine::before, html body .chatCon
 .fcordNotes code { padding: 0 4px; border-radius: 3px; background: var(--fc-s1); font-size: 13px; }
 /* 3.3: a floating window over the dimmed app (the title bar stays in view) */
 #fcordModal { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: var(--fc-z-modal); display: flex; align-items: center; justify-content: center;
-    padding: 24px; box-sizing: border-box; visibility: hidden; opacity: 0; transition: opacity .18s ease, visibility 0s linear .18s;
+    padding: 24px; box-sizing: border-box; visibility: hidden; opacity: 0; transition: opacity var(--fc-med) ease, visibility 0s linear var(--fc-med);
     background: rgba(0,0,0,.62); color: var(--fc-text); font: 16px/1.375 var(--fc-font); }
 html.l3-tb #fcordModal { top: 32px; }
-#fcordModal.open { visibility: visible; opacity: 1; transition: opacity .18s ease; }
+#fcordModal.open { visibility: visible; opacity: 1; transition: opacity var(--fc-med) ease; }
 #fcordModal .fcordWin { position: relative; display: flex; width: 100%; max-width: 1100px; height: 100%; max-height: 860px; overflow: hidden;
     border-radius: 16px; background: var(--fc-s3); box-shadow: var(--fc-elev-3);
-    transform: translateY(calc(10px * var(--fc-move, 1))) scale(calc(1 - .03 * var(--fc-move, 1))); transition: transform var(--fc-slow) var(--fc-spring); }
+    transform: translateY(calc(10px * var(--fc-move, 1))) scale(calc(1 - .03 * var(--fc-move, 1))); transition: transform var(--fc-med) var(--fc-ease); }
 #fcordModal.open .fcordWin { transform: none; }
 #fcordModal .fcordSide { flex: none; width: 248px; background: var(--fc-s2); overflow-y: auto; box-shadow: inset -1px 0 0 var(--fc-divider); }
 #fcordModal .fcordSide nav { padding: 20px 10px 20px 12px; }
@@ -1070,7 +1072,7 @@ html.l3-tb #fcordModal { top: 32px; }
 #fcordModal .fcordClose:hover .fc-ic { background: var(--fc-s4); }
 #fcordModal .fcordClose small { margin-top: 4px; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; }
 #fcordModal .fcordPane { display: none; }
-#fcordModal .fcordPane.on { display: block; animation: fcIn var(--fc-med) ease both; }
+#fcordModal .fcordPane.on { display: block; animation: fcIn var(--fc-fast) ease both; }
 #fcordModal .fcordPane > .fcBlock { margin: 0 0 16px; padding: 16px 18px; border-radius: var(--fc-r3); background: var(--fc-s2); box-shadow: var(--fc-elev-1); }
 /* the built-in pages' lists of switches: one card each */
 #fcordModal .fcordHead > .fc-set > .fc-field:last-child { border-bottom: 0; }

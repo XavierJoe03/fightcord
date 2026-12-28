@@ -267,6 +267,7 @@ test('end to end: a group DM of three friends; edits, deletes, a name, a removal
         assert.ok(ann.lobbies.kick(gid, cy.id));
         await until(() => cy.stores.lobbies.data.lobbies.find(l => l.id === gid).removed);
         await until(() => ben.stores.lobbies.data.lobbies.find(l => l.id === gid).epoch === 1);
+        await settle(500);                               // (one message per half second: the limit on typing too fast)
         assert.ok(ann.lobbies.send(gid, 'just us now'));
         await until(() => sees(ben, gid, 'just us now'));
         await settle(300);

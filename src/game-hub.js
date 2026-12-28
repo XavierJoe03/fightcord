@@ -222,7 +222,7 @@ function savedHtml() {
         const known = x.sa != null && x.sb != null;
         return `<div class="ghRep">${pl(x.a, known && x.sa > x.sb)}<span class="sc">${known ? `${x.sa} – ${x.sb}` : 'vs'}</span>${pl(x.b, known && x.sb > x.sa, true)}` +
             `<span class="meta">${x.ft ? 'FT' + x.ft : ''}</span><span class="when">${x.at ? E(fc.fmt.ago(x.at)) : ''}</span>` +
-            fc.ui.btn('Watch', { size: 'sm', icon: 'play', cls: 'ghWatch', attrs: `data-replay="${E(x.u)}"`, title: 'Watch the replay in Fightcade' }) + starHtml(x.q, true) +
+            fc.ui.btn('Watch', { size: 'sm', icon: 'play', cls: 'ghWatch', attrs: `data-replay="${E(x.u)}" data-p1="${E(x.a)}" data-p2="${E(x.b)}"`, title: 'Watch the replay in Fightcade' }) + starHtml(x.q, true) +
             `<div class="ghSub"><button type="button" class="ghNote${x.note ? '' : ' none'}" data-sv-note="${E(x.q)}" title="${ET('Edit the note')}">${fc.ui.ic('note')}<span>${x.note ? E(x.note) : ET('Add a note')}</span></button>${sv.all ? `<span class="g">${E(shortName(x.game) || x.rom)}</span>` : ''}</div></div>`;
     }).join('')}</div>`;
 }
@@ -463,7 +463,11 @@ function onClick(e) {
     const sn = t.closest('[data-sv-note]');
     if (sn) { const s = mod('saved-replays'); if (s) s.editNote(sn.dataset.svNote); return; }
     const rpl = t.closest('[data-replay]');
-    if (rpl) { openUri(rpl.dataset.replay); return; }
+    if (rpl) {
+        const u = rpl.dataset.replay, row = rp.rows.find(r => r.replay === u);
+        fc.app.openReplay(u, row && row.players ? row.players.map(p => p.name) : [rpl.dataset.p1, rpl.dataset.p2]);
+        return;
+    }
     const site = t.closest('[data-site]');
     if (site) { openUri(view.links[site.dataset.site]); return; }
     const url = t.closest('[data-url]');

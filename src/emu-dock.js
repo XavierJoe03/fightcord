@@ -13,8 +13,12 @@
  *   s.draw(emu-picture's receiver | null)   only when watching: the page draws the game itself, and the window goes out of
  *                            sight, off the screen. null = the window comes back over the gap
  *   s.see(true | false)      whether anyone can see the page: no pictures while it's minimized
+ *   s.clip(true | false)     keep the last 30 seconds in memory (4.6, emu-clip.js; only while the page draws the game)
+ *   s.save(file)             those seconds into a file -> Promise of how many ms it is. Also for 2 minutes after 'gone'
  *
+ *   s.shut()                 watching: closes the emulator; 'gone' follows, and a clip can still be made
  * onState({ st }): 'docked' | 'away' (minimized or fullscreen, { why }) | 'gone' (the emulator closed) | 'failed'.
+ * onState({ past: 0 }): the emulator closed a while ago, and what was kept for a clip is gone too.
  * onState({ pics: 1 }): the first picture was sent. { pics: 0, why }: the picture can't be read.
  *
  * What it does to the emulator: moves, resizes and un-borders its window through Windows, and when you watch it reads
@@ -33,6 +37,7 @@
 const fs = require('fs');
 const path = require('path');
 const { receiver, painter } = require('./emu-picture.js');
+const { RING_CS } = require('./emu-clip.js');
 
 let fc = null;
 const SUPPORTED = typeof process !== 'undefined' && process.platform === 'win32';
@@ -43,6 +48,7 @@ const DOCK_CS = String.raw`using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.IO.Pipes;
 using System.Management;
 using System.Runtime.InteropServices;
@@ -130,6 +136,8 @@ public static class FcEmuDock {
     static bool Cloaked(IntPtr h) { int v; return DwmGetWindowAttribute(h, 14, out v, 4) == 0 && v != 0; }
 
     // ---- the picture, for a page that draws it itself
+    static volatile bool wantShut;                                          // a replay that is over: the emulator can close
+    static bool clip; static int ringPid;                                  // the last half minute, for a clip (emu-clip.js)
     static string[] ask = null; static volatile int job; static int started; static volatile bool see = true, tall;
     static bool Drawn { get { return ask != null; } }
     // a real pause: Windows 11 stretches Sleep(1) to ~15 ms in a program without a window, but not this timer (Windows 10 1803+)
@@ -153,11 +161,19 @@ public static class FcEmuDock {
             if (!Rd(p, mb + 0x3C, four) || !Rd(p, mb + U(four, 0), head) || U(head, 8) != stamp || U(head, 80) != image) { No(me, "exe"); return; }
             using (var o = new NamedPipeClientStream(".", a[1], PipeDirection.Out)) {
                 o.Connect(3000);
-                byte[] x = null, y = null, last = null, pk = null; var sh = new byte[24]; int w = 0, h = 0, pitch = 0; bool pend = false, told = false;
+                // a page that's busy holds up only the sending: that takes the newest one when it can, and the clip still gets them all
+                var gate = new object(); byte[] wait = null, spare = null; bool cut = false; var go = new AutoResetEvent(false);
+                var send = new Thread(delegate () {
+                    try { while (me == job) { go.WaitOne(200); byte[] b; lock (gate) { b = wait; wait = null; } if (b == null) continue; o.Write(b, 0, b.Length); lock (gate) spare = b; } } catch (Exception) { cut = true; }
+                }); send.IsBackground = true; send.Start();
+                byte[] x = null, y = null, last = null, pk = null; var sh = new byte[24]; int w = 0, h = 0, pitch = 0; bool pend = false, told = false; int blind = 0;
                 while (me == job) {
+                    if (cut) { No(me, "pipe"); return; }
                     if (!see) { Thread.Sleep(40); continue; }
                     if (tall) { No(me, "tall"); return; }                   // (a game made for a standing screen: its picture lies on its side in here)
-                    if (!Rd(p, mb + shape, sh) || !Rd(p, mb + pic, four)) { No(me, "read"); return; }
+                    // an emulator that closes can't be read any more a moment before Windows calls it closed: no reason to give up
+                    if (!Rd(p, mb + shape, sh) || !Rd(p, mb + pic, four)) { if (++blind > 60) { No(me, "read"); return; } Thread.Sleep(50); continue; }
+                    blind = 0;
                     int nw = (int)U(sh, 0), nh = (int)U(sh, 4), np = (int)U(sh, 12); long at = U(four, 0);
                     // no game yet, or a way of drawing we don't know: wait, Fightcord gives up after a while
                     if (at == 0 || nw < 64 || nw > 1024 || nh < 64 || nh > 1024 || U(sh, 20) != 2 || np < nw * 2 || np > 8192) { Nap(20); continue; }
@@ -174,7 +190,9 @@ public static class FcEmuDock {
                     if (!whole) { Nap(1); continue; }
                     s = last; last = y; y = s;
                     for (int i = 0; i < h; i++) Buffer.BlockCopy(last, i * pitch, pk, 16 + i * w * 2, w * 2);
-                    o.Write(pk, 0, pk.Length);                              // (a page that's busy holds us up here; then we take the newest one)
+                    if (ringPid != 0) try { FcRing.Add(pk, 16, w, h); } catch (Exception) { }
+                    int size = pk.Length; lock (gate) { var had = wait; wait = pk; pk = had ?? spare; if (had == null) spare = null; } go.Set();
+                    if (pk == null || pk.Length != size) pk = new byte[size]; Buffer.BlockCopy(BitConverter.GetBytes(0x31504346), 0, pk, 0, 4); BitConverter.GetBytes(w).CopyTo(pk, 4); BitConverter.GetBytes(h).CopyTo(pk, 8);
                     if (!told) { told = true; Say("\"pics\":1"); }
                     Nap(10);                                                // the next one is at least 16 ms away
                 }
@@ -434,9 +452,11 @@ public static class FcEmuDock {
         try { if (proc != null) { proc.Refresh(); if (proc.MainWindowHandle != IntPtr.Zero) emu = proc.MainWindowHandle; } } catch (Exception) { }
         if (emu != IntPtr.Zero && IsWindow(emu)) PostMessageW(emu, 0x0010, IntPtr.Zero, IntPtr.Zero);
     }
+    // the emulator closed, often right after the best part: two more minutes to make a clip of it
+    static void Linger() { for (int i = 0; i < 2400; i++) { lock (gate) if (bye != "") return; Thread.Sleep(50); } }
     static void Loop() {
         try { SetThreadDpiAwarenessContext((IntPtr)(-4)); } catch (Exception) { }
-        string told = "", front = ""; var picked = DateTime.MinValue; var slow = DateTime.MinValue; var fitted = DateTime.MinValue; double[] had = null;
+        string told = "", front = ""; var shutAt = DateTime.MinValue; var picked = DateTime.MinValue; var slow = DateTime.MinValue; var fitted = DateTime.MinValue; double[] had = null;
         while (true) {
             double[] q; bool sh, foc, dr; string end; string[] want0;
             lock (gate) { q = hole; sh = show; foc = wantFocus; wantFocus = false; end = bye; dr = Drawn; want0 = ask; }
@@ -456,15 +476,19 @@ public static class FcEmuDock {
                 Environment.Exit(0);
             }
             if (proc == null) { Find(); if (proc == null) { Thread.Sleep(250); continue; } Say("\"st\":\"found\""); }
+            if (wantShut) { wantShut = false; lock (away) letGo = true; Unseen(); Shut(); shutAt = DateTime.UtcNow; }
+            if (clip && dr) { if (ringPid != proc.Id) { ringPid = proc.Id; FcRing.Start(ringPid); } } else if (ringPid != 0) { ringPid = 0; FcRing.Stop(); }
             bool lost = !IsWindow(emu) || !IsWindowVisible(emu);               // its window is being made again: catch the new one at once
             if (lost) calm = DateTime.UtcNow;
             bool tick = lost || (DateTime.UtcNow - slow).TotalMilliseconds > 200;
             if (tick) {
                 slow = DateTime.UtcNow; proc.Refresh();
-                if (proc.HasExited) { Say("\"st\":\"gone\",\"docked\":" + (docked || told == "docked" ? "true" : "false")); Environment.Exit(0); }
+                if (proc.HasExited) { job++; lock (away) letGo = true; Say("\"st\":\"gone\",\"docked\":" + (docked || told == "docked" ? "true" : "false") + (ringPid != 0 && FcRing.Hold() ? ",\"past\":1" : "")); if (ringPid != 0 && FcRing.Hold()) Linger(); Environment.Exit(0); }
                 var m = proc.MainWindowHandle;                              // a new window: it went into or out of fullscreen
                 if (m != IntPtr.Zero && m != emu && IsWindowVisible(m) && !Dialog(m)) { if (docked && IsWindow(emu)) { if (dr) Unseen(); else Undock(); } docked = false; emu = m; calm = DateTime.UtcNow; }
             }
+            // it's closing, from its own place, which it saves: leave it there. (Ten seconds later it's still there: out of sight again)
+            if ((DateTime.UtcNow - shutAt).TotalSeconds < 10) { Thread.Sleep(30); continue; }
             if (!IsWindow(emu) || !IsWindowVisible(emu) || q == null) { if (lost) Sayb(true); Thread.Sleep(15); continue; }
             string why = "";
             if ((!docked || tick) && Fullscreen(emu)) why = "full";
@@ -528,7 +552,10 @@ public static class FcEmuDock {
                     else if (a[0] == "note" && IsWindow(noted)) { const uint F = NOMOVE | NOSIZE; SetWindowPos(noted, (IntPtr)(-1), 0, 0, 0, 0, F); SetWindowPos(noted, (IntPtr)(-2), 0, 0, 0, 0, F); SetForegroundWindow(noted); }
                     else if (a[0] == "draw" && a.Length == 6 && watch) { ask = a; job++; }
                     else if (a[0] == "nodraw") { ask = null; job++; }
+                    else if (a[0] == "shut") wantShut = watch;
                     else if (a[0] == "see") see = a[1] == "1";
+                    else if (a[0] == "clip") clip = a[1] == "1" && watch;
+                    else if (a[0] == "save" && a.Length == 2) { string f = Encoding.UTF8.GetString(Convert.FromBase64String(a[1])); var sv = new Thread(delegate () { long ms = 0; try { ms = FcRing.Save(f); } catch (Exception e) { Say("\"err\":\"clip " + e.GetType().Name + "\""); } Say("\"clip\":" + ms); }); sv.IsBackground = true; sv.Start(); }
                     else if (a[0] == "release" || a[0] == "popout" || a[0] == "close") bye = a[0];
                 }
             }
@@ -537,7 +564,7 @@ public static class FcEmuDock {
         Thread.Sleep(9000);
     }
 }
-`;
+` + RING_CS.replace(/^using [\w.]+;\r?\n/gm, '');
 
 /* -------------------------------------------------------------------- pure */
 
@@ -610,13 +637,16 @@ function open(o) {
     let cp, cs;
     try { cp = require('child_process'); cs = csFile(); } catch (e) { fc.log('could not write the dock helper', e && e.message); return null; }
     const mode = o.mode === 'watch' ? 'watch' : 'play';
-    const cmd = "Add-Type -Path '" + cs.replace(/'/g, "''") + "' -ReferencedAssemblies System,System.Core,System.Management; [FcEmuDock]::Run(" + host + ", '" + mode + "', '" + quarkArg(o.quark) + "')";
+    const cmd = "Add-Type -Path '" + cs.replace(/['\u2018-\u201b]/g, (c) => c + c) + "' -ReferencedAssemblies System,System.Core,System.Management; [FcEmuDock]::Run(" + host + ", '" + mode + "', '" + quarkArg(o.quark) + "')";
     let c;
     try { c = cp.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] }); } catch (e) { return null; }
     let buf = '', err = '', over = false, gone = false, place = null, last = '';
-    fs.readFile(iniFile(), 'latin1', (e, text) => { if (!e) place = iniPlace(text); });
+    // (the last one's place isn't written back yet: that's the real one, the file still has where it was in here)
+    if (owed && Date.now() - owed.at < 60000) place = owed.place; else fs.readFile(iniFile(), 'latin1', (e, text) => { if (!e) place = iniPlace(text); });
     const say = (s) => { if (!over) try { o.onState(s); } catch (e) { fc.log.warn('dock', e && e.message); } };
     const send = (line) => { try { c.stdin.write(line + '\n'); } catch (e) { /* gone */ } };
+    let saving = null;
+    const saved = (ms) => { const f = saving; saving = null; if (f) { clearTimeout(f.t); f.ok(ms || 0); } };
     let up, left = false;                                                    // (left: the match you watched is closed with the room)
     const s = {
         mode,
@@ -637,6 +667,12 @@ function open(o) {
             if (rx) send('draw ' + [rx.pipe, PICTURE.stamp, PICTURE.image, PICTURE.at, PICTURE.shape].join(' ')); else send('nodraw');
         },
         see(on) { if (s._see !== !!on) { s._see = !!on; send('see ' + (on ? 1 : 0)); } },
+        clip(on) { send('clip ' + (on ? 1 : 0)); },
+        shut() { if (mode === 'watch') send('shut'); },                      // close the emulator, and tell about it as always ('gone')
+        save(file) {
+            if (over || saving || c.exitCode != null) return Promise.resolve(0);
+            return new Promise(ok => { saving = { ok, t: setTimeout(() => saved(0), 15000) }; send('save ' + Buffer.from(String(file), 'utf8').toString('base64')); });
+        },
         release(front) { end(front ? 'popout' : 'release'); },
         close() { end(mode === 'watch' ? 'close' : 'release'); }
     };
@@ -659,25 +695,29 @@ function open(o) {
             try { m = JSON.parse(line); } catch (e) { continue; }
             if (m.err) { fc.log('dock helper:', m.err); continue; }
             if (m.st === 'on') { up(); continue; }
+            if (m.clip != null) { saved(m.clip); continue; }
             if (m.st === 'gone') { gone = true; if (m.docked) putBack(place); }
             say(m);
         }
     });
     c.stderr.on('data', (d) => { err = (err + d).slice(-400); });
     c.on('error', () => { up(); say({ st: 'failed' }); });
-    c.on('exit', (code) => { up(); if (left) putBack(place, 12); if (!over && !gone) { fc.log('dock helper exited', code, err.trim()); say({ st: 'failed' }); } if (s._rx) { s._rx.close(); s._rx = null; } if (cur === s) cur = null; });
+    c.on('exit', (code) => { up(); saved(0); if (gone) say({ past: 0 }); if (left) putBack(place, 12); if (!over && !gone) { fc.log('dock helper exited', code, err.trim()); say({ st: 'failed' }); } if (s._rx) { s._rx.close(); s._rx = null; } if (cur === s) cur = null; });
     cur = s;
     return s;
 }
 
 // it closed while it was in here, and saved this place as its own: write the old one back (never while one is open)
+let owed = null;
 function putBack(place, tries) {
     if (!place) return;
+    owed = { place, at: Date.now() };
     setTimeout(() => {
         fc.emu.running(true).then((busy) => {
             if (busy !== false) { if (tries > 1) putBack(place, tries - 1); return; }      // (it's still closing)
             const f = iniFile();
             fs.readFile(f, 'latin1', (e, text) => {
+                owed = null;
                 const next = e ? null : iniWithPlace(text, place);
                 if (next != null) fs.writeFile(f, next, 'latin1', () => { /* it opens where it was in here, then */ });
             });

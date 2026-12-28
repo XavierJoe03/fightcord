@@ -625,9 +625,12 @@ const CSS = `
 .fcmmOn b { display: block; font: 700 var(--fc-fs-md)/1.25 var(--fc-font); color: var(--fc-head); font-variant-numeric: tabular-nums; }
 .fcmmOn span { display: block; font-size: var(--fc-fs-sm); color: var(--fc-muted); }
 /* the header pill while you're in the queue */
-.fcfmPill.fcmm-q { font-variant-numeric: tabular-nums; animation: fcmmPulse 1.6s ease-in-out infinite; }
-@keyframes fcmmPulse { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 0 3px var(--fc-accent-soft); } }
-html.fc-still .fcfmPill.fcmm-q { animation: none; }
+/* (the ring is there and only its strength changes: a growing shadow is painted anew every frame, for as long as you wait) */
+.fcfmPill.fcmm-q { position: relative; font-variant-numeric: tabular-nums; }
+.fcfmPill.fcmm-q::after { content: ''; position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: inherit; box-shadow: 0 0 0 3px var(--fc-accent-soft); pointer-events: none;
+    animation: fcmmPulse 1.6s ease-in-out infinite; }
+@keyframes fcmmPulse { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+html.fc-still .fcfmPill.fcmm-q::after { animation: none; }
 /* Match found */
 .fcmmFound { display: flex; align-items: center; }
 .fcmmFound > .fc-avatar { flex: none; margin-right: 14px; }

@@ -19,6 +19,7 @@ const ROOT = path.join(__dirname, '..');
 const args = process.argv.slice(2);
 const opt = (name, def) => { const i = args.indexOf('--' + name); return i >= 0 ? (args[i + 1] || true) : def; };
 const OUT = path.resolve(opt('out', path.join(ROOT, '..', 'fightcord', 'repo', 'docs', 'screenshots')));
+if (!args.includes('--out') && !args.includes('--readme')) { console.error('Say where: --out <folder>, or --readme to replace the README pictures'); process.exit(2); }
 const ONLY = opt('only', '');
 const LANG = opt('lang', '');          // --lang pt / es
 // --site: pictures for the website. No game art anywhere (character faces become their initials, GIFs become
@@ -83,6 +84,40 @@ const SCENES = [
         const draw = () => { const f = p.spare(384 * 224 * 2), a = new Uint16Array(f); for (let y = 0; y < 224; y++) for (let x = 0; x < 384; x++) a[y * 384 + x] = y > 180 ? 0x5a87 : ((x >> 4) + (y >> 4)) % 2 ? 0x3a8f : 0x32ad; for (let y = 90; y < 180; y++) for (let x = 0; x < 30; x++) { a[y * 384 + 90 + x] = 0xe5c7; a[y * 384 + 264 + x] = 0x3d1b; } p.put(f, 384, 224); };
         const t = setInterval(draw, 16); await sleep(1500); clearInterval(t); if (window.__lost) throw new Error('lost: ' + window.__lost);
         ${k ? `fightcord.ui.toast('A pop-up over the game'); const M = fightcord.modules.get('switcher'); if (M && M.open) M.open(); await sleep(600);` : ''}` })),
+    // 4.6: a replay in a room, and the clip window with 3 seconds of the own drawing (site-stage.js) as its video
+    ...['replay', 'clip', 'clip-wait', 'clip-send', 'clip-keys', 'clip-small'].map(k => ({ name: k === 'replay' ? 'room-replay' : k, snap: CHANNEL, w: k === 'clip-small' ? 820 : undefined, wait: 9000, run: `
+        const free = Object.keys(fightcord.app.users()).filter(n => !fightcord.app.isMe(n) && !fightcord.app.playing(n));
+        fightcord.emu.match = () => ({ at: Date.now(), p1: { name: free[3], score: 2 }, p2: { name: free[7], score: 1 } });
+        const C = fightcord.modules.get('clips'); if (!C) throw new Error('no clips'); C.on = () => true;
+        const dk = { show() {}, hole() {}, see() {}, focus() {}, note() {}, close() {}, release() {}, clip() {}, save: async () => 12000 };
+        fightcord.modules.get('watch-room')._demo({ mode: 'watch', replay: ${k === 'replay'}, step: 'live', rom: 'sfiii3nr1', players: [free[3], free[7]], people: free.slice(12, 16), dock: dk, draw: { n: 99, rx: { close() {} }, paint: { size() {}, close() {}, stats: () => ({}) }, el: document.createElement('i') } }); await sleep(500);
+        const c = document.createElement('canvas'), h = document.querySelector('.fcrmHole'); ${require('./site-stage.js')}
+        c.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;image-rendering:pixelated'; h.appendChild(c); await sleep(300);
+        if (${k !== 'replay'}) {
+            const m = new MediaRecorder(c.captureStream(30), { mimeType: 'video/webm' }), parts = []; m.ondataavailable = e => parts.push(e.data); m.start(); const x = c.getContext('2d'); for (let i = 0; i < 30; i++) { x.fillRect(0, 0, 1, 1); await sleep(50); } m.stop(); await sleep(300);
+            const data = new Uint8Array(await new Blob(parts).arrayBuffer());
+            C._fake(() => ${k === 'clip-wait'} ? new Promise(() => {}) : Promise.resolve({ ms: 1500, sound: ${k === 'clip-small' ? 0 : 1}, data }));
+            if (!document.querySelector('[data-act="wr-clip"]')) throw new Error('no Clip button'); document.querySelector('[data-act="wr-clip"]').click(); await sleep(1200);
+            if (${!/wait/.test(k)}) { const e = C._cur(); if (!e.v) throw new Error('no video ' + e.busy); const a = document.querySelector('.fcmclB .h.a'); a.focus(); for (let i = 0; i < 4; i++) a.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); await sleep(400); if (e.a !== 400) throw new Error('cut ' + e.a); if (e.v.error || !e.v.videoWidth) throw new Error('video ' + (e.v.error && e.v.error.message)); }
+            if (${k === 'clip-send'}) { const U = fightcord.modules.get('uploads'), i = fightcord.app.chatInput(), got = []; i.addEventListener('keydown', e => { if (e.key === 'Enter') { got.push(i.value); i.value = ''; } }, true); fightcord.app.setChatText('half a thought'); if (!U.post('https://x.test/c.mp4')) throw new Error('no chat'); await sleep(700); if (got.join() !== 'https://x.test/c.mp4' || i.value !== 'half a thought') throw new Error('post ' + JSON.stringify([got, i.value])); }
+            if (${k === 'clip-send'}) { document.querySelector('.fc-modal-f [data-i="0"]').click(); await sleep(500); }
+            // by keyboard: Play keeps its place, the menu can be reached, and Enter is the row you're on
+            if (${k === 'clip-keys'}) { document.documentElement.classList.add('fc-keys'); const A = () => document.activeElement, key = (k) => A().dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })), v = C._cur().v;
+                const p = document.querySelector('.fcmclB .p .fc-btn'); p.focus(); if (v.paused) await v.play(); v.pause(); await sleep(200); if (!A().closest('.fcmclB .p')) throw new Error('Play lost its place: ' + A().outerHTML.slice(0, 80));
+                const s = document.querySelector('.fc-modal-f [data-i="0"]'); s.focus(); s.click(); await sleep(400); const rows = [...document.querySelectorAll('.fc-menu-item')]; if (A() !== rows[0]) throw new Error('the menu has no focus');
+                key('ArrowUp'); if (A() !== rows[rows.length - 1]) throw new Error('up from the first'); key('Tab'); if (A() !== rows[0]) throw new Error('Tab goes round'); key('ArrowDown'); if (A() !== rows[1]) throw new Error('down'); }
+        }` })),
+    // the website: a watched match, with an own drawing where the game is (site-stage.js)
+    { name: 'site-room', snap: CHANNEL, wait: 9000, run: `
+        const all = Object.keys(fightcord.app.users()).filter(n => !fightcord.app.isMe(n)), free = all.filter(n => !fightcord.app.playing(n)), v = free.slice(12, 18);
+        const say = ${JSON.stringify({ es: ['qué parry más limpio', 'sabía que venía el super', '¿con quién van?', 'con el rojo, siempre', '3-2 o nada \u{1F525}', 'última ronda, aguanta'],
+            pt: ['que parry limpo', 'ele sabia que o super vinha', 'vocês torcem para quem?', 'para o vermelho, sempre', '3-2 ou nada \u{1F525}', 'último round, segura'] }[LANG] ||
+            ['that parry was so clean', 'they knew the super was coming', 'who are you all cheering for?', 'red, always', '3-2 or nothing \u{1F525}', 'last round, hold on'])};
+        const m = [[v[0], say[0]], [v[1], say[1]], [v[2], say[2]], [v[0], say[3]], [v[3], say[4]], [v[1], say[5]]];
+        fightcord.emu.match = () => ({ at: Date.now(), p1: { name: free[3], score: 2 }, p2: { name: free[7], score: 2 } });          // 2-2, as the emulator's files would say
+        fightcord.modules.get('watch-room')._demo({ mode: 'watch', step: 'live', rom: 'sfiii3nr1', quark: '1793300094615-4244', players: [free[3], free[7]], people: v, msgs: m, dock: { show() {}, hole() {}, see() {}, focus() {}, note() {}, close() {}, release() {} } }); await sleep(500);
+        const c = document.createElement('canvas'), h = document.querySelector('.fcrmHole'); ${require('./site-stage.js')}
+        c.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;image-rendering:pixelated'; h.appendChild(c); await sleep(900);` },
     // 4.4: the overlay over the game, on a plain stand-in for the picture (its page as the see-through window has it)
     ...[['all', 1200, 900, ``, `null`], ['right', 1200, 900, `cfg.side = 'right';`, `null`], ['small', 640, 480, `cfg.msgText = true;`, `null`],
         ['states', 1200, 900, ``, `[{ id: 'a', k: 'voice', p: [{ t: 'Muted', i: 'micOff', bad: 1 }, { t: 'RinTohsaka_the_very_long_name', on: 1 }, { t: 'リュウ', on: 1 }] }, { id: 'b', k: 'line', i: 'mic', t: 'Ken wants to talk', s: 'Ctrl+Shift+M to join' }, { id: 'c', k: 'line', i: 'check', t: 'Goal done', n: '10 Parries' }, { id: 'd', k: 'line', i: 'sword', t: 'Chun challenges you' }, { id: 'e', k: 'line', i: 'chat', t: 'Message from <b>x</b>', s: 'a long message that has to be cut off somewhere before it covers the whole game picture' }]`]]
@@ -357,10 +392,49 @@ const SCENES = [
         ${ed === 'new' ? "document.querySelector('#ghHub [data-tc=\"new\"]').click(); await sleep(800);" : ''}
         ${ed === 'edit' || ed === 'edit3' ? "tc.openEditor(Object.assign({}, tc._seedTrial('tr-ken-shippu'), { title: 'Ken: cr.MK, cr.MK, Shippu', steps: [{ n: '2MK', name: 'cr.MK' }, { n: '2MK', name: 'cr.MK', join: 'link' }, { n: '236236K', name: 'Shippu Jinraikyaku', join: 'super', anim: '36bc' }] })); await sleep(500); document.querySelector('#tcEd [data-ed=\"tab\"][data-v=\"" + (tab || 'specials') + "\"]').click(); await sleep(600);" : ''}
         ${tab === 'custom' ? "document.querySelector('#tcEd [data-ed=\"cm\"][data-v=\"623\"]').click(); await sleep(400);" : ''}` })),
+    // 4.6, how things move (node shots.js --only film-vs,film-vs-early,film-room --out <folder>): the VS screen parts, a room's loading screen lifts, a toast leaves
+    { name: 'film-vs', snap: CHANNEL, film: [0, 60, 140, 200, 260, 320, 440], run: `
+        const others = Object.keys(fightcord.app.users()).filter(n => !fightcord.app.isMe(n));
+        fightcord.modules.get('match-screens')._showVs(fightcord.app.me(), others[3]); await sleep(2600);
+        const st = window.setTimeout; window.setTimeout = (f, ms) => (ms === 450 ? 0 : st(f, ms)); document.getElementById('fcmsOverlay').click();` },
+    { name: 'film-vs-early', snap: CHANNEL, film: [0, 60, 200, 320], run: `
+        const others = Object.keys(fightcord.app.users()).filter(n => !fightcord.app.isMe(n));
+        fightcord.modules.get('match-screens')._showVs(fightcord.app.me(), others[3]); await sleep(60);
+        document.getAnimations().forEach(a => { if (a.effect && a.effect.target && a.effect.target.closest('#fcmsOverlay')) { a.pause(); a.currentTime = 420; } });
+        const st = window.setTimeout; window.setTimeout = (f, ms) => (ms === 450 ? 0 : st(f, ms)); document.getElementById('fcmsOverlay').click();` },
+    // three toasts, the oldest leaves: it slides out, the others slide down; a menu opens out of its button; a score lands; all quiet on Subtle
+    { name: 'motion-check', snap: CHANNEL, keepToasts: true, run: `
+        const F = fightcord.ui, frames = async (el, n, get) => { const o = []; for (let i = 0; i < n; i++) { o.push(get(el)); await sleep(25); } return o; }, bad = [], H = document.documentElement;
+        const y = e => Math.round(e.getBoundingClientRect().top), x = e => new DOMMatrix(getComputedStyle(e).transform).m41, op = e => +getComputedStyle(e).opacity;
+        document.querySelectorAll('#fcToasts > *').forEach(t => t.remove());
+        const a = F.toast('First', { ms: 0, urgent: true }), b = F.toast('Second', { ms: 0, urgent: true }); await sleep(500);
+        const y0 = y(b.el); a.close(); const out = await frames(a.el, 5, e => op(e) + ',' + x(e).toFixed(1)); const slide = await frames(b.el, 12, y); await sleep(300);
+        if (!out.some(o => +o.split(',')[0] < .9 && +o.split(',')[0] > 0 && +o.split(',')[1] > 1)) bad.push('toast out ' + out); if (a.el.isConnected) bad.push('toast stays');
+        if (new Set(slide).size < 3 || y(b.el) <= y0) bad.push('no slide ' + y0 + ' ' + slide);
+        const btn = document.querySelector('.fcfmPill') || document.querySelector('.fc-btn'), M = F.menu(btn, [{ label: 'One', fn() {} }]), r = btn.getBoundingClientRect(), p = M.el, or = getComputedStyle(p).transformOrigin; await sleep(300);
+        const q = p.getBoundingClientRect(), mx = q.left + parseFloat(or), my = q.top + parseFloat(or.split(' ')[1]); if (Math.abs(mx - Math.max(q.left, Math.min(q.right, (r.left + r.right) / 2))) > 2 || (r.top > q.bottom ? Math.abs(my - q.bottom) > 2 : r.bottom < q.top && Math.abs(my - q.top) > 2)) bad.push('origin ' + or); M.close();
+        const n = document.createElement('b'); n.textContent = '3'; document.body.appendChild(n); F.land(n); if (n.getAnimations().length !== 1) bad.push('no landing');
+        H.classList.add('fc-subtle'); const n2 = n.cloneNode(true); document.body.appendChild(n2); F.land(n2); if (n2.getAnimations().length) bad.push('subtle lands'); b.close(); const o2 = await frames(b.el, 5, e => op(e) + ',' + x(e)); if (o2.some(o => +o.split(',')[1]) || !o2.some(o => +o.split(',')[0] < 1)) bad.push('subtle toast ' + o2); H.classList.remove('fc-subtle'); n.remove(); n2.remove();
+        const rows = document.getAnimations().filter(a => a.effect.target && a.effect.target.closest && a.effect.target.closest('.usersListWrapper') && a.animationName !== 'cerbAntiFlash').length; if (rows > 20) bad.push('rows ' + rows + ' ' + [...new Set(document.getAnimations().filter(a => a.effect.target && a.effect.target.closest && a.effect.target.closest('.usersListWrapper')).map(a => (a.animationName || a.transitionProperty) + ' on ' + a.effect.target.className.slice(0, 40)))].slice(0, 5));
+        if (bad.length) throw new Error(bad.join(' | '));` },
+    { name: 'film-room', snap: CHANNEL, film: [0, 60, 140, 200, 260, 320, 420], run: `
+        const free = Object.keys(fightcord.app.users()).filter(n => !fightcord.app.isMe(n) && !fightcord.app.playing(n)), W = fightcord.modules.get('watch-room');
+        fightcord.emu.match = () => ({ at: Date.now(), p1: { name: free[3], score: 2 }, p2: { name: free[7], score: 1 } });
+        const dk = { show() {}, hole() {}, see() {}, focus() {}, note() {}, close() {}, release() {}, clip() {} };
+        const r = W._demo({ mode: 'watch', step: 'ready', rom: 'sfiii3nr1', players: [free[3], free[7]], people: free.slice(12, 16), dock: dk, draw: { n: 0, rx: { close() {} }, paint: { size() {}, close() {}, stats: () => ({}) }, el: document.createElement('i') } }); await sleep(900);
+        const c = document.createElement('canvas'), h = document.querySelector('.fcrmHole'); ${require('./site-stage.js')}
+        c.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;image-rendering:pixelated'; h.appendChild(c); await sleep(300);
+        if (!document.querySelector('.fcrmLoad')) throw new Error('not loading');
+        const st = window.setTimeout; window.setTimeout = (f, ms) => (ms === 450 ? 0 : st(f, ms)); Date.now = (n => () => n)(Date.now()); r.step = 'live'; W._render(); document.body.offsetWidth;` },
     { name: 'vs', snap: CHANNEL, run: `
         const others = Object.keys(fightcord.app.users()).filter(n => !fightcord.app.isMe(n));
         fightcord.modules.get('match-screens')._showVs(fightcord.app.me(), others[3]);
         await sleep(2600);` },
+    // Animations off: everything stands still, and the pictures are still there (4.6 hid them once)
+    { name: 'vs-off', snap: CHANNEL, run: `
+        document.documentElement.classList.add('fc-still'); const others = Object.keys(fightcord.app.users()).filter(n => !fightcord.app.isMe(n));
+        fightcord.modules.get('match-screens')._showVs(fightcord.app.me(), others[3]); await sleep(900);
+        const art = [...document.querySelectorAll('#fcmsOverlay .art')]; if (!art.length || art.some(a => getComputedStyle(a).display === 'none')) throw new Error('no pictures: ' + art.length);` },
     // 3.13: matchmaking's banner (ranked FT3), half-way through the entrance, and FIGHT! at the end
     ...[['vs-mm', 2600, ''], ['vs-mid', 820, ''], ['vs-fight', 0, 'fight']].map(([name, wait, end]) => ({ name, snap: CHANNEL, run: `
         const others = Object.keys(fightcord.app.users()).filter(n => !fightcord.app.isMe(n));
@@ -1008,7 +1082,7 @@ function cdp(wsUrl) {
                 ${sc.run}
                 ${SITE ? SITE_POST : ''}
                 ${sc.keepToasts ? '' : "document.querySelectorAll('#fcToasts > *').forEach(t => t.remove()); { const s = document.createElement('style'); s.textContent = '#fcToasts { display: none !important; }'; document.head.appendChild(s); }"}
-                document.getAnimations().forEach(a => { try { a.finish(); } catch (e) {} });
+                ${sc.film ? 'window.__film = document.getAnimations().filter(a => a.playState === "running" && a.effect.getComputedTiming().endTime !== Infinity); __film.forEach(a => a.pause());' : 'document.getAnimations().forEach(a => { try { a.finish(); } catch (e) {} });'}
                 await sleep(400);
                 return JSON.stringify(window.__demoLeaks ? window.__demoLeaks() : ['demo mode did not load']); })()`;
             const r = await c.send('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true });
@@ -1018,6 +1092,11 @@ function cdp(wsUrl) {
                 bad++;
                 console.log('✗ ' + sc.name + ': NOT saved - ' + leaks.slice(0, 5).join(', '));
             } else {
+                // film: the same moment, stopped at a few points in time (ms after it began): <name>-<ms>.png
+                for (const ms of sc.film || []) {
+                    await c.send('Runtime.evaluate', { expression: `__film.forEach(a => { a.currentTime = ${ms}; }); new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))`, awaitPromise: true });
+                    fs.writeFileSync(path.join(OUT, sc.name + '-' + String(ms).padStart(4, '0') + '.png'), Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'));
+                }
                 const shot = await c.send('Page.captureScreenshot', { format: 'png' });
                 const file = path.join(OUT, sc.name + '.png');
                 fs.writeFileSync(file, Buffer.from(shot.result.data, 'base64'));

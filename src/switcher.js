@@ -340,7 +340,7 @@ function close() {
     box = null;
     items = []; shown = [];
     if (unlayer) { unlayer(); unlayer = null; }
-    if (fc.ui.animateOut) fc.ui.animateOut(b); else b.remove();
+    b.remove();                         // (no animation, opening or closing: it's a key you press all day)
 }
 
 /* ============================================================== the shortcuts */
@@ -377,6 +377,7 @@ const KEYS = [
     { combo: 'Ctrl+Shift+F', label: N_('Next favorite chat text style'), mod: 'fontstyle' },
     { combo: 'F1–F8', label: N_('Your chat macros (in the chat box)'), mod: 'fontstyle' },
     { combo: '←→ ↑↓', label: N_('Move through the game library in Discover'), mod: 'discover-library' },
+    { combo: 'C', label: N_('Clip the last 30 seconds (in a room where you watch)'), mod: 'clips' },
     { combo: 'Esc', label: N_('Close the top pop-up or page') }
 ];
 
@@ -412,7 +413,7 @@ function onKeyDown(e) {
 const CSS = `
 #fcSwitch { align-items: flex-start; }
 #fcSwitch .fcswWin { width: 600px; max-width: calc(100vw - 48px); margin-top: 12vh; overflow: hidden; border-radius: var(--fc-r4); background: var(--fc-s1);
-    box-shadow: 0 0 0 1px var(--fc-divider), var(--fc-elev-3); font: var(--fc-fs-md)/1.3 var(--fc-font); color: var(--fc-text); animation: fcCardIn var(--fc-med) var(--fc-ease) both; }
+    box-shadow: 0 0 0 1px var(--fc-divider), var(--fc-elev-3); font: var(--fc-fs-md)/1.3 var(--fc-font); color: var(--fc-text); }
 #fcSwitch .fcswIn { display: flex; align-items: center; height: 54px; padding: 0 16px; box-shadow: inset 0 -1px 0 var(--fc-divider); }
 #fcSwitch .fcswIn > .fc-ic { flex: none; width: 18px; height: 18px; color: var(--fc-muted); }
 #fcSwitch .fcswIn input { flex: 1 1 auto; min-width: 0; height: 54px; margin: 0 12px; padding: 0; border: 0; outline: 0; background: transparent;
