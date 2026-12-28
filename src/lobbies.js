@@ -317,6 +317,8 @@ function Room(o) {
             if (isId(b.re)) item.re = b.re;
             // 3.8: forwarded from another chat (who wrote it, when)
             if (b.fw && typeof b.fw === 'object') item.fw = { n: clip(b.fw.n, 40) || '?', at: +b.fw.at || 0 };
+            // 4.7: written in a watch party: which one, which start of it, and at which frame of the replay
+            if (b.pt && typeof b.pt === 'object' && /^[0-9a-f]{16}$/.test(String(b.pt.i))) item.pt = { i: b.pt.i, r: +b.pt.r || 0, f: +b.pt.f || 0 };
             const poll = cleanPoll(b.poll);
             if (poll) item.poll = poll;
             push(item);
@@ -711,6 +713,7 @@ function onEvent(L, ev) {
     if (!b || typeof b.t !== 'string') return;
     if (L.lb.dm && typeof b.n === 'string') b.n = ev.pubkey === L.pk ? me() || b.n : L.lb.dm.n;
     const sent = typeof b.ms === 'number' && Math.abs(b.ms - ev.created_at * 1000) < 120000 ? b.ms : ev.created_at * 1000;
+    if (ev.kind === LIVE && /^pty/.test(b.t)) { const W = mod('watch-party'); if (W && !(L.room.out.has(ev.pubkey) && !L.room.members.has(ev.pubkey))) W.hear(L.lb.id, ev.pubkey, b, () => V.checkEvent(ev)); return; }
     if (ev.kind === LIVE) { onLive(L, ev.pubkey, b, sent); return; }
     applyEv(L, recOf(ev, b, tk.ep, (t) => { const x = L.topics.get(t); return x ? x.key : null; }), true);
 }
@@ -1174,14 +1177,14 @@ function closeLobby(id) {
     return true;
 }
 
-function send(id, text, re, fw, poll) {
+function send(id, text, re, fw, poll, pt) {
     const L = rooms.get(id);
     const x = String(text || '').trim().slice(0, MAX_TEXT);
     if (!L || !x || L.lb.removed || L.lb.closed) return false;
     if (L.lastSend && now() - L.lastSend < 500) return false;
     L.lastSend = now();
     L.typAt = 0;
-    const body = Object.assign({ t: 'msg', x, n: me() || 'You', g: myGravatar() }, re ? { re } : {}, fw ? { fw: { n: String(fw.n || '').slice(0, 40), at: +fw.at || 0 } } : {}, poll ? { poll } : {});
+    const body = Object.assign({ t: 'msg', x, n: me() || 'You', g: myGravatar() }, re ? { re } : {}, fw ? { fw: { n: String(fw.n || '').slice(0, 40), at: +fw.at || 0 } } : {}, poll ? { poll } : {}, pt ? { pt } : {});
     if (demo) { applyEv(L, { id: 'd' + now() + (demoN++), pk: L.pk, at: now(), ep: 0, b: body }, false); return true; }
     const ok = !!post(L, body);
     // a DM to someone who isn't your friend yet: the DMs module lets them know (a message request)
@@ -1567,7 +1570,8 @@ function markRead(id) {
 
 function notify(L, rec) {
     if (rec.pk === L.pk || rec.at < bootAt - 60000 || rec.at <= (L.lb.lastRead || 0)) return;
-    const shown = view.id === L.lb.id && view.page && document.hasFocus && document.hasFocus();
+    const W = mod('watch-party');                                 // (a watch party's room shows this chat too)
+    const shown = ((view.id === L.lb.id && view.page) || (W && W.showing(L.lb.id))) && typeof document !== 'undefined' && document.hasFocus && document.hasFocus();
     if (shown) { if (view.hold !== L.lb.id) markRead(L.lb.id); return; }
     const m = L.room.msgs.find(x => x.id === rec.id);
     if (!m) return;
@@ -2908,7 +2912,7 @@ function chatHtml(L) {
                     `<small>${E(it.fw.n)}${it.fw.at ? ' · ' + E(when(it.fw.at)) : ''}</small></div></div>`
                 : `<span class="tx">${jumbo(it.x) ? jumboHtml(it.x) : richText(it.x, meName)}${it.ed ? `<span class="edt" title="${E(when(it.ed))}"> (${E(T('edited'))})</span>` : ''}</span>${embSlot(it)}`;
             return `<div class="ln${it.poll ? ' hasPoll' : jumbo(it.x) ? ' jumbo' : ''}${mentions(it.x, meName) ? ' at' : ''}${pinned.has(it.id) ? ' pinned' : ''}${editing ? ' editing' : ''}${isSticker(it.x) ? ' stk' : ''}" data-mid="${E(it.id)}"${mine && !it.poll ? ' data-own="1"' : ''} title="${E(when(it.at))}">` +
-                `${body}${rxHtml(it.id)}</div>`;
+                `${body}${!it.fw && !it.poll && !editing && mod('watch-party') ? mod('watch-party').linkHtml(it.x) : ''}${rxHtml(it.id)}</div>`;
         };
         out += `<div class="fclbG${g.re ? ' re' : ''}">${quote}<div class="gr"><span class="av" data-who="${E(g.pk)}">${avatarOf(real, (m && m.g) || g.g, 40)}</span><div class="bd">` +
             `<div class="hd"><b data-who="${E(g.pk)}" style="color:${fc.data.hashColor(real)}"${name !== real ? ` title="${E(real)}"` : ''}>${E(name)}</b>${marks(L, g.pk, king)}` +
@@ -3275,7 +3279,7 @@ function renderPage(first) {
     const dm = view.mode === 'dm';
     const body = view.page.body;
     if (!body.querySelector('.fclbWrap')) {
-        body.innerHTML = `<div class="fclbWrap"><div class="fclbSide" data-l3-dock="1"></div><div class="fclbMain fcupArea"><div class="fclbBar"><div class="fclbTop"></div><div class="fclbEnd"></div></div><div class="fclbStage"></div><div class="fclbLog"></div><div class="fclbPane"></div>` +
+        body.innerHTML = `<div class="fclbWrap"><div class="fclbSide" data-l3-dock="1"></div><div class="fclbMain fcupArea"><div class="fclbBar"><div class="fclbTop"></div><div class="fclbEnd"></div></div><div class="fclbPty"></div><div class="fclbStage"></div><div class="fclbLog"></div><div class="fclbPane"></div>` +
             `<div class="fclbReply"></div><div class="fclbFoot"></div><div class="fclbTyp"></div><div class="fclbHl"></div><div class="fclbTb"></div></div><div class="fclbMem"></div></div>`;
     }
     // what had the keyboard (the editor and the search box are kept between renders)
@@ -3296,7 +3300,7 @@ function renderPage(first) {
         set('.fclbTop', D && D.homeTopHtml ? D.homeTopHtml() : '');
         set('.fclbPane', D && D.homeHtml ? D.homeHtml() : '');
         set('.fclbMem', D && D.activeHtml ? D.activeHtml() : '');
-        set('.fclbTb', ''); set('.fclbReply', ''); set('.fclbTyp', ''); set('.fclbStage', '');
+        set('.fclbTb', ''); set('.fclbReply', ''); set('.fclbTyp', ''); set('.fclbStage', ''); set('.fclbPty', '');
         body.querySelector('.fclbWrap').classList.remove('srch');
         const f = body.querySelector('.fclbFoot');
         if (f.__k !== 'home') { f.__k = 'home'; f.innerHTML = ''; }
@@ -3309,6 +3313,8 @@ function renderPage(first) {
     set('.fclbMem', searching ? searchHtml(L) : L.lb.dm ? (D && D.profileHtml ? D.profileHtml(L.lb.dm.pk) : '') : L.lb.group ? groupMembersHtml(L) : membersHtml(L));
     placeSearch(set('.fclbTop', L.lb.dm ? dmTopHtml(L) : L.lb.group ? groupTopHtml(L) : topHtml(L)), srFocus);
     set('.fclbTb', toolbarHtml(L));
+    const WP = mod('watch-party');
+    set('.fclbPty', WP ? WP.cardHtml(L.lb.id) : '');
     set('.fclbReply', replyHtml(L));
     set('.fclbTyp', tab === 'chat' ? typingHtml(L) : '');
     renderStage(body.querySelector('.fclbStage'), L);
@@ -3592,6 +3598,9 @@ function jumpTo(mid) {
 
 function onPageClick(e) {
     if (e.target.closest('.fclbEnd [data-act="lb-close"]')) { if (view.page) view.page.close(); return; }
+    // 4.7: a watch party's card, and Watch together under a replay's link
+    const ptb = e.target.closest('[data-act^="pt-"]');
+    if (ptb) { const W = mod('watch-party'); if (W) W.click(ptb.dataset.act, ptb, view.id); return; }
     // the DM list, the Friends view, the profile: the DMs module's
     if (view.mode === 'dm') { const D = mod('dms'); if (D && D.pageClick && D.pageClick(e, view.id)) return; }
     const L = rooms.get(view.id);
@@ -3676,7 +3685,7 @@ function onPageClick(e) {
     if (act === 'lb-vleave') { voiceLeave(); return; }
     if (act === 'lb-leave') { leave(L.lb.id); return; }
     const link = e.target.closest('[data-href]');
-    if (link) { const u = link.dataset.href; if (/^https?:\/\//.test(u)) { try { require('electron').shell.openExternal(u); } catch (err) { window.open(u, '_blank'); } } return; }
+    if (link) { const u = link.dataset.href; if (/^https:\/\/replay\.fightcade\.com\//.test(u) && fc.app.openReplay) { fc.app.openReplay(u); return; } if (/^https?:\/\//.test(u)) { try { require('electron').shell.openExternal(u); } catch (err) { window.open(u, '_blank'); } } return; }
     const who = e.target.closest('[data-who]');
     if (who) memberMenu(who, L, who.dataset.who);
 }
@@ -3927,6 +3936,10 @@ function memberMenu(anchor, L, pk) {
     const items = [];
     if (!self) {
         const st = statusOf(L, pk);
+        // 4.7: they're in a set: watch it, alone or with the lobby
+        const u = st.on ? watchOf(m.n) : '', W = mod('watch-party');
+        if (u) items.push({ label: T('Watch'), icon: 'eye', fn: () => openUriL(u) });
+        if (u && W && W.can(u)) items.push({ label: T('Watch together'), icon: 'users', fn: () => W.together(id, u, [m.n, oppOf(m.n)]) });
         if (st.on) items.push({ label: T('Challenge in {game}', { game: fc.fmt.short(gameName(L.lb), 24) }), icon: 'sword', fn: () => challenge(id, pk) });
     }
     if (!self && vr && vr.id === id && vr.peers.has(pk)) items.push({ label: T('Voice volume: {n}%', { n: Math.round((cfg.vol && cfg.vol[pk] != null ? cfg.vol[pk] : 1) * 100) }), icon: 'speaker', fn: () => setTimeout(() => volMenu(rect, pk), 0) });
@@ -4729,6 +4742,26 @@ const api = {
     reportSet: (set) => reportSet(set),
     code: (id) => { const lb = lobbyById(id), L = rooms.get(id); return lb && L ? encodeCode(lb.seeds[lb.epoch], L.room.owner || lb.owner) : ''; },
     inVoice: () => (vr ? vr.id : ''),
+    // 4.7, for watch-party.js: a live-only signal, the chats you can write in, one chat as it's shown, a face, the voice room
+    live(id, body) { const L = rooms.get(id); return !!(L && !L.lb.closed && post(L, body, true)); },
+    targets: () => (cfg ? forwardTargets().filter(t => { const L = rooms.get(t.id), D = mod('dms'); return !!L && !!L.pk && !L.room.muteEnd(L.pk, now()) && !(t.lb.dm && D && D.canWrite && !D.canWrite(t.lb.dm.pk)); }).map(t => ({ id: t.id, label: t.label, kind: t.kind })) : []),
+    say: (id, text, pt) => send(id, text, '', null, null, pt),
+    chat(id, max) {
+        const L = rooms.get(id);
+        if (!L) return null;
+        const D = L.lb.group ? mod('dms') : null, u = L.pk ? L.room.muteEnd(L.pk, now()) : 0;
+        return { id, name: chatLabel(L.lb), kind: L.lb.dm ? 'dm' : L.lb.group ? 'group' : 'lobby', pk: L.pk, off: L.lb.removed || L.lb.closed ? 'gone' : u ? 'muted' : '', quiet: L.lb.notify === 'none' || muted(L.lb),
+            msgs: !max ? [] : L.room.visible().filter(m => !m.sys && !(D && D.blocked && D.blocked(m.pk))).slice(-max).map(m => ({ id: m.id, pk: m.pk, n: nameOf(L, m.pk, m.n), real: m.n, at: m.at, pt: m.pt || null,
+                html: `<span class="tx">${jumbo(m.x) ? jumboHtml(m.x) : richText(m.x, me())}</span>${m.poll ? '' : embSlot(m)}`, only: isSticker(m.x) })) };
+    },
+    nameIn(id, pk, n) { const L = rooms.get(id); return L ? nameOf(L, pk, n) : n || '?'; },
+    canModIn(id, pk) { const L = rooms.get(id); return !!(L && !L.lb.dm && !L.lb.group && L.room.canMod(pk)); },
+    face(id, pk, n, size) { const L = rooms.get(id), m = L && L.room.members.get(pk); return avatarOf((m && m.n) || n || '?', (m && m.g) || (L && pk === L.pk ? myGravatar() : ''), size); },
+    fill: (log) => fillEmbeds(log),
+    voiceIn(id) { const L = rooms.get(id), on = !!(vr && vr.id === id); let n = on ? 1 : 0; if (L) L.live.forEach((x, pk) => { if (x.v && pk !== L.pk && liveOf(L, pk)) n++; }); return { on, muted: !!(on && vr.muted), n }; },
+    muteVoice: () => voiceMute(),
+    touch: (id) => changed(id),
+    closePage: () => { if (view.page) view.page.close(); },
     // in the same call as this player already? (voice.js: no second line to an opponent you're talking to)
     inVoiceWith: (name) => { const L = vr && rooms.get(vr.id); return !!L && [...vr.peers.keys()].some(pk => lc((whoIs(L, pk) || L.live.get(pk) || {}).n) === lc(name)); },
     // who's in your lobbies: lower-case name -> the lobbies' names (for the member list)

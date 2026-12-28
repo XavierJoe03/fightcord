@@ -70,7 +70,7 @@ const PLUGIN_GROUPS = [
     [N_('Look'), ['discord-theme.js', 'branding.js', 'layout3.js', 'layout4.js', 'channel-banner.js', 'backgrounds.js', 'rank-icons.js', 'system-logos.js', 'login-screen.js', 'emu-skin.js', 'music.js', 'seasons.js']],
     [N_('Chat'), ['chat-extras.js', 'translate.js', 'emoji.js', 'fontstyle.js', 'uploads.js', 'inbox.js', 'context-menu.js']],
     [N_('Players & friends'), ['member-list.js', 'hover-cards.js', 'profile-card.js', 'notes.js', 'friends.js', 'presence.js', 'headcount.js', 'lobbies.js', 'voice.js']],
-    [N_('Matches'), ['scout.js', 'challenge-filters.js', 'find-match.js', 'discord-link.js', 'match-screens.js', 'challenge-card.js', 'goals.js', 'game-overlay.js', 'watch-room.js', 'clips.js']],
+    [N_('Matches'), ['scout.js', 'challenge-filters.js', 'find-match.js', 'discord-link.js', 'match-screens.js', 'challenge-card.js', 'goals.js', 'game-overlay.js', 'watch-room.js', 'watch-party.js', 'clips.js']],
     [N_('Stats & games'), ['stats.js', 'analytics.js', 'progress.js', 'set-review.js', 'game-hub.js', 'feed.js', 'events.js', 'welcome.js']]
 ];
 const APP_GROUP = N_('App');
@@ -91,7 +91,7 @@ const PLUGINS = [
     ['analytics.js', N_('Match analytics')], ['progress.js', N_('Rank & ELO history')], ['goals.js', N_('Training goals')], ['feed.js', N_('Lobby feed')], ['welcome.js', N_('Welcome screen & tour')], ['events.js', N_('Event reminders')], ['friends.js', N_('Friends')], ['notes.js', N_('Player notes & tags')],
     ['challenge-card.js', N_('Challenge card')], ['channel-banner.js', N_('Channel banner')], ['hover-cards.js', N_('Member hover cards')],
     ['profile-card.js', N_('Profile popout')], ['context-menu.js', N_('Right-click menu')], ['inbox.js', N_('Notification inbox')], ['backgrounds.js', N_('Animated backgrounds')], ['music.js', N_('Background music')], ['discord-rpc.js', N_('Discord status')], ['streamer.js', N_('Streamer mode & OBS overlay')], ['login-screen.js', N_('Login screen')], ['emu-skin.js', N_('Emulator overlay')], ['game-hub.js', N_('Game hub (Rankings, Replays, Events, Profile)')], ['presence.js', N_('Fightcord players (who has Fightcord)')], ['headcount.js', N_('Fightcord player count')], ['rank-icons.js', N_('Rank icons')], ['system-logos.js', N_('System logos')], ['voice.js', N_('Voice chat with opponents')], ['lobbies.js', N_('Private lobbies')], ['uploads.js', N_('Pictures in chat')], ['layout3.js', N_('Fightcord layout (title bar, your panel)')], ['layout4.js', N_('Match panel (4.0 layout)')], ['switcher.js', N_('Quick switcher & shortcuts')],
-    ['backup.js', N_('Automatic backups')], ['saved-replays.js', N_('Saved replays')], ['set-review.js', N_('3rd Strike set review')], ['game-overlay.js', N_('Overlay over the game')], ['emu-dock.js', N_('Emulator in a page')], ['watch-room.js', N_('Live rooms')], ['clips.js', N_('Match clips')], ['seasons.js', N_('Christmas and New Year')], ['lobby-tournament.js', N_('Lobby tournaments')],
+    ['backup.js', N_('Automatic backups')], ['saved-replays.js', N_('Saved replays')], ['set-review.js', N_('3rd Strike set review')], ['game-overlay.js', N_('Overlay over the game')], ['emu-dock.js', N_('Emulator in a page')], ['watch-room.js', N_('Live rooms')], ['watch-party.js', N_('Watch parties')], ['clips.js', N_('Match clips')], ['seasons.js', N_('Christmas and New Year')], ['lobby-tournament.js', N_('Lobby tournaments')],
     ['snapshot.js', N_('Snapshot tool (dev)')]
 ];
 

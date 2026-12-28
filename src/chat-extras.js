@@ -606,6 +606,7 @@ function embedEl(p, onGone) {
             ${p.desc ? `<div class="fcxDesc">${E(p.desc)}</div>` : ''}
             ${img}`;
     }
+    if (p.kind === 'clip') trueColours(div.querySelector('video'));
     // a Blossom picture that won't load: the same file (by its hash) from the other servers, in turn
     div.querySelectorAll('img, video, audio').forEach(i => {
         const alts = fc.data.blossomAlts ? fc.data.blossomAlts(i.getAttribute('src') || '') : [];
@@ -630,6 +631,34 @@ function renderPreview(line, p) {
         else hideUrlBlock(line, line.dataset.fcxUrl);
     }
     bc.appendChild(div);
+}
+
+// 4.7: with HDR on in Windows a video in the chat came out far too bright (clips.js says why, and has the way around it). The
+// file has to be here for that, so it's fetched when you press play; a big or slow one plays as it is
+const BIG = 40e6, kept = [];
+function trueColours(v) {
+    const C = fc.modules.get('clips'), url = v && v.getAttribute('src');
+    if (!C || !C.shown || typeof Buffer === 'undefined' || !/^https:.*\.mp4(?:[?#]|$)/i.test(url || '')) return;
+    v.addEventListener('play', () => {
+        const at = v.currentTime, stop = new AbortController(), slow = setTimeout(() => stop.abort(), 8000);
+        let mine = true;
+        v.pause();
+        const on = () => { if (mine) { mine = false; clearTimeout(slow); if (v.isConnected) v.play().catch(() => {}); } };
+        fetch(url, { signal: stop.signal }).then(r => {
+            if (!r.ok || !(+r.headers.get('content-length') < BIG)) { stop.abort(); throw new Error('size'); }
+            return r.arrayBuffer();
+        }).then(a => {
+            const raw = Buffer.from(a), b = C.shown(raw);
+            if (b === raw || !v.isConnected) return;
+            const src = URL.createObjectURL(new Blob([b], { type: 'video/mp4' }));
+            v.src = src; v.currentTime = at;
+            kept.push({ v, src });
+            // (only the last few stay in memory: an older one goes back to its link)
+            const k = kept.length > 3 ? kept.findIndex(o => !o.v.isConnected || o.v.paused) : -1;
+            if (k >= 0) { const o = kept.splice(k, 1)[0]; if (o.v !== v) { o.v.src = o.v.dataset.src0; trueColours(o.v); } URL.revokeObjectURL(o.src); }
+        }).catch(() => { /* as it is */ }).then(on);
+    }, { once: true });
+    v.dataset.src0 = url;
 }
 
 // any link -> its embed, for chats that aren't Fightcade's (private lobbies, DMs): Promise<element|null>.
@@ -1318,6 +1347,8 @@ const api = {
     _buildPreview: (u) => buildPreview(u),
     // the dev harness: show a preview for a made-up file (blob: URLs only there)
     _render(line, p) { try { imageAllowedHook = (u) => /^blob:/.test(u); renderPreview(line, p); } finally { imageAllowedHook = null; } },
+    _video: (v) => trueColours(v),
+    _fc: (f) => { fc = f; },
     _viewer: (src, link) => openViewer(src, link || src),
     _allowed: allowed,
     _sweep: () => sweep(),

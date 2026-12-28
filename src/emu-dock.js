@@ -20,6 +20,7 @@
  * onState({ st }): 'docked' | 'away' (minimized or fullscreen, { why }) | 'gone' (the emulator closed) | 'failed'.
  * onState({ past: 0 }): the emulator closed a while ago, and what was kept for a clip is gone too.
  * onState({ pics: 1 }): the first picture was sent. { pics: 0, why }: the picture can't be read.
+ * onState({ frame }): how many frames the game has run, about once a second (4.7: how far each member of a watch party is).
  * onState({ port }): draw({ pipe: 'ws-' + word }) waits there for the drawing thread (4.6.2, emu-picture.js listen()).
  * onState({ pad: [[names], [names]] }): the pictures' tags say what both players press, and these are their buttons.
  *
@@ -248,7 +249,7 @@ public static class FcEmuDock {
             if (!Rd(p, mb + 0x3C, four) || !Rd(p, mb + U(four, 0), head) || U(head, 8) != stamp || U(head, 80) != image) { No(me, "exe"); return; }
             keys = null; if (a.Length > 8) { long li = long.Parse(a[6]), fr = long.Parse(a[7]), to = long.Parse(a[8]); var kt = new Thread(delegate () { Keys(me, pid, mb, li, fr, to); }); kt.IsBackground = true; kt.Start(); }
             Stream way; if (a[1].StartsWith("ws-")) { way = Wait(a[1].Substring(3), me); if (way == null) { No(me, "ws"); return; } } else { var np = new NamedPipeClientStream(".", a[1], PipeDirection.Out); np.Connect(3000); way = np; }
-            uint held = 0; var some = new byte[512]; var beat = Stopwatch.StartNew(); double shown = 0;
+            uint held = 0; var some = new byte[512]; var beat = Stopwatch.StartNew(); double shown = 0; long count = a.Length > 9 ? long.Parse(a[9]) : 0; double toldAt = -1000;
             using (var o = way) {
                 // a page that's busy holds up only the sending: that takes the newest one when it can, and the clip still gets them all
                 var gate = new object(); byte[] wait = null, spare = null; bool cut = false; var go = new AutoResetEvent(false);
@@ -258,6 +259,7 @@ public static class FcEmuDock {
                 byte[] x = null, y = null, last = null, pk = null; var sh = new byte[24]; int w = 0, h = 0, pitch = 0; bool pend = false, told = false; int blind = 0;
                 while (me == job) {
                     if (cut) { No(me, "pipe"); return; }
+                    if (count != 0 && beat.Elapsed.TotalMilliseconds - toldAt >= 1000) { toldAt = beat.Elapsed.TotalMilliseconds; if (Rd(p, mb + count, four)) Say("\"frame\":" + U(four, 0)); }
                     if (!see) { Thread.Sleep(40); continue; }
                     if (tall) { No(me, "tall"); return; }                   // (a game made for a standing screen: its picture lies on its side in here)
                     // an emulator that closes can't be read any more a moment before Windows calls it closed: no reason to give up
@@ -699,8 +701,9 @@ function iniWithPlace(text, place) {
 // Where the emulator keeps its finished picture: Fightcade's FBNeo v0.2.97.44-55, the exe with this stamp and size. at = the
 // address of the picture, shape = width, height, _, bytes per row, _, bytes per dot. With any other exe the window goes over
 // the gap instead. (dev-harness/dock-live/shape.py finds them in a new one)
+// frames = how many frames the game has run (what its own Lua framecount() reads)
 // list = the address of its list of inputs, from / to = the part of the exe with every game's names for them
-const PICTURE = { stamp: 0x668ba427, image: 0x714b000, at: 0x2D94014, shape: 0xE034E4, list: 0x1C55214, from: 0xB29000, to: 0x1C34400 };
+const PICTURE = { stamp: 0x668ba427, image: 0x714b000, at: 0x2D94014, shape: 0xE034E4, list: 0x1C55214, from: 0xB29000, to: 0x1C34400, frames: 0x2D21B2C };
 
 /* ------------------------------------------------------------------ module */
 
@@ -758,7 +761,7 @@ function open(o) {
         draw(rx) {
             if (s._rx && s._rx !== rx) s._rx.close();
             s._rx = rx || null;
-            if (rx) send('draw ' + [rx.pipe, PICTURE.stamp, PICTURE.image, PICTURE.at, PICTURE.shape, PICTURE.list, PICTURE.from, PICTURE.to].join(' ')); else send('nodraw');
+            if (rx) send('draw ' + [rx.pipe, PICTURE.stamp, PICTURE.image, PICTURE.at, PICTURE.shape, PICTURE.list, PICTURE.from, PICTURE.to, PICTURE.frames].join(' ')); else send('nodraw');
         },
         see(on) { if (s._see !== !!on) { s._see = !!on; send('see ' + (on ? 1 : 0)); } },
         clip(on) { send('clip ' + (on ? 1 : 0)); },

@@ -61,7 +61,9 @@ os nomes na imagem do jogo só funcionam no Windows por enquanto. Detalhes em [d
 ## O que você ganha
 
 **O visual**
-- **Novo na 4.6: clipes e replays em uma sala (Windows, jogos do FBNeo).** Aperte Clipe enquanto assiste e os últimos 30
+- **Novo na 4.7: sessões em grupo (Windows, jogos do FBNeo).** Assista a uma partida ou a um replay junto com uma sala
+  privada, um grupo ou um amigo: o replay começa para todos no mesmo momento, com o chat de vocês ao lado e a voz aberta.
+- **Clipes e replays em uma sala (Windows, jogos do FBNeo).** Aperte Clipe enquanto assiste e os últimos 30
   segundos viram um vídeo com o som do próprio jogo: corte, salve ou envie. Os replays também abrem dentro do
   Fightcord, com o que os dois jogadores apertam ao lado do jogo.
 - **Novo na 4.5: as partidas abrem dentro do Fightcord (Windows, jogos do FBNeo).** Assista alguém ou aceite um desafio

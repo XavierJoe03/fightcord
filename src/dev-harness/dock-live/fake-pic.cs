@@ -54,7 +54,7 @@ public class FcFakePic : Form {
             var tm = CreateWaitableTimerExW(IntPtr.Zero, IntPtr.Zero, 2, 0x1F0003); var row = new short[W]; var sw = Stopwatch.StartNew(); double next = 0; int n = 0;
             while (!stop) {
                 next += 1000 / 59.6; long due = -(long)((next - sw.Elapsed.TotalMilliseconds) * 10000); if (due < 0) { SetWaitableTimer(tm, ref due, 0, IntPtr.Zero, IntPtr.Zero, false); WaitForSingleObject(tm, 50); }
-                n++; short c = (short)(n * 40503);
+                n++; short c = (short)(n * 40503); Marshal.WriteInt32((IntPtr)(m + 72), n);
                 for (int k = 0; k < 20; k++) Marshal.WriteByte((IntPtr)(va + k / 10 * 12 + 2 + k % 10), (byte)((last == "calm" ? (n + k / 10 * 5) / 10 * 40503 & (n / 10 % 3 == 0 ? 0xFFFF : 0xF) : (ushort)c) >> (k % 16) & 1)); for (int i = 0; i < W; i++) row[i] = c;
                 long go = Stopwatch.Frequency / 1000000 * 3;                                                      // about 0.7 ms for a picture
                 for (int y = 0; y < H; y++) { Marshal.Copy(row, 0, (IntPtr)(px + y * P), W); long s = Stopwatch.GetTimestamp(); while (Stopwatch.GetTimestamp() - s < go) { } }

@@ -100,7 +100,7 @@ function rig(o) {
         pub: (ev) => { sent.push(ev); const t = ev.tags[0][1]; [...wires].forEach(s => { if (s.topic === t) s.ev(JSON.parse(JSON.stringify(ev))); }); } };
     delete require.cache[require.resolve('../watch-room.js')];
     const M = require('../watch-room.js');
-    const mods = { clips: o.clips, lobbies: { relay: () => pool, roomKey: () => id }, 'emu-dock': dockApi, presence: { info: (n) => (o.ids[n] ? { dk: o.ids[n] } : null) } };
+    const mods = { clips: o.clips, lobbies: { relay: () => pool, roomKey: () => id }, 'emu-dock': dockApi, 'watch-party': o.party, presence: { info: (n) => (o.ids[n] ? { dk: o.ids[n] } : null) } };
     const fc = { t: Object.assign((s, v) => String(s).replace(/\{(\w+)\}/g, (m, k) => (v ? v[k] : m)), { plural: (n, a, b) => (n === 1 ? a : b).replace('{n}', n) }), fmt: { esc: String },
         log: Object.assign(() => {}, { warn: (...a) => { throw new Error(a.join(' ')); } }), modules: { get: (k) => mods[k] || null },
         config: (k, d) => ({ data: Object.assign(d, o.cfg), save() {} }), on: (e, f) => { on[e] = f; }, emit() {}, own: (f) => owned.push(f), watch() {}, settings: { block() {} }, emu: { match: () => o.emuMatch || null },
@@ -119,6 +119,7 @@ function rig(o) {
     if (o.draws) global.window = { devicePixelRatio: 1.5, dispatchEvent() {}, addEventListener() {}, removeEventListener() {} }; else delete global.window;
     global.document = { hidden: false, createElement: () => ({ remove() { this.gone = true; } }), querySelector: () => null, elementFromPoint: () => (o.covered ? null : {}), activeElement: null };
     const api = M.start(fc);
+    if (o.party) { mods['watch-room'] = api; Object.assign(mods.lobbies, o.lob); o.party.start(fc); }
     return { api, paints, recs, sent, launched, docks, on, toasts, html, pages, opt: o, stop: () => owned.forEach(f => f()) };
 }
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -441,4 +442,38 @@ test('which matches it takes: only FBNeo ones, not with the switch off, not duri
 test('your own set starts: what you were watching closes, also with both switches for your own matches off', async () => {
     const r = rig({ wires: new Set(), sk: crypto.randomBytes(32), me: 'Cy', users: {}, ids: {}, cfg: { own: false, chat: false } });
     try { r.api.take(RURL, ['Ann', 'Ben']); assert.equal(r.api.room().mode, 'watch'); r.on['match:start']({ quark: Q, opp: 'Ben', rom: 'sfiii3nr1', channel: 'c' }); assert.equal(r.api.room(), null); assert.ok(r.docks[0].calls.includes('close')); } finally { r.stop(); }
+});
+
+test('4.7, a watch party in the room: waits, starts, the frame count, the public chat closed, the host puts on the next one, Leave', async () => {
+    delete require.cache[require.resolve('../watch-party.js')];
+    const PT = require('../watch-party.js'), LIVE = [], said = [], RP = 'https://replay.fightcade.com/fbneo/sfiii3nr1/' + Q;
+    const lob = { _me: () => 'a'.repeat(64), chat: () => ({ id: 'L', name: 'Friday', pk: 'a'.repeat(64), off: '', msgs: [] }), nameIn: (l, pk, n) => n, face: () => '', fill() {}, touch() {}, closePage() {}, canModIn: () => false,
+        live: (l, b) => LIVE.push(b), say: (l, x, pt) => { said.push([x, pt]); return true; }, targets: () => [{ id: 'L', label: 'Friday', kind: 'lobby' }], voiceIn: () => ({ on: false, n: 0 }) };
+    const r = rig({ wires: new Set(), sk: crypto.randomBytes(32), me: 'Cy', users: { Ann: { playing }, Ben: { playing } }, ids: {}, party: PT, lob });
+    const last = () => LIVE.filter(b => b.t === 'pty').pop();
+    try {
+        // from a live match you already watch: the game goes on, only the chat changes
+        r.api.take(URL1); const d = r.docks[0];
+        assert.equal(r.opt.wires.size, 1, 'the public chat'); assert.match(r.html['.fcrmInfo'], /wr-party/);
+        assert.equal(PT.together('L', URL1, ['Ann', 'Ben'], true), true);
+        assert.equal(r.docks.length, 1); assert.deepEqual(d.calls, [], 'the same emulator');
+        await until(() => r.opt.wires.size === 0, 'the public chat closing');
+        const n = r.sent.length; assert.ok(r.api._send('hi')); assert.equal(r.sent.length, n, 'nothing to the public chat'); assert.equal(said.pop()[0], 'hi');
+        assert.match(r.html['.fcrmWho'], /Watch party/); assert.match(r.html['.fcrmCh'], /Friday/); assert.doesNotMatch(r.html['.fcrmInfo'], /wr-party/);
+        // the host opens a replay: that's for the party, and it waits
+        assert.equal(r.api.take(RP), true);
+        assert.deepEqual([r.api.room().step, r.docks.length, r.launched.length], ['meet', 1, 1]); assert.deepEqual(d.calls, ['close']);
+        assert.deepEqual([last().u, last().st, last().run], [RP, 'wait', 2]); assert.match(r.html['.fcrmOn'], /pt-start/);
+        r.pages[r.pages.length - 1].press('pt-start'); assert.equal(last().st, 'go'); assert.match(r.html['.fcrmOn'], /Starting for everyone/);
+        PT._of('L').goAt = Date.now() - 1; await until(() => r.docks.length === 2, 'the start');
+        assert.equal(r.launched.length, 2); assert.equal(last().st, 'on'); assert.equal(r.api.room().step, 'open');
+        // the emulator says how far it is
+        r.docks[1].o.onState({ st: 'docked' }); r.api._state().stepAt -= 7000; await until(() => r.api.room().step === 'live', 'the game');
+        r.docks[1].o.onState({ frame: 600 }); PT._tick(); assert.ok(last().me[2] >= 600 && last().me[2] < 640, String(last().me));
+        assert.ok(r.api._send('nice')); assert.deepEqual([said[said.length - 1][1].r, said[said.length - 1][1].i], [2, last().id]);
+        r.pages[r.pages.length - 1].close();
+        assert.equal(LIVE[LIVE.length - 1].t, 'pty-x', 'nobody left: it is over'); assert.equal(PT._of('L'), null); assert.equal(r.api.room(), null);
+        // the party ends while you watch: your own room goes on
+        PT.together('L', URL1, ['Ann', 'Ben']); PT._end(PT._of('L')); assert.equal(r.api.room().step, 'open'); assert.equal(r.opt.wires.size, 1, 'and the public chat is back');
+    } finally { r.stop(); }
 });

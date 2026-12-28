@@ -47,9 +47,12 @@ public static void Go() { SetThreadDpiAwarenessContext((IntPtr)(-4)); string l; 
   if (process.argv.includes('--pads')) {
     const { padOf } = require('../../emu-picture.js'), e = await emu(), d = helper(), at = e.got.find(l => l[0] === 'M').split(' ').map(Number), r = { n: 0, tagged: 0, wrong: 0, lost: 0 };
     r.rx = receiver((buf, w, h2, tag) => { r.n++; const t = padOf(tag); if (!t) return; r.tagged++; r.lost += t.n - 1; const c = new Uint16Array(buf)[0]; let want = 0; for (let k = 0; k < 20; k++) if (c >> (k % 16) & 1) want |= 1 << (k < 10 ? k : k + 4); if ((tag & 0xfffffff) !== want) r.wrong++; }, () => 0);
-    d.say('show 0'); d.say(ask(e, r) + [at[4], at[5], at[5]].map((x, i) => ' ' + (x - at[1] + (i === 2 ? 2048 : 0))).join('')); d.say('hole 40 50 640 480'); await until(() => d.got.some(l => /"pad":/.test(l)), 15000, 'the names');
+    d.say('show 0'); d.say(ask(e, r) + [at[4], at[5], at[5]].map((x, i) => ' ' + (x - at[1] + (i === 2 ? 2048 : 0))).join('') + ' ' + (at[2] + 72 - at[1])); d.say('hole 40 50 640 480'); await until(() => d.got.some(l => /"pad":/.test(l)), 15000, 'the names');
     const pad = JSON.parse(d.got.find(l => /"pad":/.test(l))).pad; check('the right table, both players', pad.length === 2 && pad.every(p => p.join() === 'Weak Punch,Medium Punch,Strong Punch,Weak Kick,Medium Kick,Strong Kick'), pad[0]);
     await sleep(500); Object.assign(r, { n: 0, tagged: 0, wrong: 0, lost: 0 }); await sleep(6000);
+    // 4.7: the game's own frame count, about once a second
+    const fr = d.got.map((l, i) => /"frame":(\d+)/.exec(l)).filter(Boolean).map(m => +m[1]), steps = fr.slice(1).map((x, i) => x - fr[i]);
+    check('how far the game is, once a second', fr.length >= 6 && steps.every(x => x > 50 && x < 80), fr);
     check('every picture has a tag', r.n > 340 && r.tagged === r.n, r.n); check('and it is the input of that picture', r.wrong <= r.n * .01, { wrong: r.wrong }); check('no frames made up', r.lost <= 6, { extra: r.lost });
     kids.forEach(k => k.kill()); process.exit(bad ? 1 : 0);
   }

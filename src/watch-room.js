@@ -15,6 +15,7 @@
  *   - The players only see how many are watching while they play. The chat is there for them after the set.
  *
  *   - In a replay both players' inputs stand next to the game (4.6.2), in the space the chat takes in a live match.
+ *   - In a watch party (4.7, watch-party.js) the right column is the lobby's own chat, and a replay waits for the host.
  *   - Replays open in the same room (4.6), without a chat. From any match you watch you can clip the last 30 seconds (clips.js).
  *
  * Windows + FBNeo only. Everywhere else (and with the switches off) a match opens as it always did.
@@ -159,6 +160,7 @@ function playersOf(users, quark) {
 /* ==================================================================== state */
 
 // R: the room you're in. { mode: 'watch' | 'play', quark, rom, channel, url, players, step, at, stepAt, page, dock, talk, ... }
+//   party = the watch party this room is for ('meet': waiting for its host to press Start)
 //   step: wait (challenge accepted, no match yet) -> open (emulator starting) -> ready (its window is there) -> live -> over
 //   'own' = the game is in its own window; 'fail' = it didn't work, see R.why
 let R = null;
@@ -171,7 +173,8 @@ const shortGame = (ch) => String(ch || '').replace(/\s*\([^)]*\)\s*$/, '');
 const isFbneo = (emu) => /^fbneo$/i.test(emu || '');
 const chanOf = (r) => fc.app.channel(r.channel) || {};
 // a game is in the room, or on its way: Esc doesn't throw it out, Leave does
-const playing = (r) => !r.halt && ['wait', 'open', 'ready', 'live'].indexOf(r.step) >= 0;
+const playing = (r) => !r.halt && ['wait', 'meet', 'open', 'ready', 'live'].indexOf(r.step) >= 0;
+const WP = () => mod('watch-party');
 const cfgIn = (r) => (r.mode === 'play' ? cfg.own : cfg.watch);
 const inSet = (r) => r.mode === 'play' && !r.overAt;
 const hiding = () => { const s = mod('streamer'); return !!(s && s.active && s.active()); };
@@ -195,7 +198,7 @@ function anonKey() {
     return { sk, pk: V.pubkey(sk).toString('hex'), anon: true };
 }
 function openTalk(r) {
-    if (r.talk || !r.quark || r.replay) return;
+    if (r.talk || !r.quark || r.replay || r.party) return;
     const id = demo ? { sk: null, pk: 'a'.repeat(64) } : r.mode === 'watch' && !showsName() ? anonKey() : myKey();
     const P = mod('presence');
     r.id = id;
@@ -266,6 +269,7 @@ function hello(r, t) {
 const closed = (r) => !!r.overAt && now() - r.overAt > CLOSE_MS;
 // why you can't write right now -> '' or the reason
 function noWrite(r) {
+    if (r.party) return WP().noWrite(r.party);
     if (!r.talk) return N_('The chat opens with the match');
     if (inSet(r)) return N_('The chat opens after your set');
     if (r.talk.off || (r.mode === 'play' && !cfg.chat)) return N_('The chat is off for this match');
@@ -277,6 +281,7 @@ function noWrite(r) {
 function send(text) {
     const r = R;
     if (!r || noWrite(r)) return false;
+    if (r.party) { if (!WP().say(r.party, text)) return false; r.stick = true; render(); return true; }
     const em = mod('emoji');
     let x = String(text || '');
     if (em && em.convertShortcodes) { try { x = String(em.convertShortcodes(x) || x); } catch (e) { /* as typed */ } }
@@ -305,6 +310,7 @@ function leave(o) {
     const r = R;
     if (!r) return;
     R = null;
+    if (r.party && !(o && o.party)) WP().left(r.party);
     if (r.talk && r.id) say(r, { t: 'bye' });
     if (r.sub) setTimeout(() => r.sub.close(), 300);
     stopDraw(r); forget(r);
@@ -313,24 +319,47 @@ function leave(o) {
     clearInterval(r.fast); clearInterval(r.check);
 }
 
-// Watch, from anywhere in Fightcord: true = the room takes it from here
-function take(url, names) {
+const canWatch = (url) => { const s = parseStream(url); return !!(s && cfg.watch && can() && isFbneo(s.emu)); };
+// Watch, from anywhere in Fightcord: true = the room takes it from here.
+// pt (from watch-party.js): { party, wait }: it's for a watch party, and with wait nothing starts yet
+function take(url, names, pt) {
     const s = parseStream(url);
-    if (!s || !cfg.watch || !can() || !isFbneo(s.emu)) return false;
+    if (!canWatch(url)) return false;
     if (fc.app.inMatch(fc.app.me())) return false;                 // in a set of your own: Fightcade decides
+    if (R && R.party && !pt && WP().put(url, names)) return true;    // the host of a watch party: everyone watches it
+    if (pt) leave({ party: true });
     if (R && R.mode === 'watch' && R.quark === s.quark && R.page) { R.page.refresh(); return true; }
     const users = fc.app.users();
     const who = s.replay ? replayNames(s.quark, names) : playersOf(users, s.quark);
     const p = !s.replay && who.length ? users[who[0]].playing : null;
     const home = s.replay ? (fc.app.channels ? fc.app.channels() : []).find(c => c && c.gameid === s.rom) : null;
     leave();
-    R = { mode: 'watch', replay: !!s.replay, quark: s.quark, rom: s.rom, channel: (p && p.channelId) || (home && home.id) || (!s.replay && fc.app.activeChannelId()) || '', url: s.url || url, players: who, step: '', at: now(), stick: true };
+    R = { mode: 'watch', party: pt ? pt.party : '', replay: !!s.replay, quark: s.quark, rom: s.rom, channel: (p && p.channelId) || (home && home.id) || (!s.replay && fc.app.activeChannelId()) || '', url: s.url || url, link: url, players: who, step: '', at: now(), stick: true };
     show();
+    if (pt && pt.wait) { step(R, 'meet'); return true; }
     step(R, 'open');
     attach(R);
     openTalk(R);
     launch(R);
     return true;
+}
+// the watch party's countdown is over
+function goParty() {
+    const r = R;
+    if (!r || !r.party || r.step !== 'meet') return;
+    r.at = now(); step(r, 'open'); attach(r); launch(r);
+}
+// this room becomes a watch party's (id), or one of its own again (''): the chat changes, the game goes on
+function setParty(id) {
+    const r = R;
+    if (!r || r.party === id) return;
+    if (r.talk && r.id) { say(r, { t: 'bye' }); const s = r.sub; if (s) setTimeout(() => s.close(), 300); }
+    clearInterval(r.check);
+    r.talk = null; r.sub = null; r.queue = null; r.pool = null;
+    r.party = id; r.stick = true; r.fresh = 0; r.holeKey = '';
+    if (!id && r.step === 'meet') { leave(); return; }
+    openTalk(r);
+    render(); place();
 }
 // a replay's players aren't playing it now: from whoever opened it, or your own sets
 function replayNames(quark, names) {
@@ -505,6 +534,7 @@ function giveUp(r, why) {
 function onDock(r, s) {
     if (s.past === 0) { if (r.past) { r.past = null; render(); } return; }
     if (s.front) { r.front = s.front; render(); return; }
+    if (s.frame != null) { if (r.party) WP().frame(+s.frame || 0); return; }
     if (s.note != null) {                                          // the emulator says something and waits: you can't see that in here
         r.note = cleanText(String(s.note).replace(/\s+/g, ' ')); r.noteAt = now();
         if (r.note) fc.log('room: the emulator says: ' + r.note);
@@ -563,9 +593,10 @@ function place() {
         const w = cfg.fill || win <= 860 || !m.width ? '' : chatWidth(b.width + m.width, b.height, win) + 'px';
         if (mem.style.width !== w) { mem.style.width = w; b = st.getBoundingClientRect(); }
     }
-    const pad = r.padW = padsOn(r) ? padWidth(b.width, b.height, cfg.fill) : 0, give = pad && cfg.fill ? pad + 16 : 0;
+    const fits = r.replay ? padWidth(b.width, b.height, cfg.fill) : 0, pad = r.padW = padsOn(r) ? fits : 0, give = pad && cfg.fill ? pad + 16 : 0;
     const f = D && D.fitBox ? D.fitBox({ x: b.left + give, y: b.top, w: b.width - 2 * give, h: b.height }, cfg.fill && b.height > 0 ? (b.width - 2 * give) / b.height : 4 / 3) : null;
     if (!f) return null;
+    if (r.padFits !== !!fits) { r.padFits = !!fits; setTimeout(() => { if (r === R) render(); }, 0); }       // (the button for them)
     const key = [f.x, f.y, f.w, f.h, pad].join();
     if (r.holeKey !== key) {
         r.holeKey = key;
@@ -602,6 +633,8 @@ function cover() {
 function fastTick() {
     const r = R;
     if (!r || !r.page) return;
+    if (r.party && WP().fast()) render();
+    if (r !== R) return;
     if (r.step === 'ready' && !r.away && pictureUp(r)) { step(r, 'live'); if (r.mode === 'play' && r.front !== 'emu' && r.dock) r.dock.focus(); }
     cover();
 }
@@ -733,6 +766,7 @@ function statusLine(r) {
     if (r.overAt || r.step === 'over' || r.halt) return r.replay ? T('The replay is over') : T('The set is over');
     if (r.step === 'live') return r.mode === 'play' ? T('You’re playing') : r.replay ? T('Replay') : T('Live');
     if (r.step === 'own') return T('In its own window');
+    if (r.step === 'meet') return T('Watch party');
     return r.step === 'fail' ? '' : T('Opening…');
 }
 
@@ -744,12 +778,16 @@ function stageHtml(r, two) {
     if (r.away === 'full') return box('screen', N_('The game is in fullscreen'), N_('Leave fullscreen in the emulator and it comes back in here.'));
     if (r.note && r.dock && r.step !== 'over') return `<div class="fcrmMsg0">${fc.ui.icon('warn')}<b>${E(T('The emulator has a message'))}</b>${r.note === '?' ? '' : `<p>${E(r.note)}</p>`}<div class="b">${btn('Answer it', 'wr-note', '')}${btn('Leave', 'wr-leave', 'sec')}</div></div>`;
     if (r.step === 'live' && !r.halt) return '';
+    const face = (p) => `<div class="p">${avatar(p.n || '?', 88)}<span class="nm">${E(p.n || '…')}</span>${p.rank ? fc.ui.tag(p.rank, '', 20) : ''}</div>`;
+    const both = `<div class="f">${face(two[0])}<span class="v">${E(T('vs'))}</span>${face(two[1])}</div>`;
+    if (r.step === 'meet') return WP().stageHtml(r.party, two[0].n && two[1].n ? both : '');
     if (r.step === 'over' || r.halt) {
         const s = r.result, st = s && s.mine != null && s.theirs != null;
-        const again = r.mode === 'watch' && !r.overAt;
+        const again = r.mode === 'watch' && !r.overAt, pe = r.party ? WP().endHtml(r.party) : null;
         return `<div class="fcrmMsg0">${st ? `<div class="fcrmSc">${E(s.mine)}<i></i>${E(s.theirs)}</div>` : ''}<b>${E(s && s.result === 'won' ? T('You won the set') : s && s.result === 'lost' ? T('You lost the set') : again ? r.replay ? T('The replay is over') : T('The emulator closed') : T('The set is over'))}</b>` +
             (r.mode === 'play' && !noWrite(r) ? `<p>${E(T('The chat is open for 10 more minutes.'))}</p>` : '') +
-            `<div class="b">${again ? btn('Watch again', 'wr-again', '', 'eye') : ''}${clipFrom(r) ? btn('Clip the last 30 seconds', 'wr-clip', 'sec', 'video') : ''}${btn('Leave', 'wr-leave', 'sec')}</div></div>`;
+            (pe && pe.text ? `<p>${E(pe.text)}</p>` : '') +
+            `<div class="b">${pe ? pe.btn : again ? btn('Watch again', 'wr-again', '', 'eye') : ''}${clipFrom(r) ? btn('Clip the last 30 seconds', 'wr-clip', 'sec', 'video') : ''}${btn('Leave', 'wr-leave', 'sec')}</div></div>`;
     }
     if (r.step === 'own') {
         return r.why === 'dock' ? box('warn', N_('The game couldn’t be put in here'), N_('It runs in its own window. The chat works as usual.'))
@@ -763,8 +801,7 @@ function stageHtml(r, two) {
     }
     // loading: who plays, what's happening, how far along
     const list = STEPS[r.replay ? 'replay' : r.mode], at = r.mode === 'watch' ? (r.step === 'ready' ? 1 : 0) : r.step === 'wait' ? 0 : r.step === 'ready' ? 2 : 1;
-    const face = (p) => `<div class="p">${avatar(p.n || '?', 88)}<span class="nm">${E(p.n || '…')}</span>${p.rank ? fc.ui.tag(p.rank, '', 20) : ''}</div>`;
-    return `<div class="fcrmLoad"><div class="f">${face(two[0])}<span class="v">${E(T('vs'))}</span>${face(two[1])}</div>` +
+    return `<div class="fcrmLoad">${both}` +
         `<div class="bar" style="--p:${Math.round(100 * (at + .4) / list.length)}%"><i></i></div><ol>${list.map((s, i) => `<li class="${i < at ? 'done' : i === at ? 'on' : ''}">${i < at ? fc.ui.icon('check') : '<u></u>'}${E(T(s))}</li>`).join('')}</ol>` +
         `<p>${E(now() - r.at > SLOW_MS ? T('This is taking longer than usual.') : r.mode === 'watch' ? T('This usually takes about 10 seconds.') : '')}</p>` +
         (now() - r.at > SLOW_MS && r.step !== 'wait' ? `<div class="b">${btn('Open it in its own window', 'wr-out', 'sec')}</div>` : '') + '</div>';
@@ -780,9 +817,10 @@ function infoHtml(r, two) {
     const play = r.mode === 'play' && r.step === 'live' && r.front && r.front !== 'emu';
     const w = r.talk ? r.talk.watching().count : 0;
     return `<div class="fcrmVs">${p(two[0], 'l')}${score}${p(two[1], 'r')}</div>` +
-        '<div class="ac">' + (r.replay ? '' : `<span class="w" title="${E(T('People watching with Fightcord'))}">${fc.ui.icon('eye')}${E(fc.t.plural(w, '{n} watching', '{n} watching'))}</span>`) +
+        '<div class="ac">' + (r.replay || r.party ? '' : `<span class="w" title="${E(T('People watching with Fightcord'))}">${fc.ui.icon('eye')}${E(fc.t.plural(w, '{n} watching', '{n} watching'))}</span>`) +
         (r.step === 'live' && clipFrom(r) ? fc.ui.btn('Clip', { size: 'sm', act: 'wr-clip', icon: 'video', title: 'Make a clip of the last 30 seconds (C)' }) : '') +
-        (r.replay && r.pad && r.draw && r.step === 'live' ? fc.ui.btn(cfg.pad ? 'Hide inputs' : 'Show inputs', { kind: 'sec', size: 'sm', act: 'wr-pad', icon: 'pad', title: 'What both players press, next to the game' }) : '') +
+        (r.replay && r.pad && r.padFits && r.draw && r.step === 'live' ? fc.ui.btn(cfg.pad ? 'Hide inputs' : 'Show inputs', { kind: 'sec', size: 'sm', act: 'wr-pad', icon: 'pad', title: 'What both players press, next to the game' }) : '') +
+        (r.party ? WP().infoHtml(r.party) : r.mode === 'watch' && !r.overAt && !r.halt && r.step !== 'fail' && WP() && WP().canPick() ? fc.ui.btn('Watch with a lobby', { kind: 'sec', size: 'sm', act: 'wr-party', icon: 'users', title: 'Watch this together: your lobby gets a Join button' }) : '') +
         (play ? `<span class="hint">${E(T('Click the game to play'))}</span>` : '') +
         (r.dock && !r.halt && (r.step === 'live' || r.step === 'ready') ? fc.ui.btn('Pop out', { kind: 'sec', size: 'sm', act: 'wr-out', title: 'Play or watch in the emulator’s own window' }) : '') +
         (r.step === 'own' && !r.overAt && (r.why === '' || r.why === 'out') && cfgIn(r) ? fc.ui.btn('Bring it back here', { kind: 'sec', size: 'sm', act: 'wr-back' }) : '') +
@@ -790,6 +828,7 @@ function infoHtml(r, two) {
 }
 
 function whoHtml(r) {
+    if (r.party) return WP().whoHtml(r.party);
     const w = r.talk ? r.talk.watching() : { names: [], hidden: 0, count: 0 };
     const top = `<div class="fclbMh">${E(T('Watching'))}<em>${w.count}</em></div>`;
     if (inSet(r)) return top;                                           // while you play: only how many
@@ -800,6 +839,7 @@ function whoHtml(r) {
         (!w.count ? `<div class="fcrmMore">${E(T('Nobody with Fightcord yet.'))}</div>` : '');
 }
 function logHtml(r) {
+    if (r.party) return WP().logHtml(r.party);
     if (r.mode === 'play' && inSet(r)) {
         return `<div class="fcrmQ">${fc.ui.icon('chat')}<b>${E(T('Play first'))}</b><p>${E(cfg.chat ? T('What people write is here for you after the set.') : T('The chat is off for your matches.'))}</p></div>`;
     }
@@ -817,6 +857,9 @@ function render() {
     if (!r || !r.page) return;
     const b = r.page.body, set = (sel, h) => { const el = b.querySelector(sel); if (el) fc.ui.setHtml(el, h); return el; };
     const two = facts(r);
+    const solo = r.replay && !r.party;                                  // a replay on your own has no chat
+    if (r.solo !== solo) { r.solo = solo; b.querySelector('.fcrm').classList.toggle('alone', solo); r.holeKey = ''; }
+    if (r.party) { const l = WP().last(r.party); if (r.lastMsg != null && l && l !== r.lastMsg && !r.stick) r.fresh = (r.fresh || 0) + 1; r.lastMsg = l; }
     b.querySelector('.fclbMain').style.setProperty('--lc', fc.data.hashColor(two[0].n || r.rom));
     r.page.setTitle(two[1].n ? two[0].n + ' vs ' + two[1].n : T(r.replay ? 'Replay' : 'Live match'));
     set('.fclbSide', sideHtml(r, two));
@@ -844,14 +887,16 @@ function render() {
         if (end) { r.ended = true; fc.ui.land(end); }
     }
     set('.fcrmWho', whoHtml(r));
-    set('.fcrmCh', `<b>${E(T('Live chat'))}</b><small>${E(T('Public'))}</small>`);
+    set('.fcrmCh', r.party ? WP().chatHead(r.party) : `<b>${E(T('Live chat'))}</b><small>${E(T('Public'))}</small>`);
     const log = set('.fcrmLog', logHtml(r));
+    if (r.party) WP().fill(log);
     if (r.stick) { log.scrollTop = log.scrollHeight; r.fresh = 0; }
     set('.fcrmNew', !r.stick && r.fresh ? `<span role="button" tabindex="0" data-act="wr-down">${E(fc.t.plural(r.fresh, '{n} new message', '{n} new messages'))}</span>` : '');
     const no = noWrite(r), ft = b.querySelector('.fcrmFt');
-    if (ft.__no !== no) {                                               // (kept between renders: you may be typing)
-        ft.__no = no;
-        ft.innerHTML = no ? `<div class="no">${E(T(no))}</div>` : `<div class="fclbBox"><input class="fcrmIn" type="text" maxlength="${MAX_TEXT}" placeholder="${E(T('Say something'))}" aria-label="${E(T('Say something'))}"></div>`;
+    if (ft.__no !== r.party + no) {                                     // (kept between renders: you may be typing)
+        ft.__no = r.party + no;
+        const ph = r.party ? WP().placeholder(r.party) : T('Say something');
+        ft.innerHTML = no ? `<div class="no">${E(T(no))}</div>` : `<div class="fclbBox"><input class="fcrmIn" type="text" maxlength="${MAX_TEXT}" placeholder="${E(ph)}" aria-label="${E(ph)}"></div>`;
         const i = ft.querySelector('.fcrmIn');
         if (i) i.addEventListener('keydown', (e) => { if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); e.stopPropagation(); if (send(i.value)) i.value = ''; });
     }
@@ -869,8 +914,13 @@ function whoMenu(el, pk, n) {
 }
 function onClick(e) {
     const a = e.target.closest('[data-act]'), r = R;
+    // a link in the lobby's chat: a replay opens here (from the host: for everyone), the rest in your browser
+    const u = r && r.party && !a && e.target.closest('[data-href]');
+    if (u) { const h = u.dataset.href; if (REPLAY.test(h)) fc.app.openReplay(h); else if (/^https?:\/\//.test(h)) { try { require('electron').shell.openExternal(h); } catch (err) { window.open(h, '_blank'); } } return; }
     if (!a || !r) return;
     const act = a.dataset.act;
+    if (/^pt-/.test(act)) { WP().click(act, a, ''); return; }
+    if (act === 'wr-party') { WP().pick(a, r.link || r.url, facts(r).map(p => p.n)); return; }
     if (act === 'wr-close') { r.page.close(); return; }
     if (act === 'wr-leave') { leave(); return; }
     if (act === 'wr-go') { fc.app.openUri(a.dataset.url); return; }
@@ -1013,6 +1063,9 @@ html.fc-still .fcrmLoad .bar i { animation: none; width: var(--p); }
 /* less room: first the left column goes, then the chat moves under the game */
 @media (max-width: 1180px) { .fcrm .fclbSide { display: none; } .fcrm .fclbMem { width: 280px; } }
 @media (max-width: 860px) { .fcrm { flex-direction: column; } .fcrm .fclbMain { flex: 1 1 60%; } .fcrm .fclbMem { width: auto; flex: 1 1 40%; min-height: 0; border-left: 0; border-top: 1px solid var(--fc-divider); } .fcrmWho { display: none; } }
+/* (room for the names first: who's watching is in the right column too, and the button keeps its icon and its hint) */
+@media (max-width: 1600px) { .fcrmInfo .ac [data-act="wr-party"] { font-size: 0; } .fcrmInfo .ac [data-act="wr-party"] .fc-ic { margin: 0; } }
+@media (max-width: 1500px) { .fcrmInfo .w { display: none; } }
 @media (max-width: 1400px) { .fcrmInfo .sc { margin: 0 14px; } .fcrmInfo .tx small > span:not(.fc-tag) { display: none; } }
 `;
 
@@ -1091,6 +1144,13 @@ function start(f) {
 
 const api = {
     take: (url, names) => take(url, names),
+    // 4.7, for watch-party.js
+    parseStream, cleanText, canWatch,
+    openParty: (o) => take(o.url, o.names, { party: o.party, wait: o.wait }),
+    goParty, joinParty: (id) => setParty(id), dropParty: () => setParty(''), leaveAll: () => leave(),
+    showParty: () => { if (!R) return; if (!R.page) show(); const L = mod('lobbies'); if (L && L.closePage) L.closePage(); render(); },
+    shown: () => !!(R && R.page), refresh: () => render(),
+    state: () => (R ? { step: R.step, halt: !!R.halt, over: !!R.overAt, party: R.party || '' } : null),
     room: () => (R ? { mode: R.mode, quark: R.quark, step: R.step, shown: !!R.page } : null),
     watching: () => (R && R.talk ? R.talk.watching().count : 0),
     leave: () => leave({ keep: true }),

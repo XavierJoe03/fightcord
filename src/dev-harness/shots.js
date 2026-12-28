@@ -475,6 +475,29 @@ const SCENES = [
         ${ed === 'new' ? "document.querySelector('#ghHub [data-tc=\"new\"]').click(); await sleep(800);" : ''}
         ${ed === 'edit' || ed === 'edit3' ? "tc.openEditor(Object.assign({}, tc._seedTrial('tr-ken-shippu'), { title: 'Ken: cr.MK, cr.MK, Shippu', steps: [{ n: '2MK', name: 'cr.MK' }, { n: '2MK', name: 'cr.MK', join: 'link' }, { n: '236236K', name: 'Shippu Jinraikyaku', join: 'super', anim: '36bc' }] })); await sleep(500); document.querySelector('#tcEd [data-ed=\"tab\"][data-v=\"" + (tab || 'specials') + "\"]').click(); await sleep(600);" : ''}
         ${tab === 'custom' ? "document.querySelector('#tcEd [data-ed=\"cm\"][data-v=\"623\"]').click(); await sleep(400);" : ''}` })),
+    // 4.7: watch parties: waiting, the countdown, watching with a message that waits, the end, and the card in the lobby
+    ...[['wait', 1920], ['wait-guest', 1440], ['go', 1440], ['play', 1920], ['play-small', 1280], ['end', 1440], ['card', 1440], ['pick', 1440], ['pick-wide', 1920], ['pick-small', 1280], ['end-guest', 1280]].map(([k, w]) => ({ name: 'party-' + k, snap: CHANNEL, w, wait: 9000, run: `
+        for (let i = 0; i < 60 && !fightcord.modules.has('watch-party'); i++) await sleep(300);
+        const k = '${k}', PT = fightcord.modules.get('watch-party'), W = fightcord.modules.get('watch-room'), LB = fightcord.modules.get('lobbies'), me = fightcord.app.me();
+        if (!PT) throw new Error(JSON.stringify(fightcord.modules.list().filter(m => /room|party|dock|lobbies/.test(m.id))));
+        const lobby = 'demo0000000000000000000000000000', free = Object.keys(fightcord.app.users()).filter(n => !fightcord.app.isMe(n) && !fightcord.app.playing(n)), R0 = 'https://replay.fightcade.com/fbneo/sfiii3nr1/1790000000001-1', P = 'd'.repeat(16);
+        const pt = (f) => ({ i: P, r: 1, f });
+        LB._demo({ v3: k === 'card' ? { icon: false } : false, msgs: k === 'card' ? [['k1', 'who wants to watch last night\\'s final?', 6], ['k2', 'me! put it on', 5], ['k1', 'Watch party: ' + free[3] + ' vs ' + free[7] + ' ' + R0, 1]] : undefined });
+        const host = /guest|play-small/.test(k) ? 'k1' : 'me', st = k.startsWith('wait') ? 'wait' : k === 'go' ? 'go' : 'on', fin = k.startsWith('end'), me2 = k.startsWith('play') ? 'p' : fin ? 'e' : 'r';
+        const pk = k.startsWith('pick'), room = k !== 'card' && !pk;
+        PT._demo(lobby, { h: host, st, mine: room, goAt: k === 'go' ? Date.now() + 60000 : 0, pl: [free[3], free[7]], people: [['me', me, me2, 5000], ['k1', 'ParryKing', me2, 5200], ['k2', 'UrienMain', k.startsWith('play') ? 'l' : me2, 0]].concat(k === 'play' ? [['k3', 'DashKaiser', 'p', 4800]] : []) });
+        PT._of(lobby).people.forEach((x, pk) => { x.at = Date.now() + 1e9; });
+        if (k === 'card') { W._demo({ replay: true, players: [] }); W.leaveAll(); LB.open(lobby); await sleep(1200); return JSON.stringify(window.__demoLeaks()); }
+        fightcord.emu.match = () => ({ at: Date.now(), p1: { name: free[3], score: 2 }, p2: { name: free[7], score: 1 } });
+        const dk = { show() {}, hole() {}, see() {}, focus() {}, note() {}, close() {}, release() {}, clip() {}, save: async () => 1 }, C = fightcord.modules.get('clips'); C.on = () => true;
+        document.querySelectorAll('.fc-page').forEach(p => p.remove());
+        const play = !/^wait|^go/.test(k), r = W._demo({ mode: 'watch', replay: !pk, party: room ? P : '', step: play ? 'live' : 'meet', halt: fin, shut: fin, rom: 'sfiii3nr1', url: R0, players: [free[3], free[7]], dock: play ? dk : null, draw: play ? { n: 999, at: Date.now(), rx: { close() {} }, paint: { size() {}, close() {}, stats: () => ({}) }, el: document.createElement('i') } : null });
+        await sleep(400);
+        if (play && !fin) { const c = document.createElement('canvas'), h = document.querySelector('.fcrmHole'); { ${require('./site-stage.js')} } c.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;image-rendering:pixelated'; h.appendChild(c); }
+        PT.frame(5000); if (k.startsWith('play')) { LB.say(lobby, 'here we go'); await sleep(550); const L = LB._room(lobby); L.apply({ id: 'late', pk: 'k1', at: Date.now(), ep: 0, b: { t: 'msg', x: 'NO WAY he parried that', n: 'ParryKing', pt: pt(9000) }, ok: true }); }
+        PT._of(lobby).people.get('k1').fAt = Date.now(); W._render(); await sleep(700);
+        if (pk) { document.querySelector('[data-act="wr-party"]').click(); await sleep(500); }
+        const over = [...document.querySelectorAll('.fcrmInfo, .fcrmWho, .fcrmTop, .fcptCard, .fcptVc')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.className); if (over.length) throw new Error('too wide: ' + over);` })),
     // 4.6, how things move (node shots.js --only film-vs,film-vs-early,film-room --out <folder>): the VS screen parts, a room's loading screen lifts, a toast leaves
     { name: 'film-vs', snap: CHANNEL, film: [0, 60, 140, 200, 260, 320, 440], run: `
         const others = Object.keys(fightcord.app.users()).filter(n => !fightcord.app.isMe(n));

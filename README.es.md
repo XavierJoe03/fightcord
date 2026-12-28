@@ -63,7 +63,9 @@ Desinstalar: `./install.sh --uninstall`. El Flatpak todavía no acepta mods, y l
 ## Qué obtienes
 
 **El look**
-- **Nuevo en 4.6: clips y repeticiones en una sala (Windows, juegos de FBNeo).** Pulsa Clip mientras miras y los últimos
+- **Nuevo en 4.7: sesiones en grupo (Windows, juegos de FBNeo).** Mira una partida o una repetición junto con una sala
+  privada, un grupo o un amigo: la repetición empieza para todos en el mismo momento, con su chat al lado y la voz abierta.
+- **Clips y repeticiones en una sala (Windows, juegos de FBNeo).** Pulsa Clip mientras miras y los últimos
   30 segundos se convierten en un video con el sonido del propio juego: recórtalo, guárdalo o envíalo. Las repeticiones
   también se abren dentro de Fightcord, con lo que pulsan ambos jugadores al lado del juego.
 - **Nuevo en 4.5: las partidas se abren dentro de Fightcord (Windows, juegos de FBNeo).** Mira a alguien o acepta un

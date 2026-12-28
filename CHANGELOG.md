@@ -1,5 +1,19 @@
 # Changelog
 
+## 4.7.0
+
+> Watch parties: watch a match or a replay together with your lobby or your friends.
+
+- **Watch parties.** Watching something good? Press Watch with a lobby under the game and pick a private lobby, a group or a friend. Everyone there gets a card with a Join button. You can also press Watch together under a replay link in a lobby, or on a member who's playing.
+- **Replays start for everyone at the same moment.** People gather first, then the host presses Start. The host can start it over, watch it again or put on the next match, and the rest comes along.
+- **Your own chat next to the game.** In a watch party you read and write in your lobby's chat instead of the public one, and voice goes on. Only the people in that lobby can see the party.
+- **No spoilers.** You see who's a few seconds ahead of you in a replay, and a message about something you haven't seen yet waits until you get there.
+- When the host leaves, someone else becomes the host. The host and the lobby's moderators can end the party for everyone.
+- A friend with an older Fightcord sees a message about the party in the chat, with the link when it's a replay. Watching inside Fightcord needs Windows and an FBNeo game.
+- A replay link in a lobby or DM now opens in Fightcord instead of your browser.
+- Videos in the chat were far too bright with HDR on in Windows. Fixed for MP4 videos up to 40 MB.
+- The Hide inputs button under a replay only shows when there's room for the inputs.
+
 ## 4.6.2
 
 > Replays show what both players press, and watching is smooth again.
