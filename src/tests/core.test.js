@@ -320,6 +320,87 @@ test('api: timeouts', async () => {
     await assert.rejects(T.api.request({ req: 'slow' }, { timeout: 50, ttl: 0 }), /timed out/);
 });
 
+// answers a script of steps: 'hang' never answers, a number is that error page, anything else is the JSON
+function apiScript(steps) {
+    const calls = [];
+    T.apiState.blockedUntil = 0; T.apiState.fails = 0; T.api.clearCache();
+    globalThis.fetch = (url, o) => {
+        const body = JSON.parse(o.body), step = steps[body.username || body.req].shift();
+        calls.push(body.username || body.req);
+        if (step === 'hang') return new Promise((res, rej) => o.signal.addEventListener('abort', () => rej(Object.assign(new Error('x'), { name: 'AbortError' }))));
+        if (typeof step === 'number') return Promise.resolve({ status: step, text: async () => '<html>bad gateway</html>' });
+        return Promise.resolve({ status: 200, text: async () => (typeof step === 'string' ? step : JSON.stringify(step)) });
+    };
+    return calls;
+}
+
+test('api: a slow or broken answer is tried once more, background work is not', async () => {
+    const ok = { res: 'OK', user: { name: 'A' } };
+    let calls = apiScript({ A: ['hang', ok], B: ['hang', ok], C: [502, ok], D: ['{"res":"O', ok], E: ['hang', 'hang', ok] });
+    assert.equal((await T.api.user('A', { timeout: 40 })).name, 'A');
+    await assert.rejects(T.api.user('B', { timeout: 40, priority: 'low' }), /timed out/);
+    assert.equal((await T.api.user('C')).name, 'A');
+    assert.ok(!T.api.blocked(), 'their server being down is not "slow down"');
+    assert.equal((await T.api.user('D')).name, 'A');
+    await assert.rejects(T.api.user('E', { timeout: 40 }), /timed out/);
+    assert.deepEqual(calls, ['A', 'A', 'B', 'C', 'C', 'D', 'D', 'E', 'E'], 'twice at most');
+    const log = T.api.log().slice(-9);
+    assert.deepEqual(log.map(x => !!x.err), [true, false, true, true, false, true, false, true, true]);
+    assert.ok(!JSON.stringify(log).includes('"A"'), 'no names in it');
+});
+
+test('api: an answer from the last hour beats an error, except when a fresh one was asked for', async () => {
+    const ok = { res: 'OK', user: { name: 'A' } };
+    apiScript({ A: [ok, 'hang', 'hang', 'hang', 'hang'] });
+    await T.api.user('A');
+    await sleep(20);
+    assert.equal((await T.api.user('A', { ttl: 5, timeout: 30 })).name, 'A');
+    await assert.rejects(T.api.user('A', { ttl: 0, timeout: 30 }), /timed out/);
+});
+
+test('api: an answer that stops halfway counts as timed out and lets the queue go on', async () => {
+    T.apiState.blockedUntil = 0; T.api.clearCache();
+    globalThis.fetch = async (url, o) => ({ status: 200, text: () => JSON.parse(o.body).username === 'Half'
+        ? new Promise((res, rej) => o.signal.addEventListener('abort', () => rej(Object.assign(new Error('x'), { name: 'AbortError' })))) : Promise.resolve('{"user":{"name":"Next"}}') });
+    const half = T.api.user('Half', { timeout: 60, priority: 'low' }), next = T.api.user('Next', { priority: 'low' });
+    await assert.rejects(half, /timed out/);
+    assert.equal((await next).name, 'Next');
+});
+
+test('api: who you wait for goes next to a slow request, and moves up when it was already queued', async () => {
+    T.apiState.blockedUntil = 0; T.api.clearCache();
+    const calls = [];
+    let running = 0, most = 0;
+    globalThis.fetch = async (url, o) => {
+        const n = JSON.parse(o.body).username;
+        calls.push(n); most = Math.max(most, ++running);
+        await sleep(n === 'Slow' ? 1500 : 10);
+        running--;
+        return { status: 200, text: async () => JSON.stringify({ user: { name: n } }) };
+    };
+    const slow = T.api.user('Slow', { priority: 'low' });
+    while (!calls.length) await sleep(20);
+    const rest = ['L1', 'L2', 'Me'].map(n => T.api.user(n, { priority: 'low' }));
+    const t0 = Date.now();
+    await T.api.user('Me', { priority: 'high' });
+    assert.ok(Date.now() - t0 < 1000, 'did not wait for the slow one');
+    assert.deepEqual(calls, ['Slow', 'Me'], 'one request for both, ahead of the rest');
+    await Promise.all(rest.concat(slow));
+    assert.equal(most, 2, 'never more than one extra');
+});
+
+test('api: a leaderboard that did not come is asked for again soon, and the old one stays', async () => {
+    T.api.clearCache();
+    T.apiState.blockedUntil = 0;
+    globalThis.fetch = async () => ({ status: 502, text: async () => '<html>' });
+    const map = await T.api.leaderboard('gx');
+    assert.equal(map.size, 0);
+    assert.ok(T.api.cachedBoard('gx'), 'not asked again right away');
+    const real = Date.now;
+    Date.now = () => real() + 61000;
+    try { assert.equal(T.api.cachedBoard('gx'), null, 'a minute later it is'); } finally { Date.now = real; }
+});
+
 test('api: leaderboard pages into one map', async () => {
     T.api.clearCache();
     globalThis.fetch = async (url, o) => {

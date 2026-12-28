@@ -75,6 +75,16 @@ const SCENES = [
         fightcord.modules.get('watch-room')._demo(o); await sleep(500);
         const h = document.querySelector('.fcrmHole'); h.style.background = 'linear-gradient(#33507a 0 62%, #5a4a3a 62%)'; h.innerHTML = '<div style="position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);color:#fff;font:600 20px var(--fc-font);opacity:.7">The game</div>';
         await sleep(900);` })),
+    // 4.6.1: how much black is left next to the game, at common screen sizes
+    ...[["hd",1920,1040,0],["qhd",2560,1400,0],["wide",3440,1400,0],["fill",1920,1040,1],["small",1100,760,0],["tall",820,1000,0]].map(([k, w, h, fill]) => ({ name: 'bars-' + k, snap: CHANNEL, w, h, wait: 5000, run: `
+        for (let i = 0; i < 60 && !(fightcord.modules.has('watch-room') && fightcord.modules.has('layout4')); i++) await sleep(300);
+        await sleep(1200);
+        fightcord.config('live-rooms', {}).data.fill = !!${fill};
+        const all = Object.keys(fightcord.app.users()).filter(n => !fightcord.app.isMe(n));
+        fightcord.modules.get('watch-room')._demo({ mode: 'watch', step: 'live', rom: 'sfiii3nr1', players: [all[3], all[7]], people: all.slice(12, 16), msgs: [[all[12], 'that parry was so clean']] }); await sleep(900);
+        const st = document.querySelector('.fcrmStage').getBoundingClientRect(), g = document.querySelector('.fcrmHole'), r = g.getBoundingClientRect(), m = document.querySelector('.fcrm .fclbMem').getBoundingClientRect();
+        g.style.background = '#33507a'; g.innerHTML = '<b style="font-size:32px;color:#fff">game ' + Math.round(r.width) + 'x' + Math.round(r.height) + ', left over ' + Math.round(r.left - st.left) + ' each side, chat ' + Math.round(m.width) + '</b>';
+        if (${k === 'hd' || k === 'qhd' || k === 'fill'} && r.left - st.left > 1) throw new Error('bars: ' + g.textContent); await sleep(200);` })),
     // 4.5: a watched match, drawn by the page (emu-picture.js): made-up dots, and a pop-up over it
     ...['', '-pop'].map(k => ({ name: 'room-drawn' + k, snap: CHANNEL, wait: 9000, run: `
         const all = Object.keys(fightcord.app.users()).filter(n => !fightcord.app.isMe(n));
@@ -275,6 +285,42 @@ const SCENES = [
         Object.assign(fightcord.app.users()[n], { ping: 45, wlan: false, proxy: false });
         __sim.challenge(n, { ranked: 5 });
         await sleep(3000);` },
+    // Fightcade's API down, and slow (4.6.1)
+    { name: 'scout-down', snap: CHANNEL, run: `
+        const n = Object.keys(fightcord.app.users())[123], real = window.fetch;
+        Object.assign(fightcord.app.users()[n], { ping: 45, wlan: false, proxy: false });
+        fightcord.api.clearCache();
+        window.fetch = (u, o) => (String(u).includes('fightcade.com/api') ? Promise.reject(new Error('down')) : real(u, o));
+        fightcord.modules.get('layout4').scout(n);
+        fightcord.modules.get('scout').openCard(n, { left: 420, right: 420, top: 90, bottom: 90, width: 0, height: 0 });
+        await sleep(4500);` },
+    { name: 'scout-back', snap: CHANNEL, run: `
+        // down, then back: Try again on the panel and on the card both fill in
+        const n = Object.keys(fightcord.app.users())[123], real = window.fetch;
+        fightcord.api.clearCache();
+        window.fetch = (u, o) => (String(u).includes('fightcade.com/api') ? Promise.reject(new Error('down')) : real(u, o));
+        fightcord.modules.get('layout4').scout(n);
+        fightcord.modules.get('scout').openCard(n, { left: 420, right: 420, top: 90, bottom: 90, width: 0, height: 0 });
+        await sleep(4000);
+        window.fetch = real;
+        const b = () => [...document.querySelectorAll('[data-act="scout-retry"]')];
+        if (b().length !== 2) throw new Error('expected 2 buttons, got ' + b().length);
+        document.querySelector('#l4Match [data-act="scout-retry"]').click();
+        await sleep(2500);
+        if (document.querySelector('#l4Match .fcsc-miss')) throw new Error('the panel did not fill in');
+        document.querySelector('#fcScoutCard [data-act="scout-retry"]').click();
+        await sleep(2500);
+        if (b().length) throw new Error('the card did not fill in');
+        document.querySelector('#l4Match .l4Scout').scrollIntoView({ block: 'end' });
+        await sleep(400);` },
+    { name: 'scout-slow', snap: CHANNEL, run: `
+        const n = Object.keys(fightcord.app.users())[123], real = window.fetch;
+        Object.assign(fightcord.app.users()[n], { ping: 45, wlan: false, proxy: false });
+        fightcord.api.clearCache();
+        window.fetch = (u, o) => (String(u).includes('fightcade.com/api') ? new Promise(() => {}) : real(u, o));
+        fightcord.modules.get('layout4').scout(n);
+        fightcord.modules.get('scout').openCard(n, { left: 420, right: 420, top: 90, bottom: 90, width: 0, height: 0 });
+        await sleep(4500);` },
     { name: 'progress', snap: CHANNEL, run: `fightcord.modules.get('stats').open({ tab: 'progress' }); await sleep(1200);` },
     { name: 'analytics', snap: CHANNEL, run: `fightcord.modules.get('stats').open({ tab: 'analytics' }); await sleep(1200);` },
     { name: 'feed', snap: CHANNEL, wait: 24000, run: `

@@ -29,7 +29,7 @@ const WIDE = 300;                        // the docked panel
 const STRIP = 52;                        // the folded panel: a strip of icons
 const DOCK_MIN = 1280;                   // narrower windows: the strip
 const METER = 10;                        // segments in the super-meter
-const SCOUT_TTL = 5 * 60e3;
+const SCOUT_TTL = 5 * 60e3, SCOUT_AGAIN = 45e3;
 const AFTER_MS = 10 * 60e3;              // the after-set plate stays this long
 
 /* ---------------------------------------------------------------- pure parts */
@@ -248,11 +248,18 @@ function scoutData(name) {
     const sc = mod('scout');
     if (!name || !sc || !sc.scoutData) return null;
     const hit = scoutCache.get(name);
-    if (hit && (hit.busy || Date.now() - hit.at < SCOUT_TTL)) return hit.data;
-    const rec = { data: hit ? hit.data : null, at: Date.now(), busy: true };
+    // Fightcade didn't answer: ask again by itself, three times at most, while they're still on the panel
+    const missed = (r) => !!(r && r.data && (r.data.missing || r.data.error));
+    if (hit && (hit.busy || Date.now() - hit.at < (missed(hit) && hit.tries < 3 ? SCOUT_AGAIN : SCOUT_TTL))) return hit.data;
+    const rec = { data: hit ? hit.data : null, at: Date.now(), busy: true, tries: missed(hit) ? hit.tries + 1 : 0 };
     scoutCache.set(name, rec);
-    sc.scoutData(name).then(d => { rec.data = d; rec.at = Date.now(); rec.busy = false; render(); })
-        .catch(err => { rec.data = { error: (err && err.message) || 'error' }; rec.busy = false; render(); });
+    const done = (d) => {
+        rec.data = d; rec.at = Date.now(); rec.busy = false; render();
+        if (missed(rec) && rec.tries < 3) setTimeout(() => { if (el && scoutName() === name && scoutCache.get(name) === rec) render(); }, SCOUT_AGAIN + 100);
+    };
+    // someone you only rested the mouse on waits behind whoever challenged you
+    sc.scoutData(name, null, { priority: scoutWhy === 'hover' ? 'normal' : 'high', early: (d) => { if (!rec.data) { rec.data = d; render(); } } })
+        .then(done, err => done({ error: (err && err.message) || 'error' }));
     if (scoutCache.size > 40) scoutCache.delete(scoutCache.keys().next().value);
     return rec.data;
 }
@@ -266,7 +273,7 @@ function scoutHtml() {
     const chal = ms && ms.challengeState && !fc.app.isMe(name) ? ms.challengeState(name) : null;
     return head('Scout', scoutPick && lastOpponent() ? `<span class="l4Ic sm" data-l4="unpin" title="${E(T('Back to your last opponent'))}">${fc.ui.icon('close')}</span>` : '') +
         `<div class="l4Who" data-l4="card" data-who="${E(name)}">${fc.ui.avatar(name, { size: 36, status: info ? 'auto' : '' })}` +
-        `<div class="who"><b class="l4Name">${E(name)}</b><span>${info && info.country ? fc.ui.flag(info.country, info.countryName || '') : ''}${E(why)}${info && fc.fmt.conn(info) ? ' · ' + fc.fmt.connHtml(info) : ''}</span></div></div>` +
+        `<div class="who"><b class="l4Name">${E(name)}</b><span>${info && info.country ? fc.ui.flag(info.country, info.countryName || '') : ''}${E(why)}${info && fc.fmt.conn(info) ? (why ? ' · ' : '') + fc.fmt.connHtml(info) : ''}</span></div></div>` +
         `<div class="l4Scout">${sc.sectionsHtml(name, scoutData(name))}</div>` +
         (chal ? `<div class="l4Acts">${fc.ui.btn('Challenge', { icon: 'sword', act: 'l4-challenge', cls: 'fc-grow', disabled: !chal.ok, title: chal.ok ? '' : T(chal.why), attrs: 'data-who="' + E(name) + '"' })}` +
             fc.ui.btn('', { kind: 'sec', icon: 'user', act: 'l4-card', title: 'Profile', attrs: 'data-who="' + E(name) + '"' }) + '</div>' : '');
@@ -333,6 +340,7 @@ function onClick(e) {
     if (act === 'l4-cancel') { const mm = mod('matchmaking'); if (mm && mm.cancel) mm.cancel(); setTimeout(render, 50); return; }
     if (act === 'goals') { const g = mod('goals'); if (g && g.openPop) g.openPop(a); return; }
     if (act === 'watch') { const u = a.dataset.url; if (u) fc.app.openUri(u); return; }
+    if (act === 'scout-retry') { scoutCache.delete(scoutName()); render(); return; }
     if (act === 'unpin') { scoutPick = ''; scoutWhy = ''; render(); return; }
     if (act === 'who') { scoutPick = who; scoutWhy = 'pick'; render(); const s = sec('scout'); if (s) s.scrollIntoView({ block: 'nearest' }); return; }
     if (act === 'card' || act === 'l4-card') { const sc = mod('scout'); if (sc && sc.openCard && who) sc.openCard(who, a.getBoundingClientRect(), 'left'); return; }

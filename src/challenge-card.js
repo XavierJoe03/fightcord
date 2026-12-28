@@ -138,13 +138,14 @@ function fillOdds(el, name, channel) {
     const scout = mod('scout');
     const setTxt = (sel, t) => { const x = el.querySelector(sel); if (x) x.textContent = t; };
     if (!scout || !scout.scoutData) { setTxt('.ccElo', '—'); setTxt('.ccOdds', '—'); return; }
-    scout.scoutData(name, channel).then(data => {
+    const fill = (data) => {
         if (!el.isConnected) return;
         setTxt('.ccElo', data && data.elo ? fc.data.fmtElo(data.elo) + (data.elo.est ? ' est.' : '') : '—');
         if (data && data.odds) {
             const p = Math.round(data.odds.set * 100);
             setTxt('.ccOdds', p + '%');
             const odds = el.querySelector('.ccStat.odds');
+            odds.classList.remove('good', 'bad');
             odds.classList.add(p >= 50 ? 'good' : 'bad');
             odds.title = T('~{game}% per game, {set}% to win the FT{ft}', { game: Math.round(data.odds.game * 100), set: p, ft: data.odds.ft });
             el.querySelector('.ccBar i').style.width = p + '%';
@@ -167,7 +168,8 @@ function fillOdds(el, name, channel) {
                 if (btns) btns.parentNode.insertBefore(w, btns);
             }
         }
-    }).catch(() => { setTxt('.ccElo', '—'); setTxt('.ccOdds', '—'); });
+    };
+    scout.scoutData(name, channel, { early: fill }).then(fill).catch(() => { setTxt('.ccElo', '—'); setTxt('.ccOdds', '—'); });
 }
 
 function close(k) {

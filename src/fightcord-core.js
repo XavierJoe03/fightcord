@@ -1426,21 +1426,23 @@ function cmdFor(owner) {
 
 /* =========================================================================== api */
 
-// The one Fightcade API client: every request goes through a small queue (two at a time,
+// The one Fightcade API client: every request goes through a small queue (one at a time,
 // spaced out), answers are cached, identical requests share one fetch, and Cloudflare /
 // 429 answers back everybody off together. 'high' priority (a card you just opened) goes
-// ahead of background work (imports, leaderboards).
+// ahead of background work (imports, leaderboards), and doesn't wait for a slow one of those.
+// Fightcade's API is often slow (4.6.1): a request that timed out is tried once more with twice the
+// time (not background work), and an answer from the last hour beats an error.
 const API_URL = 'https://web.fightcade.com/api/';
 const PRI = { high: 0, normal: 1, low: 2 };
 const apiState = {
     cache: new Map(), inflight: new Map(), queue: [], running: 0, lastStart: 0,
-    blockedUntil: 0, fails: 0, stats: { requests: 0, cached: 0, errors: 0, blocked: 0 }
+    blockedUntil: 0, fails: 0, stats: { requests: 0, cached: 0, errors: 0, blocked: 0, retries: 0 }, log: []
 };
 // one request at a time, ~3 a second at most: Fightcade answers "too many requests" well before that
-const API_GAP = 300, API_PARALLEL = 1, API_CACHE_MAX = 400;
+const API_GAP = 300, API_PARALLEL = 1, API_CACHE_MAX = 400, API_RETRY = 800, API_STALE = 60 * 60000;
 
 function apiPump() {
-    if (apiState.running >= API_PARALLEL || !apiState.queue.length) return;
+    if (apiState.running > API_PARALLEL || !apiState.queue.length) return;
     // Fightcade asked us to slow down: what can't wait gives up now, the rest (things you
     // clicked on, opts.wait) runs when the pause is over
     if (now() < apiState.blockedUntil) {
@@ -1453,43 +1455,71 @@ function apiPump() {
         if (apiState.queue.length && !apiState.wake) apiState.wake = setTimeout(() => { apiState.wake = 0; apiPump(); }, apiState.blockedUntil - now() + 50);
         return;
     }
+    apiState.queue.sort((a, b) => a.pri - b.pri || a.seq - b.seq);
+    // one at a time; something you're waiting for may go next to a slow one (still 300 ms apart)
+    if (apiState.running >= API_PARALLEL + (apiState.queue[0].pri === PRI.high ? 1 : 0)) return;
     const wait = apiState.lastStart + API_GAP - now();
     if (wait > 0) { setTimeout(apiPump, wait); return; }
-    apiState.queue.sort((a, b) => a.pri - b.pri || a.seq - b.seq);
     const job = apiState.queue.shift();
     apiState.running++;
     apiState.lastStart = now();
-    apiFetch(job).then(job.resolve, job.reject).then(() => { apiState.running--; apiPump(); });
+    apiFetch(job).then(job.resolve, (e) => apiFailed(job, e)).then(() => { apiState.running--; apiPump(); });
     apiPump();
+}
+
+function apiFailed(job, e) {
+    if (e.again && !job.tried && job.pri < PRI.low && now() >= apiState.blockedUntil) {
+        job.tried = true;
+        job.timeout *= 2;
+        apiState.stats.retries++;
+        setTimeout(() => { apiState.queue.push(job); apiPump(); }, API_RETRY);
+        return;
+    }
+    const old = job.stale && apiState.cache.get(job.key);
+    if (old && now() - old.at < API_STALE) job.resolve(old.data); else job.reject(e);
+}
+
+// how Fightcade's API is doing (Settings > Diagnostics, the Developer page): what kind of request, never who it was about
+function apiNote(job, t0, err) {
+    let req = '';
+    try { req = JSON.parse(job.key).req || ''; } catch (e) { /* no name for it */ }
+    apiState.log.push({ t: now(), req, ms: now() - t0, err: err || '' });
+    if (apiState.log.length > 100) apiState.log.shift();
 }
 
 async function apiFetch(job) {
     if (now() < apiState.blockedUntil) { apiState.stats.blocked++; throw new Error('rate limited'); }
     apiState.stats.requests++;
+    const t0 = now();
+    // again: worth a second try (slow or broken, not "slow down")
+    const fail = (msg, again) => { apiState.stats.errors++; apiNote(job, t0, msg); return Object.assign(new Error(msg), { again }); };
     const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = setTimeout(() => ctl && ctl.abort(), job.timeout);
-    let res;
+    let res, text;
     try {
         res = await globalThis.fetch(API_URL, {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: job.key, signal: ctl ? ctl.signal : undefined
         });
+        text = await res.text();            // (inside the time limit: an answer that stops halfway held up the whole queue)
     } catch (e) {
-        apiState.stats.errors++;
-        throw new Error(e && e.name === 'AbortError' ? 'Fightcade API timed out' : (e && e.message) || 'network error');
+        throw fail(e && e.name === 'AbortError' ? 'Fightcade API timed out' : (e && e.message) || 'network error', true);
     } finally {
         clearTimeout(timer);
     }
+    // Fightcade's own server is down or too slow (a 5xx page): not a reason to stop asking for minutes
+    if (res.status >= 500 && res.status !== 503) throw fail('Fightcade API error ' + res.status, true);
     // Cloudflare serves an HTML challenge instead of JSON when it gets grumpy
-    const text = await res.text();
     if (res.status === 429 || text.trim().charAt(0) === '<') {
         apiState.fails++;
-        apiState.stats.errors++;
         const after = res.headers && typeof res.headers.get === 'function' ? parseFloat(res.headers.get('retry-after')) : NaN;
         apiState.blockedUntil = now() + Math.min(5 * 60000, after > 0 ? Math.max(3000, after * 1000) : 10000 * Math.pow(2, apiState.fails));
-        throw new Error(res.status === 429 ? 'rate limited' : 'blocked by Cloudflare');
+        throw fail(res.status === 429 ? 'rate limited' : 'blocked by Cloudflare', false);
     }
     apiState.fails = 0;
-    const json = JSON.parse(text);
+    let json;
+    try { json = JSON.parse(text); } catch (e) { throw fail('Fightcade API sent half an answer', true); }
+    apiNote(job, t0);
+    if (res.status >= 400) return json;     // an error answer isn't kept
     apiState.cache.set(job.key, { at: now(), data: json });
     if (apiState.cache.size > API_CACHE_MAX) apiState.cache.delete(apiState.cache.keys().next().value);
     return json;
@@ -1513,12 +1543,22 @@ function apiRequest(body, opts) {
             return Promise.reject(new Error('rate limited'));
         }
     }
-    if (apiState.inflight.has(key)) return apiState.inflight.get(key);
+    const pri = PRI[o.priority] == null ? 1 : PRI[o.priority], waitUntil = o.wait ? now() + o.wait : 0;
+    const flying = apiState.inflight.get(key);
+    if (flying) {
+        // now somebody is waiting for it: it moves up in the queue
+        const j = flying.job;
+        if (j && pri < j.pri) { j.pri = pri; apiPump(); }
+        if (j) j.waitUntil = Math.max(j.waitUntil, waitUntil);
+        return flying;
+    }
+    let job;
     const p = new Promise((resolve, reject) => {
-        apiState.queue.push({ key, pri: PRI[o.priority] == null ? 1 : PRI[o.priority], seq: apiSeq++, timeout: o.timeout || 10000, resolve, reject,
-            waitUntil: o.wait ? now() + o.wait : 0 });
-        apiPump();
+        job = { key, pri, seq: apiSeq++, timeout: o.timeout || 10000, resolve, reject, waitUntil, stale: ttl > 0 && !o.fresh };
     });
+    p.job = job;
+    apiState.queue.push(job);
+    apiPump();
     apiState.inflight.set(key, p);
     const done = () => { if (apiState.inflight.get(key) === p) apiState.inflight.delete(key); };
     p.then(done, done);
@@ -1537,6 +1577,7 @@ const api = {
     blockedFor: () => Math.max(0, apiState.blockedUntil - now()),
     stats: () => Object.assign({ queued: apiState.queue.length, running: apiState.running, cache: apiState.cache.size,
         blockedFor: Math.max(0, apiState.blockedUntil - now()) }, apiState.stats),
+    log: () => apiState.log.slice(),
     clearCache: () => { apiState.cache.clear(); boards.clear(); },
 
     async user(name, opts) { return data.pickUser(await apiRequest({ req: 'getuser', username: name }, opts)); },
@@ -1556,9 +1597,10 @@ const api = {
         if (api.blocked()) return Promise.resolve((hit && hit.map) || new Map());
         const pending = (async () => {
             const map = new Map();
+            let failed = false;
             for (let page = 0; page < LB_PAGES; page++) {
                 let rows;
-                try { rows = await api.rankings(gameid, page * 100, 100, { priority: 'low', ttl: LB_TTL }); } catch (e) { break; }
+                try { rows = await api.rankings(gameid, page * 100, 100, { priority: 'low', ttl: LB_TTL }); } catch (e) { failed = true; break; }
                 rows.forEach((r, i) => {
                     if (!r || !r.name) return;
                     const gi = (r.gameinfo && r.gameinfo[gameid]) || {};
@@ -1570,6 +1612,12 @@ const api = {
                     });
                 });
                 if (rows.length < 100) break;
+            }
+            // nothing came: what we had stays, and it's asked again in a minute (it used to be "nobody ranked" for 10)
+            if (failed && !map.size) {
+                const old = (hit && hit.map) || map;
+                boards.set(gameid, { at: now() - LB_TTL + 60000, map: old });
+                return old;
             }
             boards.set(gameid, { at: now(), map });
             return map;

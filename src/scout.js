@@ -113,24 +113,30 @@ const ftFor = (lower) => knownFt(lower) || 3;
 // a game id for the channel on screen (also in casual rooms)
 const gameId = () => fc.app.activeGameId() || null;
 
+// your own record against them, from the sets on this PC (Fightcade only sends their latest sets)
+function localRecord(name) {
+    const r = fc.history && fc.history.recordVs ? fc.history.recordVs(name) : null;
+    if (!r || !(r.w || r.l)) return null;
+    const at = fc.history.vs(name).reduce((n, s) => Math.max(n, s.at || 0), 0);
+    return { w: r.w, l: r.l, last: at ? new Date(at) : null };
+}
+
+const EARLY = 3000;
 // channel: the game to look them up in (a set or a challenge has its own), else the one on screen
-async function loadScout(name, channel) {
+// opts: { priority, early(data) } early gets what's known without Fightcade when it takes longer than 3 s
+// -> data.missing: '' | 'waiting' (early) | 'sets' (their sets didn't come) | 'all' (nothing came)
+async function loadScout(name, channel, opts) {
+    const o = opts || {};
     const chan = channel ? fc.app.channel(channel) : null;
     const gameid = (chan && chan.gameid) || gameId();
     const rankIn = (n) => { if (!chan) { const i = fc.app.userInfo(n); return (i && i.rank) || 0; } const u = fc.app.user(n)[1]; return +((u && u.channelRank && u.channelRank[chan.id]) || 0); };
-    const out = { game: null, form: { w: 0, l: 0 }, h2h: { w: 0, l: 0, last: null }, recent: [], scored: 0 };
-    try {
-        const me = fc.app.me();
-        const req = (body) => fc.api.request(body, { ttl: ttl(), priority: 'high' });
-        const [userJson, quarkJson, meJson] = await Promise.all([
-            req({ req: 'getuser', username: name }).catch(e => ({ _err: e.message })),
-            req({ req: 'searchquarks', username: name }).catch(e => ({ _err: e.message })),
-            me && me !== name ? req({ req: 'getuser', username: me }).catch(() => null) : null
-        ]);
+    const me = fc.app.me();
+    let soon = 0;
+    const make = (userJson, quarkJson, meJson, missing) => {
+        const out = { game: null, form: { w: 0, l: 0 }, h2h: { w: 0, l: 0, last: null }, recent: [], scored: 0, missing };
         // the leaderboard only if it's already here; the card redraws when it lands
         const board = fc.api.cachedBoard(gameid);
         out.boardPending = !board && !!gameid;
-        if (userJson && userJson._err && quarkJson && quarkJson._err) return { error: userJson._err };
 
         const u = fc.data.pickUser(userJson);
         const gi = u && u.gameinfo && gameid ? u.gameinfo[gameid] : null;
@@ -141,7 +147,9 @@ async function loadScout(name, channel) {
         out.lb = board ? board.get(lower) || null : null;
         // a real number when Fightcade sent one (fc.elo: Patreon supporters), else estimated
         out.elo = fc.data.eloFor(name, (gi && gi.rank) || rankIn(name), board, (gi && (gi.elo || gi.rating)) || fc.elo.value(name, gameid));
-        if (me && me.toLowerCase() !== lower) {
+        if (!out.game && rankIn(name)) out.game = { rank: rankIn(name), elo: null, matches: 0 };
+        const notMe = me && me.toLowerCase() !== lower;
+        if (notMe) {
             const mu = fc.data.pickUser(meJson);
             const mgi = mu && mu.gameinfo && gameid ? mu.gameinfo[gameid] : null;
             out.myElo = fc.data.eloFor(me, (mgi && mgi.rank) || rankIn(me), board, (mgi && (mgi.elo || mgi.rating)) || fc.elo.value(me, gameid));
@@ -149,13 +157,26 @@ async function loadScout(name, channel) {
         }
         const rows = fc.data.pickRows(quarkJson);
         if (rows.length) Object.assign(out, summariseQuarks(rows, name, me));
+        if (notMe && !out.h2h.w && !out.h2h.l) out.h2h = localRecord(name) || out.h2h;
         // 3.8.1: what their recent ranked sets say goes to the notes (the Ragequitter tag)
         const nt = mod('notes');
         if (rows.length && nt && nt.quitEvidence && cfg.showQuits !== false) nt.quitEvidence(name, { scout: out.quits });
+        return out;
+    };
+    try {
+        const req = (body) => fc.api.request(body, { ttl: ttl(), priority: o.priority || 'high' });
+        if (o.early) soon = setTimeout(() => { try { o.early(make(null, null, null, 'waiting')); } catch (e) { /* the real answer is on its way */ } }, EARLY);
+        const [userJson, quarkJson, meJson] = await Promise.all([
+            req({ req: 'getuser', username: name }).catch(() => null),
+            req({ req: 'searchquarks', username: name }).catch(() => null),
+            me && me !== name ? req({ req: 'getuser', username: me }).catch(() => null) : null
+        ]);
+        return make(userJson, quarkJson, meJson, quarkJson ? '' : userJson ? 'sets' : 'all');
     } catch (e) {
         return { error: e.message };
+    } finally {
+        clearTimeout(soon);
     }
-    return out;
 }
 
 /* --------------------------------------------------------------------- card */
@@ -180,7 +201,12 @@ function openCard(name, anchorRect, side) {
     popSide = anchorRect && side === 'beside' ? 'right' : 'bottom';
     renderCard(card, name, null);
     const me = pop = fc.ui.popover(popAnchor, card, { cls: 'fcsc-pop', width: 320, side: popSide, onClose: () => { if (pop === me) pop = null; } });
-    loadScout(name).then(data => {
+    fill(card, name, me);
+    return card;
+}
+
+function fill(card, name, me) {
+    loadScout(name, null, { early: (d) => { if (pop === me) renderCard(card, name, d); } }).then(data => {
         if (pop !== me) return;
         card.__data = data;
         renderCard(card, name, data);
@@ -190,7 +216,6 @@ function openCard(name, anchorRect, side) {
             fc.api.leaderboard(gameId()).then(() => loadScout(name)).then(d2 => { if (d2 && pop === me) renderCard(card, name, d2); }).catch(() => {});
         }
     });
-    return card;
 }
 
 function stateOf(info) {
@@ -207,10 +232,17 @@ function quitsNote(q) {
         : 'Left ' + q.unfinished + ' of ' + q.ranked + ' ranked sets unfinished' + (q.behind ? ' (' + q.behind + ' while behind)' : '');
 }
 
+function missingHtml(what) {
+    return what === 'waiting' ? `<div class="fcsc-miss"><span>${E(T('Fightcade is slow to answer. Still trying…'))}</span></div>`
+        : `<div class="fcsc-miss"><span>${E(T('Fightcade didn’t answer, so their recent sets are missing.'))}</span>${fc.ui.btn('Try again', { kind: 'sec', size: 'sm', act: 'scout-retry' })}</div>`;
+}
+
 // the numbers: one 2x2 grid (ELO, your odds, vs you, form), one warning, recent sets folded away
 function sectionsHtml(name, data) {
     if (!data) return `<div class="fcsc-skel" title="${E(T('Loading…'))}">${fc.ui.skeleton(4, 58)}</div>`;
-    if (data.error) return `<div class="fcsc-wait fc-muted">${E(T('Match history unavailable — {error}', { error: data.error }))}</div>`;
+    // (4.6.1) Fightcade's API didn't answer: everything Fightcord knows itself still shows, and one line says what's missing
+    if (data.error) return missingHtml('all');
+    const missing = data.missing || '';
     const g = data.game, f = data.form, h = data.h2h, o = data.odds;
     const elo = data.elo
         ? { label: 'ELO', value: E(fc.data.fmtElo(data.elo)) + (data.elo.est ? ` <em>${E(T('est.'))}</em>` : ''),
@@ -223,17 +255,17 @@ function sectionsHtml(name, data) {
         : { label: 'Your odds', value: '—', sub: E(T('not enough to go on')) };
     const vs = (h.w || h.l)
         ? { label: 'Vs you', value: h.w + '–' + h.l, tone: h.w > h.l ? 'up' : h.w < h.l ? 'down' : '', sub: h.last ? E(T('last {when}', { when: fc.fmt.day(h.last) })) : '' }
-        : { label: 'Vs you', value: E(T('first time')) };
+        : { label: 'Vs you', value: missing ? '—' : E(T('first time')) };
     const form = data.scored
         ? { label: 'Form', value: E(T('{w}W – {l}L', { w: f.w, l: f.l })), tone: f.w > f.l ? 'up' : f.w < f.l ? 'down' : '', sub: E(T('in the last {n} sets', { n: data.scored })) }
-        : { label: 'Form', value: '—', sub: E(T('No recent sets')) };
+        : { label: 'Form', value: '—', sub: missing ? '' : E(T('No recent sets')) };
     const rows = data.recent.slice(0, 3).map(r => {
         const known = r.mine != null && r.theirs != null;
         const mark = known && r.mine > r.theirs ? '<b class="up">W</b>' : known && r.mine < r.theirs ? '<b class="down">L</b>' : '<span class="fc-muted">·</span>';
         return `<tr><td class="m">${mark}</td><td class="o">${E(r.opp)}</td><td class="s">${known ? r.mine + '–' + r.theirs : ''}</td>` +
             `<td class="d">${E(fc.fmt.day(r.date))}</td></tr>`;
     }).join('');
-    return fc.ui.stats([elo, odds, vs, form]) +
+    return fc.ui.stats([elo, odds, vs, form]) + (missing ? missingHtml(missing) : '') +
         fc.ui.warn(quitsNote(data.quits), T('Ranked sets that ended before anyone reached the FT. Could also be disconnects.')) +
         (rows ? `<details class="fcsc-recent"><summary>${E(T('Recent sets'))}</summary><table class="fcsc-sets">${rows}</table></details>` : '');
 }
@@ -284,6 +316,7 @@ function onCardClick(e, card, name) {
     e.stopPropagation();
     const act = b.getAttribute('data-act');
     if (act === 'close') closeCard();
+    else if (act === 'scout-retry') { if (pop) { renderCard(card, name, null); fill(card, name, pop); } }
     else if (act === 'more') {
         const fr = mod('friends'), nt = mod('notes'), st = mod('stats');
         const r = card.getBoundingClientRect();
@@ -339,7 +372,9 @@ const CSS = `
 .fcsc-notes { margin-top: 10px; }
 .fcsc-body .fc-ch-sec > :first-child, .fcsc-body .fc-ch-sec .fcsc-panel:first-child > .fc-stats { margin-top: 0; }
 .fcsc-panel > .fc-stats { margin-top: 10px; }
-.fcsc-wait { padding: 16px 0 4px; font-size: var(--fc-fs-ui); }
+.fcsc-miss { display: flex; align-items: center; margin-top: 10px; font-size: var(--fc-fs-ui); line-height: 18px; color: var(--fc-muted); }
+.fcsc-miss > span { flex: 1; min-width: 0; }
+.fcsc-miss .fc-btn { flex: none; margin-left: 12px; }
 .fcsc-skel .fc-skel { display: flex; flex-wrap: wrap; margin: 0 -4px; }
 .fcsc-skel .fc-skel i { flex: 1 1 calc(50% - 8px); margin: 0 4px 8px; }
 .fcsc-panel .fc-stat em { font-style: normal; font-size: var(--fc-fs-xs); font-weight: 600; color: var(--fc-muted); }
@@ -487,7 +522,7 @@ const api = {
     openCard: (name, rect, side) => openCard(name, rect, side),
     closeCard,
     mention: (name) => fc.app.mention(name),
-    scoutData: (name, channel) => loadScout(name, channel),
+    scoutData: (name, channel, opts) => loadScout(name, channel, opts),
     // 4.0: the 2x2 numbers for the match panel
     sectionsHtml: (name, data) => sectionsHtml(name, data),
     recentOpponents,

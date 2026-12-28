@@ -1,5 +1,16 @@
 # Changelog
 
+## 4.6.1
+
+> Scout keeps working when Fightcade's servers are slow, and match rooms lose their black bars.
+
+- **Scout doesn't go empty any more.** When Fightcade doesn't answer, you still see their rank, your odds and your record against them, one line says what's missing, and there's a Try again button. The panel also asks again by itself.
+- Fightcord now tries a slow request a second time, with more time to answer, and shows a recent answer instead of an error when it has one.
+- One slow answer from Fightcade no longer holds up everything else. Whoever just challenged you goes first.
+- When a game's leaderboard didn't load, Fightcord asks again after a minute instead of ten.
+- Your record against someone now also counts older sets saved on your PC, not only the latest ones Fightcade sends.
+- **No more black bars next to the game in a room.** The chat now takes the space beside the picture, so on normal wide screens nothing is left over and the game keeps its shape. Prefer it stretched, or on an ultrawide screen? Turn on "Stretch the game to fill the room" in Settings, under Live rooms. Thanks to Mushn1k for pointing it out.
+
 ## 4.6.0
 
 > Clip the last 30 seconds of any match you watch, and watch replays inside Fightcord.

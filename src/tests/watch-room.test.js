@@ -62,6 +62,15 @@ test('other live matches, without this one, half-known ones and your own', () =>
     assert.deepEqual(W.playersOf(users, '1-1'), ['A', 'B']);
 });
 
+test('the chat takes the space next to a 4:3 game, up to a quarter of the window', () => {
+    const w = W._chatWidth;
+    assert.equal(w(1616, 888, 1920), 432, '1080p: no bars');
+    assert.equal(w(2256, 1248, 2560), 592, '1440p: no bars');
+    assert.equal(w(3136, 1248, 3440), 894, 'ultrawide: not wider than that');
+    assert.equal(w(1136, 780, 1440), 320, 'a small window: never narrower than it was');
+    assert.equal(w(1000, 780, 1180), 280);
+});
+
 test('the gap: the biggest 4:3 box, in the pixels Windows counts', () => {
     assert.deepEqual(D.fitBox({ x: 300, y: 48, w: 1200, h: 600 }, 4 / 3), { x: 500, y: 48, w: 800, h: 600 });
     assert.deepEqual(D.fitBox({ x: 0, y: 0, w: 400, h: 900 }), { x: 0, y: 300, w: 400, h: 300 });

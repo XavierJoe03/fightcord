@@ -480,14 +480,27 @@ function pictureUp(r) {
 }
 
 // where the game goes, and whether something else is on top of that spot
+// (4.6.1, Mushn1k: "black bars either side") the chat takes the space the game's 4:3 picture leaves over, up to a
+// quarter of the window: total = game + chat side by side -> how wide the chat is
+function chatWidth(total, height, win) {
+    const least = win <= 1180 ? 280 : 320;
+    return Math.max(least, Math.min(Math.round(win * .26), Math.floor(total - height * 4 / 3)));
+}
 const OVER = '#fcmsOverlay';           // the VS / WIN screens: clicks go through them, so ask for them by name
 function place() {
     const r = R;
     if (!r || !r.page) return null;
     const st = r.page.body.querySelector('.fcrmStage');
     if (!st) return null;
-    const b = st.getBoundingClientRect(), D = dockMod();
-    const f = D && D.fitBox ? D.fitBox({ x: b.left, y: b.top, w: b.width, h: b.height }, 4 / 3) : null;
+    const D = dockMod(), mem = r.page.body.querySelector('.fclbMem');
+    let b = st.getBoundingClientRect();
+    if (mem) {
+        const m = mem.getBoundingClientRect(), win = typeof window !== 'undefined' ? window.innerWidth : 0;
+        // (narrow windows put the chat under the game; a room without a chat has none)
+        const w = cfg.fill || win <= 860 || !m.width ? '' : chatWidth(b.width + m.width, b.height, win) + 'px';
+        if (mem.style.width !== w) { mem.style.width = w; b = st.getBoundingClientRect(); }
+    }
+    const f = D && D.fitBox ? D.fitBox({ x: b.left, y: b.top, w: b.width, h: b.height }, cfg.fill && b.height > 0 ? b.width / b.height : 4 / 3) : null;
     if (!f) return null;
     const key = [f.x, f.y, f.w, f.h].join();
     if (r.holeKey !== key) {
@@ -828,7 +841,7 @@ const CSS = `
 .fcrm.alone .fclbMem { display: none; }
 
 /* the game: a gap the emulator's window lies over; until then, the loading screen */
-.fcrmStage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #000; }
+.fcrmStage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--fc-s0, #000); }
 .fcrmHole { position: absolute; background: #000; }
 .fcrmPic { display: block; width: 100%; height: 100%; }
 .fcrmOn { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--fc-s1); }
@@ -962,7 +975,7 @@ function onKey(e) {
 let bootAt = Date.now();
 function start(f) {
     fc = f;
-    store = fc.config('live-rooms', { own: true, watch: true, chat: true, name: true });
+    store = fc.config('live-rooms', { own: true, watch: true, chat: true, name: true, fill: false });
     cfg = store.data;
     try { V = require(path.join(__dirname, 'voice.js')); } catch (e) { V = null; }
     fc.ui.style('fcrmStyle', CSS);
@@ -987,6 +1000,7 @@ function start(f) {
         fields: ok ? [
             { key: 'watch', type: 'switch', label: 'Watch matches and replays inside Fightcord', hint: 'FBNeo games. Off: the emulator opens in its own window' },
             { key: 'own', type: 'switch', label: 'Play your matches inside Fightcord', hint: 'A room opens when a challenge is accepted. Off: the emulator opens in its own window' },
+            { key: 'fill', type: 'switch', label: 'Stretch the game to fill the room', hint: 'No black bars, but wider than the original 4:3 picture. Off: the chat gets the space next to the game' },
             { key: 'chat', type: 'switch', label: 'Let people chat about my matches', hint: 'You see it after the set. People can still watch through Fightcade when this is off' },
             { key: 'name', type: 'switch', label: 'Show my name when I watch', hint: 'Writing in the chat always shows it' }
         ] : [{ type: 'note', label: 'Live rooms need Windows, so matches open in the emulator’s own window here.' }]
@@ -1013,7 +1027,7 @@ const api = {
         return R;
     },
     _state: () => R,
-    _still: stoodStill, _ended: ended,
+    _chatWidth: chatWidth, _still: stoodStill, _ended: ended,
     _booted: () => { bootAt = 0; },
     _send: (t) => send(t),
     _render: () => render()
