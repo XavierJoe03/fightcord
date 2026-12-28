@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.6.2
+
+> Replays show what both players press, and watching is smooth again.
+
+- **See both players' inputs in a replay.** Next to the game you get each player's stick and buttons, and a list of everything they pressed with how many frames they held it. It works for FBNeo games with a normal stick and buttons, and it needs some room beside the picture. Hide it with the button under the game, or in Settings under Live rooms.
+- **No more dropped frames while you watch.** When Fightcade was busy, the picture had to wait for it. Now it doesn't, in replays and in live matches.
+
 ## 4.6.1
 
 > Scout keeps working when Fightcade's servers are slow, and match rooms lose their black bars.

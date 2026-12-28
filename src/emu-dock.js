@@ -20,6 +20,8 @@
  * onState({ st }): 'docked' | 'away' (minimized or fullscreen, { why }) | 'gone' (the emulator closed) | 'failed'.
  * onState({ past: 0 }): the emulator closed a while ago, and what was kept for a clip is gone too.
  * onState({ pics: 1 }): the first picture was sent. { pics: 0, why }: the picture can't be read.
+ * onState({ port }): draw({ pipe: 'ws-' + word }) waits there for the drawing thread (4.6.2, emu-picture.js listen()).
+ * onState({ pad: [[names], [names]] }): the pictures' tags say what both players press, and these are their buttons.
  *
  * What it does to the emulator: moves, resizes and un-borders its window through Windows, and when you watch it reads
  * the finished picture out of its memory (read only, as fight-stats.js does). It never changes the game, its memory or
@@ -36,7 +38,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { receiver, painter } = require('./emu-picture.js');
+const { receiver, painter, padLabel, atlas } = require('./emu-picture.js');
 const { RING_CS } = require('./emu-clip.js');
 
 let fc = null;
@@ -51,7 +53,10 @@ using System.Globalization;
 using System.IO;
 using System.IO.Pipes;
 using System.Management;
+using System.Net;
+using System.Net.Sockets;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 
@@ -150,7 +155,89 @@ public static class FcEmuDock {
     static bool Rd(IntPtr p, long at, byte[] b) { IntPtr n; return ReadProcessMemory(p, (IntPtr)at, b, (IntPtr)b.Length, out n) && (long)n == b.Length; }
     static uint U(byte[] b, int i) { return BitConverter.ToUInt32(b, i); }
     static void No(int me, string why) { if (me == job) Say("\"pics\":0,\"why\":\"" + why + "\""); }
-    // a: the pipe, then what the exe must look like (its stamp and size) and where it keeps the picture's address and shape
+    // Straight to the page's drawing thread (4.6.2): it asks for the pictures at 127.0.0.1, with the word only it knows, and gets
+    // them as WebSocket messages. (Through the page itself they wait whenever the page is busy)
+    class Direct : Stream {
+        readonly TcpClient c; readonly NetworkStream s; readonly byte[] head = new byte[10];
+        public Direct(TcpClient t) { c = t; s = t.GetStream(); }
+        public override void Write(byte[] b, int at, int n) {
+            head[0] = 0x82; int h = 2;
+            if (n < 126) head[1] = (byte)n; else if (n < 65536) { head[1] = 126; head[2] = (byte)(n >> 8); head[3] = (byte)n; h = 4; }
+            else { head[1] = 127; for (int i = 0; i < 8; i++) head[2 + i] = i < 4 ? (byte)0 : (byte)(n >> (56 - 8 * i)); h = 10; }
+            s.Write(head, 0, h); s.Write(b, at, n);
+        }
+        protected override void Dispose(bool d) { if (d) c.Close(); base.Dispose(d); }
+        public override bool CanRead { get { return false; } } public override bool CanSeek { get { return false; } } public override bool CanWrite { get { return true; } }
+        public override long Length { get { throw new NotSupportedException(); } } public override long Position { get { return 0; } set { } }
+        public override void Flush() { } public override int Read(byte[] b, int o, int n) { return 0; } public override long Seek(long o, SeekOrigin w) { return 0; } public override void SetLength(long v) { }
+    }
+    static Stream Wait(string word, int me) {
+        var l = new TcpListener(IPAddress.Loopback, 0); l.Start(2);
+        try {
+            Say("\"port\":" + ((IPEndPoint)l.LocalEndpoint).Port);
+            var t = Stopwatch.StartNew();
+            while (me == job && t.ElapsedMilliseconds < 5000) {
+                if (!l.Pending()) { Thread.Sleep(5); continue; }
+                var c = l.AcceptTcpClient(); bool ok = false;
+                try {
+                    c.NoDelay = true; c.ReceiveTimeout = 2000; c.SendBufferSize = 1 << 19; var s = c.GetStream(); var q = new StringBuilder(); int b;
+                    while (q.Length < 8192 && (b = s.ReadByte()) >= 0) { q.Append((char)b); if (b == 10 && q.Length > 3 && q[q.Length - 3] == '\n') break; }
+                    string a = q.ToString(), key = "";
+                    foreach (string line in a.Split('\n')) if (line.StartsWith("Sec-WebSocket-Key:", StringComparison.OrdinalIgnoreCase)) key = line.Substring(18).Trim();
+                    if (key == "" || !a.StartsWith("GET /" + word + " ", StringComparison.Ordinal)) continue;
+                    byte[] h; using (var sha = SHA1.Create()) h = sha.ComputeHash(Encoding.ASCII.GetBytes(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"));
+                    var r = Encoding.ASCII.GetBytes("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + Convert.ToBase64String(h) + "\r\n\r\n");
+                    s.Write(r, 0, r.Length); ok = true; return new Direct(c);
+                } catch (IOException) { } finally { if (!ok) c.Close(); }
+            }
+            return null;
+        } finally { l.Stop(); }
+    }
+
+    // ---- what both players press (4.6.2): FBNeo keeps a list of the game's inputs, each with the place of its value. Which is
+    // which stands in the exe's own table for that game: the one with the same places in the same order. Only read, like the rest
+    static volatile long[] keys;                                            // 28 places: up, down, left, right and up to 10 buttons, twice
+    static void Keys(int me, int pid, long mb, long list, long from, long to) {
+        var p = OpenProcess(0x1010, false, pid); if (p == IntPtr.Zero) return;
+        try {
+            // (the list is made when the game starts: a moment after the first picture at the latest)
+            for (int go = 0; go < 20 && me == job; go++, Thread.Sleep(500)) {
+                var four = new byte[4]; if (!Rd(p, mb + list, four)) return; long at = U(four, 0); if (at == 0) continue;
+                var vals = new List<uint>(); var kind = new List<int>(); var e = new byte[8];
+                while (vals.Count < 96 && Rd(p, at + vals.Count * 68, e) && U(e, 4) > 0xFFFF) { vals.Add(U(e, 4)); kind.Add(e[1]); }
+                if (vals.Count < 6) continue;
+                var img = new byte[to - from]; if (!Rd(p, mb + from, img)) return;
+                var names = new string[vals.Count];
+                for (int j = 0; j < vals.Count;) {
+                    int best = 0, where = 0; uint v = vals[j];
+                    for (int i = 0; i + 16 <= img.Length; i += 4) {
+                        if (U(img, i + 8) != v) continue; int n = 1;
+                        while (j + n < vals.Count && i + n * 16 + 16 <= img.Length && U(img, i + n * 16 + 8) == vals[j + n]) n++;
+                        if (n > best) { best = n; where = i; }
+                    }
+                    for (int k = 0; k < best; k++) { var t = new byte[40]; if (Rd(p, U(img, where + k * 16), t)) { int z = Array.IndexOf(t, (byte)0); if (z > 0) names[j + k] = Encoding.ASCII.GetString(t, 0, z); } }
+                    j += Math.Max(1, best);
+                }
+                var a = new long[28]; var told = new StringBuilder[] { new StringBuilder(), new StringBuilder() }; var used = new int[2]; int dirs = 0;
+                for (int j = 0; j < vals.Count; j++) {
+                    string n = names[j]; if (n == null || n.Length < 5 || kind[j] != 1 || (n[0] != 'P' && n[0] != 'p') || (n[1] != '1' && n[1] != '2') || n[2] != ' ') continue;
+                    int w = n[1] - '1'; string b = n.Substring(3), low = b.ToLowerInvariant(); if (low == "coin" || low == "start" || low == "select" || low.StartsWith("right stick")) continue;
+                    int d = Array.IndexOf(new[] { "up", "down", "left", "right" }, low.StartsWith("left stick ") ? low.Substring(11) : low);
+                    if (d >= 0) { if (a[w * 14 + d] == 0) { a[w * 14 + d] = vals[j]; dirs++; } continue; }
+                    if (used[w] == 10) continue;
+                    a[w * 14 + 4 + used[w]++] = vals[j]; told[w].Append(told[w].Length > 0 ? "," : "").Append("\"" + Json(b) + "\"");
+                }
+                if (dirs < 2 || me != job) return;
+                keys = a; Say("\"pad\":[[" + told[0] + "],[" + told[1] + "]]"); return;
+            }
+        } catch (Exception) { } finally { CloseHandle(p); }
+    }
+    static uint Held(IntPtr p, long[] a, byte[] one) {
+        uint v = 0; long lo = long.MaxValue, hi = 0; foreach (long x in a) if (x != 0) { lo = Math.Min(lo, x); hi = Math.Max(hi, x); }
+        if (hi - lo < one.Length) { IntPtr n; if (!ReadProcessMemory(p, (IntPtr)lo, one, (IntPtr)(hi - lo + 1), out n)) return 0; for (int i = 0; i < 28; i++) if (a[i] != 0 && one[a[i] - lo] != 0) v |= 1u << i; return v; }
+        var b = new byte[1]; for (int i = 0; i < 28; i++) if (a[i] != 0 && Rd(p, a[i], b) && b[0] != 0) v |= 1u << i; return v;
+    }
+    // a: the way to the page (a pipe, or ws- and the word), then what the exe must look like (its stamp and size) and where it keeps the picture's address and shape
     static void Pictures(int me, int pid, string[] a) {
         var p = IntPtr.Zero;
         try {
@@ -159,8 +246,10 @@ public static class FcEmuDock {
             long mb; using (var q = Process.GetProcessById(pid)) mb = (long)q.MainModule.BaseAddress;
             var four = new byte[4]; var head = new byte[96];
             if (!Rd(p, mb + 0x3C, four) || !Rd(p, mb + U(four, 0), head) || U(head, 8) != stamp || U(head, 80) != image) { No(me, "exe"); return; }
-            using (var o = new NamedPipeClientStream(".", a[1], PipeDirection.Out)) {
-                o.Connect(3000);
+            keys = null; if (a.Length > 8) { long li = long.Parse(a[6]), fr = long.Parse(a[7]), to = long.Parse(a[8]); var kt = new Thread(delegate () { Keys(me, pid, mb, li, fr, to); }); kt.IsBackground = true; kt.Start(); }
+            Stream way; if (a[1].StartsWith("ws-")) { way = Wait(a[1].Substring(3), me); if (way == null) { No(me, "ws"); return; } } else { var np = new NamedPipeClientStream(".", a[1], PipeDirection.Out); np.Connect(3000); way = np; }
+            uint held = 0; var some = new byte[512]; var beat = Stopwatch.StartNew(); double shown = 0;
+            using (var o = way) {
                 // a page that's busy holds up only the sending: that takes the newest one when it can, and the clip still gets them all
                 var gate = new object(); byte[] wait = null, spare = null; bool cut = false; var go = new AutoResetEvent(false);
                 var send = new Thread(delegate () {
@@ -190,6 +279,10 @@ public static class FcEmuDock {
                     if (!whole) { Nap(1); continue; }
                     s = last; last = y; y = s;
                     for (int i = 0; i < h; i++) Buffer.BlockCopy(last, i * pitch, pk, 16 + i * w * 2, w * 2);
+                    // its tag: what the players hold (looked at twice: the emulator puts its own keyboard in there for an instant), and for how long
+                    uint tag = 0; var ka = keys;
+                    if (ka != null) { uint v = Held(p, ka, some); if (v != held) { uint v2 = Held(p, ka, some); held = v2; } double nowMs = beat.Elapsed.TotalMilliseconds; int gone = Math.Max(1, Math.Min(7, (int)Math.Round((nowMs - shown) * .0596))); shown = nowMs; tag = 0x80000000u | (uint)gone << 28 | held; }
+                    BitConverter.GetBytes(tag).CopyTo(pk, 12);
                     if (ringPid != 0) try { FcRing.Add(pk, 16, w, h); } catch (Exception) { }
                     int size = pk.Length; lock (gate) { var had = wait; wait = pk; pk = had ?? spare; if (had == null) spare = null; } go.Set();
                     if (pk == null || pk.Length != size) pk = new byte[size]; Buffer.BlockCopy(BitConverter.GetBytes(0x31504346), 0, pk, 0, 4); BitConverter.GetBytes(w).CopyTo(pk, 4); BitConverter.GetBytes(h).CopyTo(pk, 8);
@@ -550,7 +643,7 @@ public static class FcEmuDock {
                     else if (a[0] == "show") show = a[1] == "1";
                     else if (a[0] == "focus") wantFocus = true;
                     else if (a[0] == "note" && IsWindow(noted)) { const uint F = NOMOVE | NOSIZE; SetWindowPos(noted, (IntPtr)(-1), 0, 0, 0, 0, F); SetWindowPos(noted, (IntPtr)(-2), 0, 0, 0, 0, F); SetForegroundWindow(noted); }
-                    else if (a[0] == "draw" && a.Length == 6 && watch) { ask = a; job++; }
+                    else if (a[0] == "draw" && a.Length >= 6 && watch) { ask = a; job++; }
                     else if (a[0] == "nodraw") { ask = null; job++; }
                     else if (a[0] == "shut") wantShut = watch;
                     else if (a[0] == "see") see = a[1] == "1";
@@ -606,7 +699,8 @@ function iniWithPlace(text, place) {
 // Where the emulator keeps its finished picture: Fightcade's FBNeo v0.2.97.44-55, the exe with this stamp and size. at = the
 // address of the picture, shape = width, height, _, bytes per row, _, bytes per dot. With any other exe the window goes over
 // the gap instead. (dev-harness/dock-live/shape.py finds them in a new one)
-const PICTURE = { stamp: 0x668ba427, image: 0x714b000, at: 0x2D94014, shape: 0xE034E4 };
+// list = the address of its list of inputs, from / to = the part of the exe with every game's names for them
+const PICTURE = { stamp: 0x668ba427, image: 0x714b000, at: 0x2D94014, shape: 0xE034E4, list: 0x1C55214, from: 0xB29000, to: 0x1C34400 };
 
 /* ------------------------------------------------------------------ module */
 
@@ -664,7 +758,7 @@ function open(o) {
         draw(rx) {
             if (s._rx && s._rx !== rx) s._rx.close();
             s._rx = rx || null;
-            if (rx) send('draw ' + [rx.pipe, PICTURE.stamp, PICTURE.image, PICTURE.at, PICTURE.shape].join(' ')); else send('nodraw');
+            if (rx) send('draw ' + [rx.pipe, PICTURE.stamp, PICTURE.image, PICTURE.at, PICTURE.shape, PICTURE.list, PICTURE.from, PICTURE.to].join(' ')); else send('nodraw');
         },
         see(on) { if (s._see !== !!on) { s._see = !!on; send('see ' + (on ? 1 : 0)); } },
         clip(on) { send('clip ' + (on ? 1 : 0)); },
@@ -736,7 +830,7 @@ const api = {
     open: (o) => open(o),
     active: () => !!cur,
     receiver: (onPicture, onEnd, take) => (SUPPORTED ? receiver(onPicture, onEnd, take) : null),
-    painter,
+    painter, padLabel, atlas,
     fitBox,
     _cs: () => DOCK_CS
 };

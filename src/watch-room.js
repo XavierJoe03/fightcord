@@ -14,6 +14,7 @@
  *     comes in later starts with an empty chat, and it closes 10 minutes after the set.
  *   - The players only see how many are watching while they play. The chat is there for them after the set.
  *
+ *   - In a replay both players' inputs stand next to the game (4.6.2), in the space the chat takes in a live match.
  *   - Replays open in the same room (4.6), without a chat. From any match you watch you can clip the last 30 seconds (clips.js).
  *
  * Windows + FBNeo only. Everywhere else (and with the switches off) a match opens as it always did.
@@ -406,12 +407,72 @@ function startDraw(r) {
     r.draw = d;
     d.paint = D.painter(d.el, lost);
     if (r.draw !== d) return;
+    // (4.6.2) the drawing thread fetches the pictures itself: through this page they'd wait whenever it's busy
+    if (d.paint.own && !r.noWs) {
+        d.word = require('crypto').randomBytes(16).toString('hex');
+        r.dock.draw({ pipe: 'ws-' + d.word, close() {} });
+        clipOn(r);
+        return;
+    }
     // (the pipe's end alone says nothing: the emulator closing ends it too, and onDock hears about that)
-    d.rx = D.receiver((b, w, hh) => { d.n++; d.at = now(); d.paint.put(b, w, hh); }, (why) => { if (why === 'stream') lost(why); else setTimeout(() => lost(why), 3000); }, (n) => d.paint.spare(n));
+    d.rx = D.receiver((b, w, hh, tag) => { d.n++; d.at = now(); d.paint.put(b, w, hh, tag); }, (why) => { if (why === 'stream') lost(why); else setTimeout(() => lost(why), 3000); }, (n) => d.paint.spare(n));
     if (!d.rx) { stopDraw(r); return; }
     r.dock.draw(d.rx);
-    const C = mod('clips');
-    if (r.dock.clip && C && C.on()) r.dock.clip(true);
+    clipOn(r);
+}
+function clipOn(r) { const C = mod('clips'); if (r.dock.clip && C && C.on()) r.dock.clip(true); }
+// the helper waits for the drawing thread
+function fetchPics(r, port) {
+    const d = r.draw;
+    if (!d || !d.word) return;
+    d.paint.listen(port, d.word, (n) => { if (n > d.n) { d.n = n; d.at = now(); } }, (why) => {
+        if (r !== R || r.draw !== d) return;
+        if (why === 'ws' && !d.n) viaPage(r, why); else if (why === 'stream') giveUp(r, why); else setTimeout(() => { if (r.draw === d) giveUp(r, why); }, 3000);
+    });
+}
+// that way is closed here (something on this PC is in between): the old one, through the page
+function viaPage(r, why) {
+    if (r.noWs) return;
+    r.noWs = why || 'ws';
+    fc.log('room: the drawing thread can\'t fetch the pictures (' + why + '), they come through the page');
+    stopDraw(r);
+    if (r.dock) { startDraw(r); r.holeKey = ''; place(); }
+}
+
+// ---- both players' inputs, next to a replay (4.6.2). The drawing thread draws them; this gives it two canvases and what they need
+const PAD_MIN = 104, PAD_MAX = 230;
+// how wide a panel can be next to the game: 0 = no room. stretch: the game takes all there is, so it gives up some
+function padWidth(w, h, stretch) {
+    const side = Math.floor((w - (stretch ? Math.min(w, h * 4 / 3) : h * 4 / 3)) / 2) - 16;
+    if (side >= PAD_MIN) return Math.min(PAD_MAX, side);
+    return 0;
+}
+const padsOn = (r) => !!(r.replay && cfg.pad && r.pad && r.draw && r.draw.paint.pads);
+function placePads(r, f, b) {
+    const box = r.page.body.querySelector('.fcrmStage'), w = r.padW || 0;
+    box.classList.toggle('pads', !!w);
+    if (!w) return;
+    const top = f.y - Math.round(b.top), els = [...box.querySelectorAll('.fcrmPad')];
+    els[0].style.left = (f.x - Math.round(b.left) - w - 8) + 'px'; els[1].style.left = (f.x - Math.round(b.left) + f.w + 8) + 'px';
+    els.forEach(e => { e.style.top = top + 'px'; e.style.width = w + 'px'; e.style.height = f.h + 'px'; });
+    const c = els.map(e => e.querySelector('.fcrmPadC').getBoundingClientRect()), k = window.devicePixelRatio || 1;
+    const css = getComputedStyle(box), v = (n, d) => css.getPropertyValue(n).trim() || d;
+    const look = { font: v('--fc-font', 'sans-serif'), text: v('--fc-head', '#fff'), l: '#7cc4ff', m: '#ffd35c', h: '#ff7a6b', any: v('--fc-text', '#ddd'), ink: '#16181c' };
+    const col = { line: v('--fc-s4', '#444'), well: v('--fc-s1', '#222'), muted: v('--fc-muted', '#999'), on: v('--fc-accent', '#5865f2') };
+    const conf = { k, w: Math.round(c[0].width), h: Math.round(c[0].height), n: r.pad.map(p => p.length), col };
+    const key = JSON.stringify([conf, look]), d = r.draw;
+    if (d.padKey === key || !(conf.w > 0) || !(conf.h > 0)) return;
+    d.padKey = key;
+    const P = dockMod(), cell = Math.round(30 * k);
+    createImageBitmap(P.atlas(r.pad.map(p => p.map(P.padLabel)), cell, look)).then((atlas) => {
+        if (r !== R || r.draw !== d || d.padKey !== key) return;
+        let own = null;
+        if (!d.pads) {
+            own = d.pads = [document.createElement('canvas'), document.createElement('canvas')];
+            els.forEach((e, i) => { const q = e.querySelector('.fcrmPadC'); q.textContent = ''; q.appendChild(own[i]); });
+        }
+        d.paint.pads(own, Object.assign({ atlas, cell }, conf));
+    }).catch((e) => fc.log.warn('inputs', e && e.message));
 }
 // what was kept of a match whose emulator closed
 function forget(r) { if (r.past) { const d = r.past; r.past = null; d.release(); } }
@@ -450,7 +511,9 @@ function onDock(r, s) {
         render(); cover(); return;
     }
     if (s.busy != null) { r.busy = !!s.busy; r.busyAt = now(); return; }
-    if (s.pics != null) { if (!s.pics && !r.shut) giveUp(r, s.why); return; }
+    if (s.port) { fetchPics(r, s.port); return; }
+    if (s.pad) { r.pad = s.pad.slice(0, 2).map(p => (p || []).slice(0, 10).map(n => cleanText(n))); r.holeKey = ''; render(); place(); return; }
+    if (s.pics != null) { if (!s.pics && s.why === 'ws') viaPage(r, 'ws'); else if (!s.pics && !r.shut) giveUp(r, s.why); return; }
     if (s.st === 'docked') {
         r.away = '';
         if (r.step === 'open' || r.step === 'wait' || r.step === 'fail') step(r, 'ready'); else render();
@@ -500,15 +563,17 @@ function place() {
         const w = cfg.fill || win <= 860 || !m.width ? '' : chatWidth(b.width + m.width, b.height, win) + 'px';
         if (mem.style.width !== w) { mem.style.width = w; b = st.getBoundingClientRect(); }
     }
-    const f = D && D.fitBox ? D.fitBox({ x: b.left, y: b.top, w: b.width, h: b.height }, cfg.fill && b.height > 0 ? b.width / b.height : 4 / 3) : null;
+    const pad = r.padW = padsOn(r) ? padWidth(b.width, b.height, cfg.fill) : 0, give = pad && cfg.fill ? pad + 16 : 0;
+    const f = D && D.fitBox ? D.fitBox({ x: b.left + give, y: b.top, w: b.width - 2 * give, h: b.height }, cfg.fill && b.height > 0 ? (b.width - 2 * give) / b.height : 4 / 3) : null;
     if (!f) return null;
-    const key = [f.x, f.y, f.w, f.h].join();
+    const key = [f.x, f.y, f.w, f.h, pad].join();
     if (r.holeKey !== key) {
         r.holeKey = key;
         const g = st.querySelector('.fcrmHole');
         g.style.left = (f.x - Math.round(b.left)) + 'px'; g.style.top = (f.y - Math.round(b.top)) + 'px';
         g.style.width = f.w + 'px'; g.style.height = f.h + 'px';
         if (r.draw && r.draw.paint) { const k = window.devicePixelRatio || 1; r.draw.paint.size(Math.round(f.w * k), Math.round(f.h * k)); }
+        placePads(r, f, b);
         clearTimeout(r.sizeT);
         // (a window being dragged bigger: the new size once it rests, the emulator redraws for each)
         r.sizeT = setTimeout(() => { if (r === R && r.dock) r.dock.hole(f); }, r.sized ? 180 : 0);
@@ -606,7 +671,7 @@ function show() {
     r.page = page;
     page.body.innerHTML = '<div class="fclbWrap fcrm' + (r.replay ? ' alone' : '') + '"><div class="fclbSide" data-l3-dock="1"></div>' +
         '<div class="fclbMain"><div class="fclbBar"><div class="fclbTop"></div><div class="fclbEnd"></div></div>' +
-        '<div class="fcrmStage"><div class="fcrmHole"></div><div class="fcrmOn" role="status"></div></div><div class="fcrmInfo"></div></div>' +
+        '<div class="fcrmStage"><div class="fcrmPad"><div class="t"></div><div class="fcrmPadC" role="img"></div></div><div class="fcrmPad"><div class="t"></div><div class="fcrmPadC" role="img"></div></div><div class="fcrmHole"></div><div class="fcrmOn" role="status"></div></div><div class="fcrmInfo"></div></div>' +
         '<div class="fclbMem"><div class="fcrmWho"></div><div class="fcrmChat"><div class="fcrmCh"></div><div class="fcrmLog" role="log"></div><div class="fcrmNew"></div><div class="fcrmFt"></div></div></div></div>';
     page.el.addEventListener('click', onClick);
     page.el.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.getAttribute('role') === 'button') { e.preventDefault(); onClick(e); } });
@@ -717,6 +782,7 @@ function infoHtml(r, two) {
     return `<div class="fcrmVs">${p(two[0], 'l')}${score}${p(two[1], 'r')}</div>` +
         '<div class="ac">' + (r.replay ? '' : `<span class="w" title="${E(T('People watching with Fightcord'))}">${fc.ui.icon('eye')}${E(fc.t.plural(w, '{n} watching', '{n} watching'))}</span>`) +
         (r.step === 'live' && clipFrom(r) ? fc.ui.btn('Clip', { size: 'sm', act: 'wr-clip', icon: 'video', title: 'Make a clip of the last 30 seconds (C)' }) : '') +
+        (r.replay && r.pad && r.draw && r.step === 'live' ? fc.ui.btn(cfg.pad ? 'Hide inputs' : 'Show inputs', { kind: 'sec', size: 'sm', act: 'wr-pad', icon: 'pad', title: 'What both players press, next to the game' }) : '') +
         (play ? `<span class="hint">${E(T('Click the game to play'))}</span>` : '') +
         (r.dock && !r.halt && (r.step === 'live' || r.step === 'ready') ? fc.ui.btn('Pop out', { kind: 'sec', size: 'sm', act: 'wr-out', title: 'Play or watch in the emulator’s own window' }) : '') +
         (r.step === 'own' && !r.overAt && (r.why === '' || r.why === 'out') && cfgIn(r) ? fc.ui.btn('Bring it back here', { kind: 'sec', size: 'sm', act: 'wr-back' }) : '') +
@@ -764,6 +830,11 @@ function render() {
     r.shown = live;
     st.classList.toggle('live', live);
     set('.fcrmInfo', infoHtml(r, two));
+    if (r.padW) b.querySelectorAll('.fcrmPad').forEach((el, i) => {
+        fc.ui.setHtml(el.firstChild, `<b>${E(two[i].n || T('Player {n}', { n: i + 1 }))}</b><small>${E(two[i].char)}</small>`);
+        const l = T('What {name} presses', { name: two[i].n || T('Player {n}', { n: i + 1 }) });
+        if (el.lastChild.getAttribute('aria-label') !== l) el.lastChild.setAttribute('aria-label', l);
+    });
     if (fc.ui.land) {
         // a round went to someone: that number lands. And the final score, the first time it shows
         const sc = two.map(p => p.score);
@@ -807,6 +878,7 @@ function onClick(e) {
     if (act === 'wr-down') { r.stick = true; render(); return; }
     if (act === 'wr-note') { if (r.dock && r.dock.note) r.dock.note(); return; }
     if (act === 'wr-clip') { clip(); return; }
+    if (act === 'wr-pad') { cfg.pad = !cfg.pad; store.save(); fc.settings.refresh('live-rooms'); r.holeKey = ''; place(); render(); return; }
     if (act === 'wr-back') { backIn(r); return; }
     if (act === 'wr-out') { r.halt = r.shut = r.redo = false; stopDraw(r); if (r.dock) { r.dock.release(true); r.dock = null; } step(r, 'own'); return; }
     if (act === 'wr-again') {
@@ -844,6 +916,14 @@ const CSS = `
 .fcrmStage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--fc-s0, #000); }
 .fcrmHole { position: absolute; background: #000; }
 .fcrmPic { display: block; width: 100%; height: 100%; }
+/* what both players press, on the sides of a replay */
+.fcrmPad { position: absolute; display: none; flex-direction: column; box-sizing: border-box; padding: 12px 6px 0; }
+.fcrmStage.pads .fcrmPad { display: flex; }
+.fcrmPad .t { flex: none; margin-bottom: 12px; }
+.fcrmPad .t b { display: block; color: var(--fc-head); font: 600 var(--fc-fs-chat)/1.3 var(--fc-font); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fcrmPad .t small { display: block; min-height: 17px; color: var(--fc-muted); font: var(--fc-fs-ui)/1.3 var(--fc-font); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fcrmPadC { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.fcrmPadC canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .fcrmOn { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--fc-s1); }
 /* Ann and Ben part, left and right like on the VS screen, the rest just goes, and the game is there. Coming back it only fades in */
 .fcrmOn { transition: opacity var(--fc-med) ease, visibility 0s; }
@@ -975,7 +1055,7 @@ function onKey(e) {
 let bootAt = Date.now();
 function start(f) {
     fc = f;
-    store = fc.config('live-rooms', { own: true, watch: true, chat: true, name: true, fill: false });
+    store = fc.config('live-rooms', { own: true, watch: true, chat: true, name: true, fill: false, pad: true });
     cfg = store.data;
     try { V = require(path.join(__dirname, 'voice.js')); } catch (e) { V = null; }
     fc.ui.style('fcrmStyle', CSS);
@@ -1001,6 +1081,7 @@ function start(f) {
             { key: 'watch', type: 'switch', label: 'Watch matches and replays inside Fightcord', hint: 'FBNeo games. Off: the emulator opens in its own window' },
             { key: 'own', type: 'switch', label: 'Play your matches inside Fightcord', hint: 'A room opens when a challenge is accepted. Off: the emulator opens in its own window' },
             { key: 'fill', type: 'switch', label: 'Stretch the game to fill the room', hint: 'No black bars, but wider than the original 4:3 picture. Off: the chat gets the space next to the game' },
+            { key: 'pad', type: 'switch', label: 'Show both players’ inputs in replays', hint: 'Next to the game, with how many frames each was held' },
             { key: 'chat', type: 'switch', label: 'Let people chat about my matches', hint: 'You see it after the set. People can still watch through Fightcade when this is off' },
             { key: 'name', type: 'switch', label: 'Show my name when I watch', hint: 'Writing in the chat always shows it' }
         ] : [{ type: 'note', label: 'Live rooms need Windows, so matches open in the emulator’s own window here.' }]
@@ -1013,7 +1094,7 @@ const api = {
     room: () => (R ? { mode: R.mode, quark: R.quark, step: R.step, shown: !!R.page } : null),
     watching: () => (R && R.talk ? R.talk.watching().count : 0),
     leave: () => leave({ keep: true }),
-    diag: () => ['Live rooms: watch ' + (cfg.watch ? 'on' : 'off') + ', own ' + (cfg.own ? 'on' : 'off') + (R ? ', now ' + R.mode + ' / ' + R.step + (R.why ? ' (' + R.why + ')' : '') + (R.mode === 'watch' ? R.draw ? ', drawn here (' + R.draw.n + ' pictures, ' + JSON.stringify(R.draw.paint.stats()) + ')' : ', in its window' + (R.noDraw ? ' (' + R.noDraw + ')' : '') : '') : '')],
+    diag: () => ['Live rooms: watch ' + (cfg.watch ? 'on' : 'off') + ', own ' + (cfg.own ? 'on' : 'off') + (R ? ', now ' + R.mode + ' / ' + R.step + (R.why ? ' (' + R.why + ')' : '') + (R.mode === 'watch' ? R.draw ? ', drawn here (' + R.draw.n + ' pictures' + (R.noWs ? ' through the page' : '') + ', ' + JSON.stringify(R.draw.paint.stats()) + ')' : ', in its window' + (R.noDraw ? ' (' + R.noDraw + ')' : '') : '') : '')],
     // for the tests and the dev harness: a room with made-up people and no emulator
     _demo(o) {
         demo = true;
@@ -1027,7 +1108,7 @@ const api = {
         return R;
     },
     _state: () => R,
-    _chatWidth: chatWidth, _still: stoodStill, _ended: ended,
+    _chatWidth: chatWidth, _padWidth: padWidth, _onDock: (s) => { if (R) onDock(R, s); }, _still: stoodStill, _ended: ended,
     _booted: () => { bootAt = 0; },
     _send: (t) => send(t),
     _render: () => render()

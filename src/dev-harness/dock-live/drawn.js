@@ -43,6 +43,16 @@ public static void Go() { SetThreadDpiAwarenessContext((IntPtr)(-4)); string l; 
     const ms = +d.got.find(l => /"clip":/.test(l)).match(/"clip":(\d+)/)[1], fps = h2.readInt32LE(12) / ms * 1000; check('a busy page: the clip keeps every picture', fps > 57, { fps: +fps.toFixed(1), ms, page: +(r.n / 10).toFixed(1), torn: r.torn }); fs.unlinkSync(f);
     kids.forEach(k => k.kill()); process.exit(bad ? 1 : 0);
   }
+  // --pads: every picture's tag says what the players held in that very frame. About 12 s
+  if (process.argv.includes('--pads')) {
+    const { padOf } = require('../../emu-picture.js'), e = await emu(), d = helper(), at = e.got.find(l => l[0] === 'M').split(' ').map(Number), r = { n: 0, tagged: 0, wrong: 0, lost: 0 };
+    r.rx = receiver((buf, w, h2, tag) => { r.n++; const t = padOf(tag); if (!t) return; r.tagged++; r.lost += t.n - 1; const c = new Uint16Array(buf)[0]; let want = 0; for (let k = 0; k < 20; k++) if (c >> (k % 16) & 1) want |= 1 << (k < 10 ? k : k + 4); if ((tag & 0xfffffff) !== want) r.wrong++; }, () => 0);
+    d.say('show 0'); d.say(ask(e, r) + [at[4], at[5], at[5]].map((x, i) => ' ' + (x - at[1] + (i === 2 ? 2048 : 0))).join('')); d.say('hole 40 50 640 480'); await until(() => d.got.some(l => /"pad":/.test(l)), 15000, 'the names');
+    const pad = JSON.parse(d.got.find(l => /"pad":/.test(l))).pad; check('the right table, both players', pad.length === 2 && pad.every(p => p.join() === 'Weak Punch,Medium Punch,Strong Punch,Weak Kick,Medium Kick,Strong Kick'), pad[0]);
+    await sleep(500); Object.assign(r, { n: 0, tagged: 0, wrong: 0, lost: 0 }); await sleep(6000);
+    check('every picture has a tag', r.n > 340 && r.tagged === r.n, r.n); check('and it is the input of that picture', r.wrong <= r.n * .01, { wrong: r.wrong }); check('no frames made up', r.lost <= 6, { extra: r.lost });
+    kids.forEach(k => k.kill()); process.exit(bad ? 1 : 0);
+  }
   // --shut: a replay that is over: the emulator is closed from here, nobody sees its window, and a clip can still be made. About 20 s
   if (process.argv.includes('--shut')) {
     const e = await emu('slow'), d = helper(), r = rec(), f = path.join(tmp, 'shut' + Date.now() + '.fcmclip'); let ended = false; e.on('exit', () => { ended = true; });

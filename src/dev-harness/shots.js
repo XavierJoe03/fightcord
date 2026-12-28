@@ -85,6 +85,23 @@ const SCENES = [
         const st = document.querySelector('.fcrmStage').getBoundingClientRect(), g = document.querySelector('.fcrmHole'), r = g.getBoundingClientRect(), m = document.querySelector('.fcrm .fclbMem').getBoundingClientRect();
         g.style.background = '#33507a'; g.innerHTML = '<b style="font-size:32px;color:#fff">game ' + Math.round(r.width) + 'x' + Math.round(r.height) + ', left over ' + Math.round(r.left - st.left) + ' each side, chat ' + Math.round(m.width) + '</b>';
         if (${k === 'hd' || k === 'qhd' || k === 'fill'} && r.left - st.left > 1) throw new Error('bars: ' + g.textContent); await sleep(200);` })),
+    // 4.6.2: both players' inputs next to a replay: the real painter, made-up dots and made-up presses
+    ...[['', 1920, 1040], ['-qhd', 2560, 1400], ['-wide', 3440, 1400], ['-fill', 1920, 1040], ['-small', 1366, 768], ['-off', 1920, 1040], ['-neo', 1920, 1040]].map(([k, w, h]) => ({ name: 'pads' + k, snap: CHANNEL, w, h, wait: 5000, run: `
+        for (let i = 0; i < 60 && !(fightcord.modules.has('watch-room') && fightcord.modules.has('layout4')); i++) await sleep(300);
+        await sleep(1200);
+        const L = fightcord.config('live-rooms', {}).data, W = fightcord.modules.get('watch-room'); L.fill = ${k === '-fill'}; L.pad = true;
+        fightcord.emu.match = () => ({ at: Date.now(), p1: { name: 'Ann', score: 1, char: 'Yang', charAt: Date.now() }, p2: { name: 'Ben', score: 2, char: 'Akuma', charAt: Date.now() } });
+        const c = document.createElement('canvas'); c.className = 'fcrmPic'; window.__lost = ''; const p = fightcord.modules.get('emu-dock').painter(c, w => { window.__lost = w; });
+        const dk = { show() {}, hole() {}, see() {}, focus() {}, note() {}, close() {}, release() {}, clip() {}, save: async () => 0 };
+        W._demo({ mode: 'watch', replay: true, step: 'live', rom: 'sfiii3nr1', players: ['Ann', 'Ben'], dock: dk, draw: { n: 99, rx: { close() {} }, paint: p, el: c } }); document.querySelector('.fcrmHole').appendChild(c);
+        const six = ['Weak Punch', 'Medium Punch', 'Strong Punch', 'Weak Kick', 'Medium Kick', 'Strong Kick'], four = ['Button A', 'Button B', 'Button C', 'Button D']; W._onDock({ pad: ${k === '-neo'} ? [four, four] : [six, six] }); await sleep(600);
+        const U = 1, D = 2, Lf = 4, R = 8, B = (i) => 16 << i, one = [[0, 22], [D, 3], [D | R, 3], [R, 2], [R | B(1), 4], [0, 9], [D, 12], [D | B(${k === '-neo' ? 3 : 4}), 5], [D, 6], [0, 4], [R, 2], [0, 3], [R, 11], [D, 2], [D | R | B(0) | B(${k === '-neo' ? 1 : 3}), 3], [0, 8]], two = [[Lf, 34], [Lf | D, 18], [0, 2], [Lf, 3], [0, 5], [U | R, 4], [U | R | B(2), 6], [0, 20], [R, 3], [D, 2], [D | R, 2], [D | R | B(2), 5], [0, 7]];
+        const at = (l, n) => { n %= l.reduce((a, x) => a + x[1], 0); for (const [v, k] of l) { if (n < k) return v; n -= k; } return 0; }; let n = 0;
+        const draw = () => { const f = p.spare(384 * 224 * 2), a = new Uint16Array(f); for (let y = 0; y < 224; y++) for (let x = 0; x < 384; x++) a[y * 384 + x] = y > 180 ? 0x5a87 : ((x >> 4) + (y >> 4)) % 2 ? 0x3a8f : 0x32ad; for (let y = 90; y < 180; y++) for (let x = 0; x < 30; x++) { a[y * 384 + 90 + x] = 0xe5c7; a[y * 384 + 264 + x] = 0x3d1b; } p.put(f, 384, 224, (0x90000000 | at(one, n) | at(two, n) << 14) >>> 0); n++; };
+        while (n < 175) { draw(); await sleep(12); } if (window.__lost) throw new Error('lost: ' + window.__lost);
+        if (${k === '-off'}) { document.querySelector('[data-act="wr-pad"]').click(); await sleep(400); }
+        const e = document.querySelectorAll('.fcrmPad'), g = document.querySelector('.fcrmHole').getBoundingClientRect(), r = [...e].map(x => x.getBoundingClientRect()), st = document.querySelector('.fcrmStage').getBoundingClientRect();
+        if (${k === '-off'} ? r[0].width : !r[0].width) throw new Error('panels ' + r[0].width); if (r[0].width && (r[0].right > g.left || r[1].left < g.right || r[0].left < st.left - 1 || r[1].right > st.right + 1)) throw new Error('over the edge ' + JSON.stringify([st, g, r])); await sleep(200);` })),
     // 4.5: a watched match, drawn by the page (emu-picture.js): made-up dots, and a pop-up over it
     ...['', '-pop'].map(k => ({ name: 'room-drawn' + k, snap: CHANNEL, wait: 9000, run: `
         const all = Object.keys(fightcord.app.users()).filter(n => !fightcord.app.isMe(n));

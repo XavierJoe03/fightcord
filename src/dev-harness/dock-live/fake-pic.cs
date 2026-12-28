@@ -41,12 +41,21 @@ public class FcFakePic : Form {
         long m = (long)VirtualAlloc((IntPtr)0x20000000, (IntPtr)(P * H + 4096), 0x3000, 4), px = m + 4096;           // low, as a 32-bit program's memory
         int[] shape = { W, H, 255, P, W, 2, H }; for (int i = 0; i < 7; i++) Marshal.WriteInt32((IntPtr)(m + i * 4), shape[i]);
         if (last != "empty") Marshal.WriteInt32((IntPtr)(m + 64), (int)px);
-        Say("M " + (long)Process.GetCurrentProcess().MainModule.BaseAddress + " " + m + " " + (m + 64));
+        // its inputs, as FBNeo has them: a list (68 bytes each, with the place of the value), and a table with the names in the same order.
+        // On the way there: a table of another game that shares the first few places
+        long li = (long)VirtualAlloc((IntPtr)0x21000000, (IntPtr)65536, 0x3000, 4), tb = li + 16384, nm = li + 32768, va = li + 8192; int ni = 0;
+        string[] real = { "Coin", "Start", "Up", "Down", "Left", "Right", "Weak Punch", "Medium Punch", "Strong Punch", "Weak Kick", "Medium Kick", "Strong Kick" };
+        Action<long, int, string> put = delegate (long tab, int k, string text) { foreach (char c in text) Marshal.WriteByte((IntPtr)(nm + ni++), (byte)c); ni++; Marshal.WriteInt32((IntPtr)(tab + k * 16), (int)(nm + ni - text.Length - 1)); Marshal.WriteByte((IntPtr)(tab + k * 16 + 4), 1); Marshal.WriteInt32((IntPtr)(tab + k * 16 + 8), (int)(va + k)); };
+        for (int k = 0; k < 9; k++) put(tb, k, "P1 Wrong " + k);
+        for (int k = 0; k < 24; k++) { put(tb + 512, k, "P" + (k / 12 + 1) + " " + real[k % 12]); Marshal.WriteInt16((IntPtr)(li + 64 + k * 68), 0x0102); Marshal.WriteInt32((IntPtr)(li + 64 + k * 68 + 4), (int)(va + k)); }
+        Marshal.WriteInt32((IntPtr)li, (int)(li + 64));
+        Say("M " + (long)Process.GetCurrentProcess().MainModule.BaseAddress + " " + m + " " + (m + 64) + " " + li + " " + tb + " " + nm);
         var t = new Thread(delegate () {
             var tm = CreateWaitableTimerExW(IntPtr.Zero, IntPtr.Zero, 2, 0x1F0003); var row = new short[W]; var sw = Stopwatch.StartNew(); double next = 0; int n = 0;
             while (!stop) {
                 next += 1000 / 59.6; long due = -(long)((next - sw.Elapsed.TotalMilliseconds) * 10000); if (due < 0) { SetWaitableTimer(tm, ref due, 0, IntPtr.Zero, IntPtr.Zero, false); WaitForSingleObject(tm, 50); }
-                n++; short c = (short)(n * 40503); for (int i = 0; i < W; i++) row[i] = c;
+                n++; short c = (short)(n * 40503);
+                for (int k = 0; k < 20; k++) Marshal.WriteByte((IntPtr)(va + k / 10 * 12 + 2 + k % 10), (byte)((last == "calm" ? (n + k / 10 * 5) / 10 * 40503 & (n / 10 % 3 == 0 ? 0xFFFF : 0xF) : (ushort)c) >> (k % 16) & 1)); for (int i = 0; i < W; i++) row[i] = c;
                 long go = Stopwatch.Frequency / 1000000 * 3;                                                      // about 0.7 ms for a picture
                 for (int y = 0; y < H; y++) { Marshal.Copy(row, 0, (IntPtr)(px + y * P), W); long s = Stopwatch.GetTimestamp(); while (Stopwatch.GetTimestamp() - s < go) { } }
             }

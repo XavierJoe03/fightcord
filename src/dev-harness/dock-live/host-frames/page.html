@@ -1,0 +1,33 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#141018;overflow:hidden"><div id="s" style="position:relative;width:1700px;height:960px"></div>
+<script>
+// The real painter and the real helper. What's shown is counted where it's drawn: the page can be too busy to count.
+const path = require('path'), { spawn } = require('child_process');
+let P, kid, timer = 0, rx, D, o;
+function start(a, hwnd) {
+  o = a; D = require(path.join(o.src, 'emu-picture.js')); const c = document.createElement('canvas'), s = document.getElementById('s');
+  c.style.cssText = 'position:absolute;left:210px;top:0;width:1280px;height:960px'; s.appendChild(c);
+  P = D.painter(c, (w) => console.log('lost', w)); P.size(1280, 960);
+  kid = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Add-Type -Path '${o.cs}' -ReferencedAssemblies System,System.Core,System.Management; [FcEmuDock]::Run(${hwnd}, 'watch', '${o.quark}')`], { windowsHide: true });
+  const say = (l) => kid.stdin.write(l + '\n'); say('show 0'); say('hole 210 0 1280 960');
+  return new Promise((ok, no) => {
+    let b = ''; const tok = require('crypto').randomBytes(16).toString('hex');
+    kid.stdout.on('data', d => { b += d; let i; while ((i = b.indexOf('\n')) >= 0) { const l = b.slice(0, i).trim(); b = b.slice(i + 1); let m; try { m = JSON.parse(l); } catch (e) { continue; }
+      if (m.port) P.listen(m.port, tok); if (m.pad) { window.__pad = m.pad; if (window.pads) window.pads(m.pad); } if (m.pics) setTimeout(ok, 500); if (m.pics === 0) no(new Error('no picture: ' + m.why)); if (m.err) console.log('helper', m.err); } });
+    if (o.via === 'pipe') { rx = D.receiver((buf, w, h) => P.put(buf, w, h), () => 0, (n) => P.spare(n)); say('draw ' + rx.pipe + ' ' + o.where); } else say('draw ws-' + tok + ' ' + o.where);
+    setTimeout(() => no(new Error('nothing came')), 15000);
+  });
+}
+// both players' inputs beside it, as in a replay
+window.pads = async (names) => {
+  const c = [0, 1492].map(x => { const e = document.createElement('canvas'); e.style.cssText = 'position:absolute;top:0;width:200px;height:960px;left:' + x + 'px'; document.getElementById('s').appendChild(e); return e; });
+  const look = { font: 'Segoe UI', text: '#fff', l: '#7cc4ff', m: '#ffd35c', h: '#ff7a6b', any: '#ddd', ink: '#111' };
+  P.pads(c, { atlas: await createImageBitmap(D.atlas(names.map(n => n.map(D.padLabel)), 30, look)), cell: 30, k: 1, w: 200, h: 960, n: names.map(n => n.length), col: { line: '#444', well: '#222', muted: '#999', on: '#fa0' } });
+};
+// nobody there: the drawing thread says so, and the room takes the way through the page
+function nobody() { return new Promise((ok) => { const c = document.createElement('canvas'), q = D.painter(c, () => ok('lost')); q.listen(1, 'x', () => 0, (why) => { q.close(); ok(why); }); setTimeout(() => ok('silence'), 6000); }); }
+// the page's own work: ms of it, every so many ms
+function load(l) { clearInterval(timer); if (l.ms) timer = setInterval(() => { const t = performance.now(); while (performance.now() - t < l.ms); }, l.every); }
+// (asked once: a look starts the count again)
+function take() { return P.stats(true); }
+function stop() { load({}); if (rx) rx.close(); P.close(); kid.stdin.write('close\n'); }
+</script>
