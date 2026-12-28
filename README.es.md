@@ -63,6 +63,9 @@ Desinstalar: `./install.sh --uninstall`. El Flatpak todavía no acepta mods, y l
 ## Qué obtienes
 
 **El look**
+- **Nuevo en 4.6: clips y repeticiones en una sala (Windows, juegos de FBNeo).** Pulsa Clip mientras miras y los últimos
+  30 segundos se convierten en un video con el sonido del propio juego: recórtalo, guárdalo o envíalo. Las repeticiones
+  también se abren dentro de Fightcord, con lo que pulsan ambos jugadores al lado del juego.
 - **Nuevo en 4.5: las partidas se abren dentro de Fightcord (Windows, juegos de FBNeo).** Mira a alguien o acepta un
   reto y el juego se abre en una sala: los jugadores y el marcador, quién está mirando y un chat en vivo para todos los
   que tienen Fightcord. Se puede volver a sacar a su propia ventana, o desactivar en Ajustes → Partidas → Salas en vivo.
@@ -219,9 +222,15 @@ seguridad lo guarda todo en un archivo.
 
 ## Juego limpio
 
-Fightcord solo cambia lo que ves y donde haces clic en la app de Fightcade. Nunca toca el emulador,
-la memoria del juego, los controles ni el netcode, y nunca juega partidas ni envía, acepta o rechaza
-desafíos por su cuenta: los filtros de desafío solo rechazan los desafíos que tú les indicaste.
+Fightcord cambia lo que ves y donde haces clic en la app de Fightcade. Nunca parchea el emulador ni
+cambia una partida, tus controles o el netcode. Solo lee del emulador, para mostrar cosas como tus metas
+de 3rd Strike, la partida que miras y lo que pulsan los jugadores en una repetición. Puede cambiar el
+aspecto de la barra del emulador, y cambia dos ajustes del propio emulador: activa guardar los resultados
+y, si tú lo pides, la pantalla completa sin bordes.
+
+Nunca juega una partida por ti. Solo pulsa botones en el modo de entrenamiento, para los trials de combo:
+para elegir los personajes, mover al muñeco y enseñarte un combo. Nunca envía, acepta o rechaza un desafío que no hayas pedido: el matchmaking solo empieza
+una partida cuando los dos pulsan Aceptar, y los filtros solo rechazan los desafíos que tú les indicaste.
 
 ## Preguntas frecuentes
 

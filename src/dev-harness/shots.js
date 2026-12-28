@@ -137,14 +137,34 @@ const SCENES = [
     // the website: a watched match, with an own drawing where the game is (site-stage.js)
     { name: 'site-room', snap: CHANNEL, wait: 9000, run: `
         const all = Object.keys(fightcord.app.users()).filter(n => !fightcord.app.isMe(n)), free = all.filter(n => !fightcord.app.playing(n)), v = free.slice(12, 18);
+        fightcord.modules.get('clips').on = () => true;
         const say = ${JSON.stringify({ es: ['qué parry más limpio', 'sabía que venía el super', '¿con quién van?', 'con el rojo, siempre', '3-2 o nada \u{1F525}', 'última ronda, aguanta'],
             pt: ['que parry limpo', 'ele sabia que o super vinha', 'vocês torcem para quem?', 'para o vermelho, sempre', '3-2 ou nada \u{1F525}', 'último round, segura'] }[LANG] ||
             ['that parry was so clean', 'they knew the super was coming', 'who are you all cheering for?', 'red, always', '3-2 or nothing \u{1F525}', 'last round, hold on'])};
         const m = [[v[0], say[0]], [v[1], say[1]], [v[2], say[2]], [v[0], say[3]], [v[3], say[4]], [v[1], say[5]]];
         fightcord.emu.match = () => ({ at: Date.now(), p1: { name: free[3], score: 2 }, p2: { name: free[7], score: 2 } });          // 2-2, as the emulator's files would say
-        fightcord.modules.get('watch-room')._demo({ mode: 'watch', step: 'live', rom: 'sfiii3nr1', quark: '1793300094615-4244', players: [free[3], free[7]], people: v, msgs: m, dock: { show() {}, hole() {}, see() {}, focus() {}, note() {}, close() {}, release() {} } }); await sleep(500);
+        fightcord.modules.get('watch-room')._demo({ mode: 'watch', step: 'live', rom: 'sfiii3nr1', quark: '1793300094615-4244', players: [free[3], free[7]], people: v, msgs: m, dock: { show() {}, hole() {}, see() {}, focus() {}, note() {}, close() {}, release() {}, clip() {}, save: async () => 0 }, draw: { n: 99, rx: { close() {} }, paint: { size() {}, close() {}, stats: () => ({}) }, el: document.createElement('i') } }); await sleep(500);
         const c = document.createElement('canvas'), h = document.querySelector('.fcrmHole'); ${require('./site-stage.js')}
         c.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;image-rendering:pixelated'; h.appendChild(c); await sleep(900);` },
+    // the website, 4.6: a replay with both players' inputs, and the clip window; the own drawing (site-stage.js) and made-up presses
+    ...['replay', 'clip'].map(k => ({ name: 'site-' + k, snap: CHANNEL, w: k === 'replay' ? 1920 : undefined, h: k === 'replay' ? 1040 : undefined, wait: 9000, run: `
+        for (let i = 0; i < 60 && !(fightcord.modules.has('watch-room') && fightcord.modules.has('layout4')); i++) await sleep(300);
+        const free = Object.keys(fightcord.app.users()).filter(n => !fightcord.app.isMe(n) && !fightcord.app.playing(n)), W = fightcord.modules.get('watch-room'), C = fightcord.modules.get('clips'); C.on = () => true;
+        fightcord.emu.match = () => ({ at: Date.now(), p1: { name: free[3], score: 2, char: 'Ryu', charAt: Date.now() }, p2: { name: free[7], score: 1, char: 'Ken', charAt: Date.now() } });
+        const pic = document.createElement('canvas'); pic.className = 'fcrmPic'; window.__lost = ''; const p = fightcord.modules.get('emu-dock').painter(pic, w => { window.__lost = w; });
+        const dk = { show() {}, hole() {}, see() {}, focus() {}, note() {}, close() {}, release() {}, clip() {}, save: async () => 30000 };
+        W._demo({ mode: 'watch', replay: ${k === 'replay'}, step: 'live', rom: 'sfiii3nr1', players: [free[3], free[7]], people: free.slice(12, 16), dock: dk, draw: { n: 99, rx: { close() {} }, paint: p, el: pic } });
+        const h = document.querySelector('.fcrmHole'); h.appendChild(pic);
+        if (${k === 'replay'}) { const six = ['Weak Punch', 'Medium Punch', 'Strong Punch', 'Weak Kick', 'Medium Kick', 'Strong Kick']; W._onDock({ pad: [six, six] }); } await sleep(700);
+        const D = 2, Lf = 4, R = 8, U = 1, B = (i) => 16 << i, one = [[0, 14], [R, 9], [D, 3], [D | R, 3], [R, 2], [R | B(1), 4], [0, 11], [D, 12], [D | B(4), 5], [D, 3], [D | R, 3], [R | B(2), 5], [0, 9], [R, 2], [0, 3], [R, 11], [D, 2], [D | R | B(0), 4], [0, 8]], two = [[Lf, 24], [Lf | D, 18], [0, 2], [Lf, 3], [0, 5], [U | R, 4], [U | R | B(2), 6], [0, 13], [R, 3], [D, 2], [D | R, 2], [D | R | B(2), 5], [0, 7], [Lf, 16], [Lf | D | B(3), 4], [Lf | D, 9]];
+        const at = (l, n) => { n %= l.reduce((a, x) => a + x[1], 0); for (const [v, k] of l) { if (n < k) return v; n -= k; } return 0; };
+        for (let n = 0; n < 210; n++) { p.put(p.spare(384 * 224 * 2), 384, 224, (0x90000000 | at(one, n) | at(two, n) << 14) >>> 0); await sleep(12); } if (window.__lost) throw new Error('lost: ' + window.__lost);
+        const c = document.createElement('canvas'); { ${require('./site-stage.js')} }
+        c.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;image-rendering:pixelated'; h.appendChild(c); await sleep(500);
+        if (${k === 'clip'}) {
+            const q = document.createElement('canvas'); q.width = 896; q.height = 672; const x = q.getContext('2d'); x.imageSmoothingEnabled = false; const m = new MediaRecorder(q.captureStream(30), { mimeType: 'video/webm', videoBitsPerSecond: 2e7 }), parts = []; m.ondataavailable = e => parts.push(e.data); m.start(); for (let i = 0; i < 40; i++) { x.drawImage(c, 0, 0, 896, 672); await sleep(50); } m.stop(); await sleep(300);
+            const data = new Uint8Array(await new Blob(parts).arrayBuffer()); C._fake(() => Promise.resolve({ ms: 12000, sound: 1, data })); document.querySelector('[data-act="wr-clip"]').click(); await sleep(1200); const e = C._cur(); if (!e.v || e.v.error || !e.v.videoWidth) throw new Error('no video');
+        }` })),
     // 4.4: the overlay over the game, on a plain stand-in for the picture (its page as the see-through window has it)
     ...[['all', 1200, 900, ``, `null`], ['right', 1200, 900, `cfg.side = 'right';`, `null`], ['small', 640, 480, `cfg.msgText = true;`, `null`],
         ['states', 1200, 900, ``, `[{ id: 'a', k: 'voice', p: [{ t: 'Muted', i: 'micOff', bad: 1 }, { t: 'RinTohsaka_the_very_long_name', on: 1 }, { t: 'リュウ', on: 1 }] }, { id: 'b', k: 'line', i: 'mic', t: 'Ken wants to talk', s: 'Ctrl+Shift+M to join' }, { id: 'c', k: 'line', i: 'check', t: 'Goal done', n: '10 Parries' }, { id: 'd', k: 'line', i: 'sword', t: 'Chun challenges you' }, { id: 'e', k: 'line', i: 'chat', t: 'Message from <b>x</b>', s: 'a long message that has to be cut off somewhere before it covers the whole game picture' }]`]]

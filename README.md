@@ -66,7 +66,8 @@ the game picture are Windows-only for now) and how to build the Linux release.
 
 **The look**
 - **New in 4.6: match clips and replays in a room (Windows, FBNeo games).** Press Clip while you watch and the last 30
-  seconds become a video with the game's own sound: cut it, save it or send it. Watch replay opens inside Fightcord too.
+  seconds become a video with the game's own sound: cut it, save it or send it. Watch replay opens inside Fightcord too,
+  with both players' inputs next to the game.
 - **Matches open inside Fightcord (Windows, FBNeo games).** Watch someone, or accept a challenge, and the
   game opens in a room: the players and score, who's watching, and a live chat for everyone with Fightcord. Pop out puts
   it back in its own window, and Settings → Matches → Live rooms turns it off.
@@ -242,9 +243,16 @@ to a file.
 
 ## Fair play
 
-Fightcord only changes what you see and click in the Fightcade app. It never touches the
-emulator, game memory, inputs or netcode, and it never plays matches or sends, accepts or declines
-challenges on its own: challenge filters only decline challenges you told them to.
+Fightcord changes what you see and click in the Fightcade app. It never patches the emulator and never
+changes a match, your inputs or the netcode. It only reads from the emulator, to show things like your
+3rd Strike goals, the match you watch and the inputs in a replay. It can restyle the emulator's bar, and
+it changes two of the emulator's own settings: it turns on saving match results, and borderless fullscreen
+if you ask for it.
+
+It never plays a match for you. It only presses buttons in training mode, for combo trials: to pick the
+characters, move the dummy and show you a combo. It never sends, accepts or declines a challenge you
+didn't ask for: matchmaking starts a match only after you both press Accept, and challenge filters only
+decline challenges you told them to.
 
 ## FAQ
 

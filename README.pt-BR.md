@@ -61,6 +61,9 @@ os nomes na imagem do jogo só funcionam no Windows por enquanto. Detalhes em [d
 ## O que você ganha
 
 **O visual**
+- **Novo na 4.6: clipes e replays em uma sala (Windows, jogos do FBNeo).** Aperte Clipe enquanto assiste e os últimos 30
+  segundos viram um vídeo com o som do próprio jogo: corte, salve ou envie. Os replays também abrem dentro do
+  Fightcord, com o que os dois jogadores apertam ao lado do jogo.
 - **Novo na 4.5: as partidas abrem dentro do Fightcord (Windows, jogos do FBNeo).** Assista alguém ou aceite um desafio
   e o jogo abre em uma sala: os jogadores e o placar, quem está assistindo e um chat ao vivo para todos que têm o
   Fightcord. Dá para tirar o jogo para a própria janela, ou desligar em Configurações → Partidas → Salas ao vivo.
@@ -215,9 +218,15 @@ salva tudo num arquivo.
 
 ## Jogo limpo
 
-O Fightcord só muda o que você vê e clica no app do Fightcade. Ele nunca mexe no emulador, na
-memória do jogo, nos comandos ou no netcode, e nunca joga partidas nem envia, aceita ou recusa
-desafios sozinho: os filtros de desafio só recusam os desafios que você mandou recusar.
+O Fightcord muda o que você vê e clica no app do Fightcade. Ele nunca modifica o programa do emulador nem
+altera uma partida, os seus comandos ou o netcode. Ele só lê do emulador, para mostrar coisas como as suas
+metas de 3rd Strike, a partida que você assiste e o que os jogadores apertam em um replay. Ele pode mudar o
+visual da barra do emulador, e muda duas configurações do próprio emulador: liga o salvamento dos resultados
+e, se você pedir, a tela cheia sem bordas.
+
+Ele nunca joga uma partida por você. Só aperta botões no modo de treino, para os trials de combo: para
+escolher os personagens, mover o boneco e mostrar um combo. Nunca envia, aceita ou recusa um desafio que você não pediu: o matchmaking só começa uma partida depois que
+os dois apertam Aceitar, e os filtros só recusam os desafios que você mandou recusar.
 
 ## Perguntas frequentes
 
