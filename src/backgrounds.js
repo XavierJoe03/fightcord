@@ -117,7 +117,9 @@ function stepParticles(x, w, h, k, boost) {
     parts.forEach((p, i) => {
         p.y -= p.vy * speed; p.x += p.vx * speed; p.t += 0.03 * speed;
         if (p.y < -30 || p.x < -30 || p.x > w + 30) parts[i] = spawn(w, h, false);
-        x.globalAlpha = Math.min(1, p.a * (0.7 + 0.3 * Math.sin(p.t)) * (0.5 + k * 0.6) * (1 + (boost || 0) * 0.8));
+        // 4.8: faint where the messages are (they start at the left), full strength in the empty part
+        const side = Math.min(1, Math.max(0.22, (p.x / w - 0.45) * 2.4));
+        x.globalAlpha = Math.min(1, side * p.a * (0.7 + 0.3 * Math.sin(p.t)) * (0.5 + k * 0.6) * (1 + (boost || 0) * 0.8));
         x.drawImage(sp[p.c], p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
     });
     x.globalAlpha = 1;

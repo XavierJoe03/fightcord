@@ -137,11 +137,11 @@ const fmt = {
         const bits = [];
         if (typeof info.ping === 'number' && info.ping > 0) bits.push(info.ping + ' ms');
         if (info.proxy) bits.push('VPN'); else if (info.wlan) bits.push('Wi-Fi');
-        return bits.join(' · ');
+        return bits.join(' ');
     },
     // the same as HTML, Wi-Fi / VPN in red (3.10: muted grey on some themes didn't read, and it's a warning)
     connHtml(info) {
-        return fmt.esc(fmt.conn(info)).replace(/\b(Wi-Fi|VPN)$/, '<b class="fc-badnet">$1</b>');
+        return fmt.esc(fmt.conn(info)).replace(/ ?\b(Wi-Fi|VPN)$/, ' <b class="fc-badnet">$1</b>').trim();
     },
     pct: (x, digits) => (isFinite(x) ? (x * 100).toFixed(digits || 0) : '0') + '%',
     num: (n) => (+n || 0).toLocaleString(tr.locale()),
@@ -1205,7 +1205,7 @@ function valueText(f, v) {
     if (f.type === 'switch') return tr(v ? 'On' : 'Off');
     if (f.type === 'select') { const o = (f.options || []).find(x => String(x[0]) === String(v)); return o ? tr(o[1]) : String(v); }
     if (f.type === 'slider') return Math.round((+v || 0) * (f.scale || 1)) + (f.unit || '');
-    return v == null || v === '' ? '—' : String(v);
+    return v == null || v === '' ? '–' : String(v);
 }
 function resetField(blockId, key) {
     const b = blocks.get(blockId);
@@ -2012,6 +2012,7 @@ const ICONS = {
     arrowRight: '<path d="M5 12h14M13 6l6 6-6 6"/>',
     arrowLeft: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
     chevronDown: '<path d="M6 9l6 6 6-6"/>',
+    pulse: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
     more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
     refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
     shield: '<path d="M12 3l8 3v6c0 4.5-3.5 8-8 9-4.5-1-8-4.5-8-9V6z"/>',
@@ -2181,10 +2182,14 @@ html.fc-subtle #fcCeleb .bit { display: none; }
 .fc-btn.danger:hover { background: var(--fc-danger); }
 .fc-btn.success { background: var(--fc-success); }
 .fc-btn.success:hover { background: #1a8d4b; }
+/* 4.8: Watch is the same button everywhere: quiet, with the red live eye (gold = the thing to do, solid red = takes something away) */
+.fc-btn.watch { background: var(--fc-btn); color: var(--fc-head); }
+.fc-btn.watch:hover { background: var(--fc-btn-h); }
+.fc-btn.watch > .fc-ic { color: var(--fc-danger); }
 .fc-btn.brand { background: var(--fc-brand); box-shadow: var(--fc-glow); }
 .fc-btn.sm { height: 28px; padding: 0 10px; border-radius: 6px; font-size: var(--fc-fs-ui); }
 .fc-btn.sm > .fc-ic { width: 14px; height: 14px; margin-right: 4px; }
-.fc-btn.lg { height: 44px; padding: 0 22px; border-radius: 10px; font-size: var(--fc-fs-chat); }
+.fc-btn.lg { height: 44px; padding: 0 22px; border-radius: 8px; font-size: var(--fc-fs-chat); }
 .fc-btn.icon { width: 36px; padding: 0; }
 .fc-btn.icon > .fc-ic { margin: 0; }
 .fc-btn.sm.icon { width: 28px; }
@@ -2440,7 +2445,7 @@ html.fcd-browse .fc-page { left: calc(var(--fcd-left, 72px) + 232px); }
 /* pop-up parts (ui.popHead / ui.popFoot), 2.15 */
 .fc-pop.fc-pop-card { padding: 0; }
 .fc-ph { display: flex; align-items: center; padding: 14px 10px 10px 14px; }
-.fc-ph > .fc-ic { width: 32px; height: 32px; flex: none; margin-right: 10px; padding: 7px; box-sizing: border-box; border-radius: 10px;
+.fc-ph > .fc-ic { width: 32px; height: 32px; flex: none; margin-right: 10px; padding: 7px; box-sizing: border-box; border-radius: 8px;
   color: var(--fc-accent); background: var(--fc-accent-soft); }
 .fc-ph .tt { flex: 1; min-width: 0; }
 .fc-ph .tt > b { display: block; font: 800 var(--fc-fs-lg)/1.25 var(--fc-font); color: var(--fc-head); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -2679,7 +2684,7 @@ const ui = {
     // an icon as a CSS url() (masks for ::before, or a one-colour picture: iconUrl('star', true, '#f0b232'))
     iconUrl: (name, fill, color) => iconUrl(name, fill, color),
 
-    // fc.ui.btn('Save', { kind: 'sec'|'ghost'|'danger'|'success'|'brand', size: 'sm'|'lg', icon, act, title, attrs })
+    // fc.ui.btn('Save', { kind: 'sec'|'ghost'|'danger'|'success'|'brand'|'watch', size: 'sm'|'lg', icon, act, title, attrs })
     btn(label, o) {
         const p = o || {};
         const cls = ['fc-btn', p.kind, p.size, label ? '' : 'icon', p.cls].filter(Boolean).join(' ');
@@ -3129,7 +3134,7 @@ const ui = {
     animateOut: (el, done) => animateOut(el, done),
     // one warning line (several reasons joined)
     warn(text, title) {
-        const t = Array.isArray(text) ? text.filter(Boolean).join(' · ') : text;
+        const t = Array.isArray(text) ? text.filter(Boolean).join(', ') : text;
         return t ? `<div class="fc-warn"${title ? ` title="${fmt.esc(title)}"` : ''}>${ui.icon('warn')}<span>${fmt.esc(t)}</span></div>` : '';
     },
 
@@ -3498,12 +3503,12 @@ function diagText() {
     const d = diag();
     const lines = [
         'Fightcord ' + (d.fightcord || '?') + ' (core ' + d.core + ')' + (d.safeMode ? ' SAFE MODE' : ''),
-        'Fightcade ' + (d.fightcade || '?') + ' · ' + d.userAgent,
+        'Fightcade ' + (d.fightcade || '?') + ', ' + d.userAgent,
         '',
         'Modules:',
-        ...d.modules.map(m => '  ' + (m.state === 'running' ? '✓' : m.state === 'failed' ? '✗' : '–') + ' ' + m.id + (m.legacy ? ' (old)' : '') + (m.error ? ' — ' + m.error.split('\n')[0] : '')),
+        ...d.modules.map(m => '  ' + (m.state === 'running' ? '✓' : m.state === 'failed' ? '✗' : '–') + ' ' + m.id + (m.legacy ? ' (old)' : '') + (m.error ? ': ' + m.error.split('\n')[0] : '')),
         '',
-        'Timers ' + d.tick.jobs + ' · watchers ' + d.watch.watchers + ' · listeners ' + d.events + ' · commands ' + d.commands,
+        'Timers ' + d.tick.jobs + ', watchers ' + d.watch.watchers + ', listeners ' + d.events + ', commands ' + d.commands,
         'API: ' + JSON.stringify(d.api),
         'Missing Fightcade anchors: ' + (Object.keys(d.anchors).filter(k => !d.anchors[k]).join(', ') || 'none'),
         '',

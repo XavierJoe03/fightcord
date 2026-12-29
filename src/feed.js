@@ -133,7 +133,7 @@ function flushJoins() {
             // a top-100 player arriving is worth its own line
             if (kind === 'join') names.forEach(n => {
                 const pos = topPos(n, ch);
-                if (pos && pos <= 100) push({ kind: 'top', ch, big: true, names: [n], text: T('{name} just arrived — {pos} on the leaderboard', { name: nameHtml(n), pos: '<span class="fdTag">#' + pos + '</span>' }), plain: T('{name} (#{pos}) just arrived', { name: n, pos }) });
+                if (pos && pos <= 100) push({ kind: 'top', ch, big: true, names: [n], text: T('{name} just arrived, {pos} on the leaderboard', { name: nameHtml(n), pos: '<span class="fdTag">#' + pos + '</span>' }), plain: T('{name} (#{pos}) just arrived', { name: n, pos }) });
             });
         });
     });
@@ -273,7 +273,7 @@ function itemHtml(it) {
     const stillLive = it.watch && it.quark && Object.keys(fc.app.users()).some(n => { const p = fc.app.users()[n].playing; return p && p.quarkId === it.quark; });
     return `<div class="fdItem ${it.kind}${it.big ? ' big' : ''}">${fc.ui.icon(ICON[it.kind] || 'bell')}<div class="tx"><div class="t">${it.text}</div>` +
         `<div class="s">${E(fc.fmt.ago(it.at))}</div></div>` +
-        (stillLive ? fc.ui.btn('Watch', { kind: 'danger', size: 'sm', icon: 'eye', attrs: `data-watch="${E(it.watch)}"` }) : '') + '</div>';
+        (stillLive ? fc.ui.btn('Watch', { kind: 'watch', size: 'sm', icon: 'eye', attrs: `data-watch="${E(it.watch)}"` }) : '') + '</div>';
 }
 
 function render() {
@@ -284,7 +284,7 @@ function render() {
     if (head) head.textContent = short(ch);
     panel.querySelectorAll('.fdFilters [data-f]').forEach(c => c.classList.toggle('on', c.dataset.f === cfg.filter));
     const html = list.length ? list.map(itemHtml).join('')
-        : fc.ui.empty({ icon: 'bell', title: 'Quiet for now', sub: T(cfg.filter === 'all' ? 'Joins, matches, upsets and streaks in this channel show up here.' : 'Nothing that matches this filter yet.') });
+        : fc.ui.empty({ icon: 'pulse', title: 'Quiet for now', sub: T(cfg.filter === 'all' ? 'Joins, matches, upsets and streaks in this channel show up here.' : 'Nothing that matches this filter yet.') });
     const body = panel.querySelector('.fdBody');
     if (body.__html !== html) { body.__html = html; body.innerHTML = html; }
     lastOpened[ch] = Date.now();
@@ -297,7 +297,7 @@ function open(ch) {
     if (!panel) {
         panel = document.createElement('div');
         panel.id = 'fdPanel';
-        panel.innerHTML = `<div class="fdHead">${fc.ui.icon('bell')}<div class="tt"><b>${E(T('What’s happening'))}</b><span class="ch"></span></div>` +
+        panel.innerHTML = `<div class="fdHead">${fc.ui.icon('pulse')}<div class="tt"><b>${E(T('What’s happening'))}</b><span class="ch"></span></div>` +
             `${fc.ui.btn('', { kind: 'ghost', size: 'sm', icon: 'close', act: 'close', title: 'Close (Esc)' })}</div>` +
             `<div class="fdFilters">${[['all', T('Everything')], ['friends', T('Friends')], ['big', T('Big moments')]].map(([k, l]) => `<span class="fc-chip" data-f="${k}" data-act="f">${E(l)}</span>`).join('')}</div>` +
             `<div class="fdBody"></div>`;
@@ -342,7 +342,7 @@ function refreshPills() {
         pill.dataset.ch = ch;
         const n = panel && panelCh === ch ? 0 : unread(ch);
         // an icon in the header row (2.13): the bell, with a dot for what's new
-        const html = fc.ui.icon('bell') + (n ? '<span class="fc-hdot">' + (n > 9 ? '9+' : n) + '</span>' : '');
+        const html = fc.ui.icon('pulse') + (n ? '<span class="fc-hdot">' + (n > 9 ? '9+' : n) + '</span>' : '');
         if (pill.__html !== html) { pill.__html = html; pill.innerHTML = html; }
     });
 }
@@ -363,14 +363,15 @@ const CSS = `
 #fdPanel .fdItem { display: flex; align-items: flex-start; padding: 8px; border-radius: var(--fc-r2); }
 #fdPanel .fdItem:hover { background: var(--fc-hover); }
 #fdPanel .fdItem > .fc-ic { flex: none; width: 18px; height: 18px; margin: 2px 10px 0 0; color: var(--fc-muted); }
-#fdPanel .fdItem.big { background: var(--fc-accent-soft); }
+#fdPanel .fdItem.big { background: var(--fc-tint-1); box-shadow: inset 3px 0 0 var(--fc-accent); }
+#fdPanel .fdItem + .fdItem { margin-top: 2px; }
 #fdPanel .fdItem.upset > .fc-ic, #fdPanel .fdItem.streak > .fc-ic { color: var(--fc-warning); }
 #fdPanel .fdItem.top > .fc-ic { color: #ffd166; }
 #fdPanel .fdItem.match > .fc-ic { color: var(--fc-danger); }
 #fdPanel .fdItem.friend > .fc-ic { color: var(--fc-warning); }
 #fdPanel .fdItem .tx { flex: 1; min-width: 0; }
 #fdPanel .fdItem .t { color: var(--fc-text); }
-#fdPanel .fdItem .s { margin-top: 2px; font-size: var(--fc-fs-xs); color: var(--fc-faint); }
+#fdPanel .fdItem .s { margin-top: 2px; font-size: var(--fc-fs-xs); color: var(--fc-muted); }
 #fdPanel .fdItem > .fc-btn { margin-left: 8px; }
 #fdPanel .fdName { color: var(--fc-head); cursor: pointer; }
 #fdPanel .fdName:hover { text-decoration: underline; }
@@ -397,10 +398,10 @@ function start(f) {
     fc.on('nav', () => close());
     fc.cmd('feed', 'What’s happening in this channel', () => open());
     fc.settings.block({
-        id: 'feed', section: 'members', title: 'Lobby feed', hint: '— the Feed pill in each channel header · /feed', store, order: 25,
+        id: 'feed', section: 'members', title: 'Lobby feed', hint: '— the Feed pill in each channel header, /feed', store, order: 25,
         fields: [
             { key: 'enabled', type: 'switch', label: 'Lobby feed', hint: 'Joins, matches, upsets, streaks and your friends, per channel', onChange: refreshPills },
-            { key: 'results', type: 'switch', label: 'Look up results of interesting matches', hint: 'Rank gap 2+, friends, top-100 players — at most 30 lookups an hour', show: (d) => d.enabled },
+            { key: 'results', type: 'switch', label: 'Look up results of interesting matches', hint: 'Rank gap 2+, friends, top-100 players, at most 30 lookups an hour', show: (d) => d.enabled },
             { key: 'leaves', type: 'switch', label: 'Show players leaving', show: (d) => d.enabled },
             { key: 'toastBig', type: 'switch', label: 'Pop-up for big moments', hint: 'Upsets, streaks, top-100 arrivals', show: (d) => d.enabled }
         ]

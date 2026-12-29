@@ -115,7 +115,7 @@ function show(d, fromQueue) {
             <div class="ccStat"><span>${E(T('You vs them'))}</span><b>${vs.w || vs.l ? vs.w + '–' + vs.l : E(T('first time'))}</b>${lastChar ? `<em class="ccChar" data-mu="${E((lastSet.rom || '') + '|' + lastChar)}" title="${E(muNote ? '“' + muNote.text + '”' : T('The character they played in your last set'))}">${E(lastChar)}${muNote ? ' ' + fc.ui.ic('note') : ''}</em>` : ''}</div>
         </div>
         ${nt && nt.chips ? `<div class="ccNotes">${nt.chips(d.name)}</div>` : ''}
-        ${(d.warn || []).length ? `<div class="ccWarn">${fc.ui.ic('warn')}${d.warn.map(w => E(T(w))).join(' · ')}</div>` : ''}
+        ${(d.warn || []).length ? `<div class="ccWarn">${fc.ui.ic('warn')}${d.warn.map(w => E(T(w))).join(', ')}</div>` : ''}
         <div class="ccBtns">
             <span class="ccBtn accept" data-cc="accept">${E(ft ? T('Accept FT{ft}', { ft }) : T('Accept'))}</span>
             <span class="ccBtn decline" data-cc="decline">${E(T('Decline'))}</span>
@@ -137,10 +137,10 @@ function show(d, fromQueue) {
 function fillOdds(el, name, channel) {
     const scout = mod('scout');
     const setTxt = (sel, t) => { const x = el.querySelector(sel); if (x) x.textContent = t; };
-    if (!scout || !scout.scoutData) { setTxt('.ccElo', '—'); setTxt('.ccOdds', '—'); return; }
+    if (!scout || !scout.scoutData) { setTxt('.ccElo', '–'); setTxt('.ccOdds', '–'); return; }
     const fill = (data) => {
         if (!el.isConnected) return;
-        setTxt('.ccElo', data && data.elo ? fc.data.fmtElo(data.elo) + (data.elo.est ? ' est.' : '') : '—');
+        setTxt('.ccElo', data && data.elo ? fc.data.fmtElo(data.elo) + (data.elo.est ? ' est.' : '') : '–');
         if (data && data.odds) {
             const p = Math.round(data.odds.set * 100);
             setTxt('.ccOdds', p + '%');
@@ -149,7 +149,7 @@ function fillOdds(el, name, channel) {
             odds.classList.add(p >= 50 ? 'good' : 'bad');
             odds.title = T('~{game}% per game, {set}% to win the FT{ft}', { game: Math.round(data.odds.game * 100), set: p, ft: data.odds.ft });
             el.querySelector('.ccBar i').style.width = p + '%';
-        } else setTxt('.ccOdds', '—');
+        } else setTxt('.ccOdds', '–');
         // they often leave ranked sets unfinished (1 in 5 or more): say so before you accept
         const q = data && data.quits;
         if (q && scout.quitsNote && scout.quitsNote(q) && q.unfinished / q.ranked >= 0.2) {
@@ -157,7 +157,7 @@ function fillOdds(el, name, channel) {
             const why = scout.quitsNote(q) + '. ' + T('Could also be disconnects.');
             // one warning line (2.13): joins the filters' warning when there is one
             const had = el.querySelector('.ccWarn');
-            if (had && !had.dataset.quits) { had.dataset.quits = '1'; had.insertAdjacentHTML('beforeend', ' · ' + E(txt)); had.title = why; }
+            if (had && !had.dataset.quits) { had.dataset.quits = '1'; had.insertAdjacentHTML('beforeend', ', ' + E(txt)); had.title = why; }
             else if (!had) {
                 const w = document.createElement('div');
                 w.className = 'ccWarn ccQuits';
@@ -169,7 +169,7 @@ function fillOdds(el, name, channel) {
             }
         }
     };
-    scout.scoutData(name, channel, { early: fill }).then(fill).catch(() => { setTxt('.ccElo', '—'); setTxt('.ccOdds', '—'); });
+    scout.scoutData(name, channel, { early: fill }).then(fill).catch(() => { setTxt('.ccElo', '–'); setTxt('.ccOdds', '–'); });
 }
 
 function close(k) {
@@ -244,9 +244,9 @@ const CSS = `
 .ccHead .ccIco { width: 14px; height: 14px; margin-right: 6px; color: var(--fc-head); }
 .ccTitle { font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--fc-head); }
 .ccGame { flex: 1; min-width: 0; margin-left: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.ccQueue { flex: none; margin-left: 8px; padding: 2px 8px; border-radius: 10px; font-weight: 700; background: var(--fc-accent-soft); color: var(--fc-head); }
+.ccQueue { flex: none; margin-left: 8px; padding: 2px 8px; border-radius: var(--fc-pill); font-weight: 700; background: var(--fc-accent-soft); color: var(--fc-head); }
 .ccQueue[hidden] { display: none; }
-.ccFt { flex: none; margin-left: 8px; padding: 2px 8px; border-radius: 10px; font-weight: 700; background: var(--fc-tint-3); color: var(--fc-text); }
+.ccFt { flex: none; margin-left: 8px; padding: 2px 8px; border-radius: var(--fc-pill); font-weight: 700; background: var(--fc-tint-3); color: var(--fc-text); }
 .ccFt.ranked { background: rgba(240,178,50,.16); color: var(--fc-warning); }
 .ccHead .ccX { margin-left: 6px; }
 .ccVs { position: relative; display: flex; align-items: center; justify-content: space-between; margin: 14px 4px 10px; }
@@ -261,13 +261,13 @@ const CSS = `
 .ccStar { color: var(--fc-warning); }
 .ccMeta { margin-top: 3px; display: flex; align-items: center; font-size: var(--fc-fs-sm); color: var(--fc-muted); }
 .ccMeta .fc-tag { margin-right: 6px; }
-.ccVoice { display: inline-flex; align-items: center; margin-top: 4px; padding: 1px 7px; border-radius: 10px; font-size: var(--fc-fs-xs); font-weight: 600;
+.ccVoice { display: inline-flex; align-items: center; margin-top: 4px; padding: 1px 7px; border-radius: var(--fc-pill); font-size: var(--fc-fs-xs); font-weight: 600;
     color: var(--fc-success); background: rgba(35,165,90,.14); }
 .ccVoice .fc-ic { width: 11px; height: 11px; margin-right: 4px; }
 .ccVsTxt { font-size: 28px; font-weight: 900; font-style: italic; color: var(--fc-head); text-shadow: 0 0 18px var(--fc-accent); }
 .ccStats { position: relative; display: flex; margin: 0 -4px; }
-.ccStat { flex: 1; margin: 0 4px; padding: 8px 10px; border-radius: 10px; background: var(--fc-tint-2); min-width: 0; }
-.ccStat span { display: block; font-size: var(--fc-fs-xs); font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--fc-muted); }
+.ccStat { flex: 1; margin: 0 4px; padding: 8px 10px; border-radius: 8px; background: var(--fc-tint-2); min-width: 0; }
+.ccStat span { display: block; font-size: var(--fc-fs-xs); font-weight: 700; color: var(--fc-muted); }
 .ccStat b { display: block; margin-top: 2px; font-size: var(--fc-fs-lg); font-weight: 800; color: var(--fc-head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ccStat .ccChar[data-mu] { cursor: pointer; }
 .ccStat .ccChar .fc-ic { width: 11px; height: 11px; vertical-align: -1px; }
@@ -279,7 +279,7 @@ const CSS = `
 .ccNotes:empty { display: none; }
 .ccWarn { margin-top: 10px; padding: 6px 10px; border-radius: var(--fc-r2); font-size: var(--fc-fs-ui); font-weight: 600; color: var(--fc-warning); background: rgba(240,178,50,.12); }
 .ccBtns { position: relative; display: flex; margin-top: 14px; }
-.ccBtn { flex: 1; height: 40px; margin-right: 8px; border-radius: 10px; display: flex; align-items: center; justify-content: center; cursor: pointer;
+.ccBtn { flex: 1; height: 40px; margin-right: 8px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer;
     font-weight: 800; font-size: var(--fc-fs-md); color: #fff; user-select: none; transition: transform var(--fc-fast) ease, filter var(--fc-fast) ease, box-shadow var(--fc-fast) ease; }
 .ccBtn:last-child { margin-right: 0; }
 .ccBtn:hover { transform: translateY(-1px); filter: brightness(1.1); }
@@ -297,9 +297,9 @@ html.l4 .ccFt.ranked { background: var(--fc-accent); color: var(--dc-on-accent, 
 html.l4 .ccP > b { font: 400 22px/1.15 var(--l4-display); letter-spacing: .02em; }
 html.l4 .ccP.me > b { font: 700 14px/1.2 var(--fc-font); }
 html.l4 .ccVsTxt { font: 400 34px/1 var(--l4-display); font-style: normal; transform: skewX(-8deg); text-shadow: 3px 3px 0 rgba(0,0,0,.4); }
-html.l4 .ccRing { border-radius: 10px; }
-html.l4 .ccRing .fc-avatar img { border-radius: 7px !important; }
-html.l4 .ccRing::after { border-radius: 10px; animation-iteration-count: 3; }
+html.l4 .ccRing { border-radius: 8px; }
+html.l4 .ccRing .fc-avatar img { border-radius: 6px !important; }
+html.l4 .ccRing::after { border-radius: 8px; animation-iteration-count: 3; }
 html.l4 .ccStat { border-radius: 4px; }
 html.l4 .ccStat b { font-weight: 700; }
 html.l4 .ccBtn { border-radius: 4px; }

@@ -112,7 +112,7 @@ function onChallenge(ctx) {
     ctx.filterReasons = reasons;
     if (!reasons.length) return;
     reasons.forEach(r => ctx.warn.push(r.text));
-    if (reasons.some(r => r.mode === 'decline')) ctx.decline(reasons.map(r => r.text).join(' · '));
+    if (reasons.some(r => r.mode === 'decline')) ctx.decline(reasons.map(r => r.text).join(', '));
 }
 
 // after Fightcade showed it (warn only) / after the core declined it
@@ -128,9 +128,9 @@ function onDeclined(ctx) {
 }
 
 function note(name, channel, ranked, reasons, declined) {
-    filtered.unshift({ at: Date.now(), name, channel, ft: +ranked || 0, why: reasons.map(r => r.text).join(' · '), declined });
+    filtered.unshift({ at: Date.now(), name, channel, ft: +ranked || 0, why: reasons.map(r => r.text).join(', '), declined });
     if (filtered.length > 100) filtered.pop();
-    if (declined) fc.ui.toast(T('Declined {name}', { name }) + ' — ' + reasons.map(r => r.text).join(' · '), {
+    if (declined) fc.ui.toast(T('Declined {name}', { name }) + ': ' + reasons.map(r => r.text).join(', '), {
         kind: 'danger', icon: 'shield', ms: 7000, sub: 'They can challenge again. Filters: Settings → Scout & challenges, or /filters' });
     fc.settings.refresh('challenge-filters');
 }
@@ -143,7 +143,7 @@ function tagRow(name, reasons) {
     if (!row || row.querySelector('.fcfWarn')) return;
     const pill = document.createElement('span');
     pill.className = 'fcfWarn';
-    pill.innerHTML = fc.ui.ic('warn') + fc.fmt.esc(reasons.map(r => r.text).join(' · '));
+    pill.innerHTML = fc.ui.ic('warn') + fc.fmt.esc(reasons.map(r => r.text).join(', '));
     pill.title = T('Challenge filters (warn only)');
     row.appendChild(pill);
 }
@@ -278,14 +278,14 @@ function openPicker(anchor, changed) {
 function logHtml() {
     return filtered.length
         ? '<b>' + E(T('Filtered this session')) + '</b>' + filtered.slice(0, 20).map(f =>
-            `<div>${new Date(f.at).toLocaleTimeString(fc.t.locale(), { hour: '2-digit', minute: '2-digit' })} · ${E(T(f.declined ? 'declined {name}' : 'warned {name}', { name: f.name }))} — ${E(f.why)}</div>`).join('')
+            `<div>${new Date(f.at).toLocaleTimeString(fc.t.locale(), { hour: '2-digit', minute: '2-digit' })}, ${E(T(f.declined ? 'declined {name}' : 'warned {name}', { name: f.name }))}: ${E(f.why)}</div>`).join('')
         : E(T('Nothing filtered this session.'));
 }
 
 function renderBlock(el) {
     const R = cfg.rules;
     const mode = (k) => `<select class="fc-select" data-mode="${k}">${MODES.map(([m, l]) => `<option value="${m}"${R[k].mode === m ? ' selected' : ''}>${E(T(l))}</option>`).join('')}</select>`;
-    el.innerHTML = `<div class="fc-set-title">${E(T('Challenge filters'))} <small>${E(T('Warn tags the challenge, Decline turns it down quietly'))} · /filters</small></div>
+    el.innerHTML = `<div class="fc-set-title">${E(T('Challenge filters'))} <small>${E(T('Warn tags the challenge, Decline turns it down quietly'))}, /filters</small></div>
         <label class="fc-field"><span class="fc-field-text"><b>${E(T('Filter challenges'))}</b></span><input type="checkbox" class="fc-switch-in" data-on="1"${cfg.enabled ? ' checked' : ''}><i class="fc-switch"></i></label>
         <div class="fcfRules"${cfg.enabled ? '' : ' hidden'}>
         ${RULE_LABELS.map(([k, label]) => `<div class="fc-field fcfRule"><span class="fc-field-text"><b>${E(T(label))}</b></span>${ruleExtra(k)}${mode(k)}</div>` +
@@ -391,7 +391,7 @@ function start(f) {
     fc.cmd('filters', 'Challenge filters: the rules and what they filtered', () => {
         const on = Object.keys(cfg.rules).filter(k => cfg.rules[k].mode !== 'off').map(k => k + ': ' + cfg.rules[k].mode);
         fc.ui.toast(T(cfg.enabled ? 'Challenge filters on' : 'Challenge filters off'), { icon: 'filter', ms: 8000,
-            sub: (on.length ? on.join(' · ') : T('no rules set')) + (filtered.length ? ' — ' + T('filtered {n} this session', { n: filtered.length }) : '') });
+            sub: (on.length ? on.join(', ') : T('no rules set')) + (filtered.length ? ', ' + T('filtered {n} this session', { n: filtered.length }) : '') });
     });
     fc.cmd('filter', 'Challenge filters', () => fc.cmd.run('filters'));
 

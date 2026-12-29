@@ -56,7 +56,7 @@ test('card blocks: stats grid, one warning line, head', () => {
     assert.match(st, /<small>#125<\/small>/);
     assert.equal(ui.warn(''), '');
     assert.equal(ui.warn(['', null]), '');
-    assert.match(ui.warn(['Wi-Fi', 'Leaves sets unfinished']), /Wi-Fi · Leaves sets unfinished/);
+    assert.match(ui.warn(['Wi-Fi', 'Leaves sets unfinished']), /Wi-Fi, Leaves sets unfinished/);
     const head = ui.cardHead({ name: 'Ken<b>', meta: '<i>m</i>', close: true });
     assert.ok(head.includes('Ken&lt;b&gt;'), 'the name is escaped');
     assert.ok(head.includes('<i>m</i>'), 'meta is HTML');

@@ -90,13 +90,13 @@ const replayUrl = (s) => fc.data.replayUrl(emuFor(s), s.rom, s.quark);
 
 function when(t) {
     const d = new Date(t);
-    return d.toLocaleDateString(fc.t.locale(), { month: 'short', day: 'numeric' }) + ' · ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleDateString(fc.t.locale(), { month: 'short', day: 'numeric' }) + ', ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
 function setRow(s) {
     const mark = s.result === 'won' ? '<b class="w">W</b>' : s.result === 'lost' ? '<b class="l">L</b>'
         : s.result === 'draw' ? '<b class="d">D</b>' : '<b class="u">?</b>';
-    const score = s.mine != null && s.theirs != null ? s.mine + '–' + s.theirs : '—';
+    const score = s.mine != null && s.theirs != null ? s.mine + '–' + s.theirs : '–';
     const url = replayUrl(s);
     return `<div class="fcsSet">${mark}<span class="o" ${s.opp ? `data-opp="${E(s.opp)}"` : ''} title="${s.opp ? ET('Head-to-head with {name}', { name: s.opp }) : ''}">${E(s.opp || '?')}</span><span class="sc">${score}</span>
         <span class="ch">${s.myChar || s.oppChar ? E((s.myChar || '?') + ' vs ' + (s.oppChar || '?')) : ''}</span><span class="g" title="${E(s.channel || s.game || '')}">${E(gameOf(s))}</span><span class="t">${when(s.at)}</span>
@@ -131,7 +131,7 @@ function filteredSets() {
 }
 
 // (3.14: the "— note" after a title becomes a line under it)
-const cardTitle = (title) => title.replace(' <small>— ', ' <small>').replace(/<small>([\d.,\s]+)<\/small>/, '<small class="n">$1</small>');
+const cardTitle = (title) => title.replace(/<small>([\d.,\s]+)<\/small>/, '<small class="n">$1</small>');
 const card = (title, body, wide) => `<div class="fc-card fcsCard${wide ? ' wide' : ''}"><h4>${cardTitle(title)}</h4>${body}</div>`;
 const bar = (rate) => rate == null ? '' : `<div class="fcsBar"><i style="width:${Math.round(rate * 100)}%"></i></div>`;
 const rec = (x) => `${x.w}–${x.l}${x.d ? '–' + x.d : ''}`;
@@ -175,8 +175,8 @@ function h2hHtml() {
     const statusText = { off: ET('Not in your channels'), playing: '● ' + ET('In a match'), away: ET('Away'), on: '● ' + ET('Online') }[status];
     const byTime = sets.slice().sort((a, b) => a.at - b.at);
     const first = byTime[0], last = byTime[byTime.length - 1];
-    const cur = st.cur.n ? (st.cur.kind === 'won' ? fc.ui.ic('flame', 'fill') + st.cur.n + 'W' : st.cur.n + 'L') : '—';
-    const md = (s) => s ? new Date(s.at).toLocaleDateString(fc.t.locale(), { month: 'short', day: 'numeric' }) : '—';
+    const cur = st.cur.n ? (st.cur.kind === 'won' ? fc.ui.ic('flame', 'fill') + st.cur.n + 'W' : st.cur.n + 'L') : '–';
+    const md = (s) => s ? new Date(s.at).toLocaleDateString(fc.t.locale(), { month: 'short', day: 'numeric' }) : '–';
     return `<div class="fcsHH">
         ${fc.ui.btn('All stats', { kind: 'ghost', size: 'sm', icon: 'arrowLeft', act: 'back', cls: 'fcsBack' })}
         <div class="fcsHHead">
@@ -193,16 +193,16 @@ function h2hHtml() {
         </div>
         ${sets.length ? `<div class="fcsTop">
             ${tile(rec(t), ET('record vs {name}', { name }), t.rate == null ? '' : t.rate >= .5 ? 'good' : 'bad')}
-            ${tile(t.rate == null ? '—' : pct(t.rate), ET('win rate') + bar(t.rate))}
+            ${tile(t.rate == null ? '–' : pct(t.rate), ET('win rate') + bar(t.rate))}
             ${tile(t.gw + '–' + t.gl, ET('games won–lost'))}
             ${tile(st.bestW + 'W', ET('longest win streak vs them'))}
             ${tile(cur, ET('current streak'))}
-            ${tile(md(first), ET('first set · last {when}', { when: md(last) }))}
+            ${tile(md(first), ET('first set, last {when}', { when: md(last) }))}
         </div>
         <div class="fcsGrid">
             ${card(ET('Win rate vs {name} over time', { name }), lineChart(sets), true)}
             ${charCard(sets, name)}
-            ${card(ET('Every set') + ' <small>— ' + sets.length + '</small>', byTime.slice().reverse().map(setRow).join(''), true)}
+            ${card(ET('Every set') + ' <small>' + sets.length + '</small>', byTime.slice().reverse().map(setRow).join(''), true)}
         </div>` : fc.ui.empty({ icon: 'users', title: T('No sets against {name} yet', { name }), sub: view.game || view.period !== 'all' ? T('Try other filters.') : '' })}
     </div>`;
 }
@@ -213,8 +213,8 @@ function charCard(sets, name) {
     sets.forEach(s => { if (s.oppChar) (by[s.oppChar] || (by[s.oppChar] = [])).push(s); });
     const rows = Object.keys(by).map(c => [c, tally(by[c])]).sort((a, b) => b[1].n - a[1].n).slice(0, 8);
     if (!rows.length) return '';
-    return card(ET('{name}’s characters', { name }) + ' <small>— ' + ET('your record against each') + '</small>',
-        rows.map(([c, x]) => `<div class="fcsRow"><span class="n">${E(c)}</span><span class="r">${rec(x)}</span><span class="p ${x.rate == null ? '' : x.rate >= .5 ? 'good' : 'bad'}">${x.rate == null ? '—' : pct(x.rate)}</span></div>${bar(x.rate)}`).join(''));
+    return card(ET('{name}’s characters', { name }) + ' <small>' + ET('your record against each') + '</small>',
+        rows.map(([c, x]) => `<div class="fcsRow"><span class="n">${E(c)}</span><span class="r">${rec(x)}</span><span class="p ${x.rate == null ? '' : x.rate >= .5 ? 'good' : 'bad'}">${x.rate == null ? '–' : pct(x.rate)}</span></div>${bar(x.rate)}`).join(''));
 }
 
 function onH2HAction(act, el) {
@@ -222,7 +222,7 @@ function onH2HAction(act, el) {
     if (act === 'challenge') {
         const ms = mod('match-screens');
         const st = ms && ms.challenge ? ms.challenge(name) : null;
-        view.note = st ? (st.ok ? T('Challenge sent to {name} — Fightcade asks for the FT.', { name }) : st.why) : '';
+        view.note = st ? (st.ok ? T('Challenge sent to {name}. Fightcade asks for the FT.', { name }) : st.why) : '';
         render();
     } else if (act === 'friend') {
         const fr = mod('friends');
@@ -264,29 +264,29 @@ function overviewHtml() {
     const highlights = all.filter(x => x.star).sort((a, b) => b.at - a.at);
 
     const oppRow = (x) => `<div class="fcsRow"><span class="n" data-opp="${E(x.o)}" title="${ET('Head-to-head with {name}', { name: x.o })}">${E(x.o)}</span><span class="r">${rec(x.t)}</span>
-        <span class="p ${x.t.rate == null ? '' : x.t.rate >= .5 ? 'good' : 'bad'}">${x.t.rate == null ? '—' : pct(x.t.rate)}</span></div>`;
-    const none = '<div class="fc-muted">—</div>', few = '<div class="fc-muted">' + ET('Not enough sets against anyone yet.') + '</div>';
+        <span class="p ${x.t.rate == null ? '' : x.t.rate >= .5 ? 'good' : 'bad'}">${x.t.rate == null ? '–' : pct(x.t.rate)}</span></div>`;
+    const none = '<div class="fc-muted">–</div>', few = '<div class="fc-muted">' + ET('Not enough sets against anyone yet.') + '</div>';
     return `<div class="fcsTop six">
-            ${tile(rec(t), ET('record') + (t.u ? ' · ' + ET('{n} unknown', { n: t.u }) : ''))}
-            ${tile(t.rate == null ? '—' : pct(t.rate), ET('win rate') + bar(t.rate))}
+            ${tile(rec(t), ET('record') + (t.u ? ', ' + ET('{n} unknown', { n: t.u }) : ''))}
+            ${tile(t.rate == null ? '–' : pct(t.rate), ET('win rate') + bar(t.rate))}
             ${tile(fc.fmt.num(t.n), ET('sets played'))}
             ${tile(t.gw + '–' + t.gl, ET('games won–lost'))}
-            ${tile(st.cur.n ? (st.cur.kind === 'won' ? fc.ui.ic('flame', 'fill') : '') + st.cur.n + (st.cur.kind === 'won' ? 'W' : 'L') : '—', ET('current streak'))}
+            ${tile(st.cur.n ? (st.cur.kind === 'won' ? fc.ui.ic('flame', 'fill') : '') + st.cur.n + (st.cur.kind === 'won' ? 'W' : 'L') : '–', ET('current streak'))}
             ${tile(st.bestW + 'W', ET('longest win streak'))}
         </div>
         <div class="fcsGrid">
             ${card(ET('Win rate over time'), lineChart(sets), true)}
             ${card(ET('Per game'), gameRows.length ? gameRows.map(([g, x]) => `<div class="fcsRow"><span class="n" title="${E(g)}">${E(g)}</span>
-                <span class="r">${rec(x)}</span><span class="p">${x.rate == null ? '—' : pct(x.rate)}</span></div>${bar(x.rate)}`).join('') : none)}
+                <span class="r">${rec(x)}</span><span class="p">${x.rate == null ? '–' : pct(x.rate)}</span></div>${bar(x.rate)}`).join('') : none)}
             ${card(ET('Rivals'), rivals.length ? rivals.map(oppRow).join('') : none)}
             ${card(ET('Best matchups') + ' <small>' + ET('(3+ sets)') + '</small>', best.length ? best.map(oppRow).join('') : few)}
             ${card(ET('Toughest matchups') + ' <small>' + ET('(3+ sets)') + '</small>', worst.length ? worst.map(oppRow).join('') : few)}
-            ${card(ET('Last sessions') + ' <small>— ' + ET('click a day to share it') + '</small>', sessions.length ? `<div class="fcsSessions">${sessions.map(([k, x]) => `
-                <div class="s" data-share="${E(k)}" title="${E(k)}: ${rec(x)} — ${ET('click to share')}"><div class="bars">
+            ${card(ET('Last sessions') + ' <small>' + ET('click a day to share it') + '</small>', sessions.length ? `<div class="fcsSessions">${sessions.map(([k, x]) => `
+                <div class="s" data-share="${E(k)}" title="${E(k)}: ${rec(x)}, ${ET('click to share')}"><div class="bars">
                     <i class="l" style="height:${Math.round(x.l / maxS * 100)}%"></i><i class="w" style="height:${Math.round(x.w / maxS * 100)}%"></i></div>
                     <span>${new Date(k + 'T12:00:00').toLocaleDateString(fc.t.locale(), { month: 'numeric', day: 'numeric' })}</span></div>`).join('')}</div>` : none, true)}
-            ${highlights.length ? card(ET('Highlights') + ' <small>— ' + ET('your starred sets') + '</small>', highlights.map(setRow).join(''), true) : ''}
-            ${card(ET('Recent sets') + ' <small>— ' + ET('the star keeps one in Highlights') + '</small>', recent.length ? recent.map(setRow).join('') : none, true)}
+            ${highlights.length ? card(ET('Highlights') + ' <small>' + ET('your starred sets') + '</small>', highlights.map(setRow).join(''), true) : ''}
+            ${card(ET('Recent sets') + ' <small>' + ET('the star keeps one in Highlights') + '</small>', recent.length ? recent.map(setRow).join('') : none, true)}
         </div>`;
 }
 
@@ -381,7 +381,7 @@ async function importHistory() {
     }
     const added = fc.history.merge(found);
     if (stopped && !found.length) view.note = T('Import failed: {error}.', { error: stopped });
-    else view.note = (added ? T('Imported {n} sets from Fightcade', { n: added }) : T('Up to date — nothing new to import ({n} checked)', { n: found.length })) +
+    else view.note = (added ? T('Imported {n} sets from Fightcade', { n: added }) : T('Up to date, nothing new to import ({n} checked)', { n: found.length })) +
         (stopped ? '; ' + T('stopped early: {error}. Try again later for the rest.', { error: stopped }) : '.');
     view.busy = false;
     render();
@@ -544,19 +544,19 @@ async function drawShare(k, withArt) {
     shadow(true);
     x.font = (oe ? '400 24px ' : '700 20px ') + L.font;
     x.fillStyle = L.accent;
-    x.fillText(T('SESSION') + '  ·  ' + date.toUpperCase(), 60, 148);
+    x.fillText(T('SESSION') + '   ' + date.toUpperCase(), 60, 148);
     x.font = (oe ? '400 66px ' : '800 58px ') + L.font;
     x.fillStyle = L.head;
     x.fillText(fit(x, fc.app.me() || 'Me', 770), 60, 212);
     x.font = (oe ? '400 25px ' : '500 24px ') + L.font;
     x.fillStyle = L.sub;
-    x.fillText(fit(x, games.slice(0, 2).join('  ·  ') + (games.length > 2 ? '  +' + (games.length - 2) : ''), 770), 60, 252);
+    x.fillText(fit(x, games.slice(0, 2).join(', ') + (games.length > 2 ? '  +' + (games.length - 2) : ''), 770), 60, 252);
 
     // stat tiles
     const tiles = [
         [t.w + '–' + t.l + (t.d ? '–' + t.d : ''), T('RECORD'), t.w >= t.l ? L.win : L.loss],
-        [t.rate == null ? '—' : Math.round(t.rate * 100) + '%', T('WIN RATE'), L.head],
-        [st.bestW ? st.bestW + 'W' : '—', T('BEST STREAK'), L.gold],
+        [t.rate == null ? '–' : Math.round(t.rate * 100) + '%', T('WIN RATE'), L.head],
+        [st.bestW ? st.bestW + 'W' : '–', T('BEST STREAK'), L.gold],
         [String(t.n), T('SETS PLAYED'), L.head]
     ];
     shadow(false);
@@ -663,7 +663,7 @@ async function shareImage(o) {
                     fs.mkdirSync(dir, { recursive: true });
                     savedFile = path.join(dir, o.file);
                     fs.writeFileSync(savedFile, Buffer.from(url.split(',')[1], 'base64'));
-                    say(ET('Saved to {file}', { file: savedFile }) + ' · <span class="lnk" data-show="1">' + ET('Show in folder') + '</span>');
+                    say(ET('Saved to {file}', { file: savedFile }) + '. <span class="lnk" data-show="1">' + ET('Show in folder') + '</span>');
                 } catch (err) { say(ET('Couldn’t save ({error}).', { error: err.message })); }
             } },
             { label: 'Copy image', keep: true, fn: async () => {
@@ -671,13 +671,13 @@ async function shareImage(o) {
                 try {
                     const { clipboard, nativeImage } = require('electron');
                     clipboard.writeImage(nativeImage.createFromDataURL(url));
-                    say(ET('Copied — paste it into Discord with Ctrl+V.'));
+                    say(ET('Copied. Paste it into Discord with Ctrl+V.'));
                 } catch (err) {
                     try {
                         const blob = await (await fetch(url)).blob();
                         await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })]);
-                        say(ET('Copied — paste it into Discord with Ctrl+V.'));
-                    } catch (err2) { say(ET('Couldn’t copy ({error}) — use Save PNG.', { error: err2.message })); }
+                        say(ET('Copied. Paste it into Discord with Ctrl+V.'));
+                    } catch (err2) { say(ET('Couldn’t copy ({error}). Use Save PNG.', { error: err2.message })); }
                 }
             } }
         ]
@@ -840,7 +840,7 @@ html.l4 #fcsStats .fcsBar i { background: var(--fc-accent); }
 #fcsStats .fcsHHead .acts > .fc-btn { margin: 4px 0 4px 8px; }
 #fcsStats .fcsSet { display: flex; align-items: center; min-height: 36px; padding: 4px 8px; margin: 0 -8px; border-radius: 6px; font-size: var(--fc-fs-md); }
 #fcsStats .fcsSet:hover { background: var(--fc-hover); }
-#fcsStats .fcsSet > b { flex: none; width: 22px; height: 22px; margin-right: 10px; border-radius: 5px; display: flex; align-items: center;
+#fcsStats .fcsSet > b { flex: none; width: 22px; height: 22px; margin-right: 10px; border-radius: 6px; display: flex; align-items: center;
     justify-content: center; font-size: var(--fc-fs-sm); font-weight: 800; color: #fff; background: var(--fc-s4); }
 #fcsStats .fcsSet > b.w { background: var(--fc-success); } #fcsStats .fcsSet > b.l { background: var(--fc-danger); }
 #fcsStats .fcsSet .o { flex: 1 1 30%; min-width: 0; font-weight: 600; color: var(--fc-head); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

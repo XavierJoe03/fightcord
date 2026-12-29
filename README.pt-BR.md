@@ -61,7 +61,10 @@ os nomes na imagem do jogo só funcionam no Windows por enquanto. Detalhes em [d
 ## O que você ganha
 
 **O visual**
-- **Novo na 4.7: sessões em grupo (Windows, jogos do FBNeo).** Assista a uma partida ou a um replay junto com uma sala
+- **Novo na 4.8: um visual mais calmo.** A página do canal mostra cada coisa uma vez só, os lobbies e as mensagens diretas
+  combinam com o resto, a página Descobrir e a do jogo preenchem a janela, e as configurações de aparência ficam em três
+  abas.
+- **Sessões em grupo (Windows, jogos do FBNeo).** Assista a uma partida ou a um replay junto com uma sala
   privada, um grupo ou um amigo: o replay começa para todos no mesmo momento, com o chat de vocês ao lado e a voz aberta.
 - **Clipes e replays em uma sala (Windows, jogos do FBNeo).** Aperte Clipe enquanto assiste e os últimos 30
   segundos viram um vídeo com o som do próprio jogo: corte, salve ou envie. Os replays também abrem dentro do

@@ -71,8 +71,7 @@ function buildCard(ch) {
     const c = document.createElement('div');
     c.className = 'cbnCard';
     c.innerHTML = `<div class="cbnCTop"><div class="cbnCImg"></div><div class="cbnCShade"></div>
-            ${ch.ranked ? `<span class="cbnCRanked" title="${E(T('Ranked channel'))}">${E(T('Ranked'))}</span>` : ''}
-            <div class="cbnCName" title="${E(ch.name)}">${E(shortName(ch.name))}</div></div>
+            </div>
         <div class="cbnCBody"><div class="cbnCLine"></div><div class="cbnCMine"></div><div class="cbnCFr"></div></div>`;
     // (Fightcade opens its menus on mousedown: keep ours to ourselves)
     c.addEventListener('mousedown', (e) => e.stopPropagation());
@@ -94,8 +93,7 @@ function updateCard(c, ch) {
         `<span class="lv${s.live ? '' : ' none'}" title="${E(T.plural(s.live, '{n} live match', '{n} live matches'))}"><i></i><b>${s.live}</b>${E(T('live'))}</span>`);
     const rec = s.w + s.l ? `<span class="rec"><b>${s.w}–${s.l}</b><em>${Math.round(s.w / (s.w + s.l) * 100)}%</em></span>` : `<span class="rec none">${E(T('No sets here yet'))}</span>`;
     fc.ui.setHtml(c.querySelector('.cbnCMine'),
-        `<span class="me" data-cb="stats" title="${E(T('Your sets in this channel'))}">${s.rank ? fc.ui.tag(s.rank, '', 20) : ''}${rec}</span>` +
-        `<span class="cbnCBtn" data-cb="rankings" title="${E(T('Rankings'))}">${fc.ui.ic('trophy')}</span>`);
+        `<span class="me" data-cb="stats" title="${E(T('Your sets in this channel'))}">${s.rank ? fc.ui.tag(s.rank, '', 20) : ''}${rec}</span>`);
     const fr = s.friends.slice(0, 6).map(n => `<img data-fr="${E(n)}" src="${E(fc.data.avatarUrl(n, (fc.app.user(n)[1] || {}).gravatar, 64))}" title="${E(T('{name} (friend) is here', { name: n }))}" alt="" onerror="this.style.visibility='hidden'">`).join('') +
         (s.friends.length > 6 ? `<span class="more">+${s.friends.length - 6}</span>` : '');
     const fb = c.querySelector('.cbnCFr');
@@ -118,7 +116,7 @@ function build(wrapper, ch) {
     b.className = 'cbnBanner';
     b.innerHTML = `<div class="cbnBg"></div><div class="cbnShade"></div>
         <div class="cbnArt"></div>
-        <div class="cbnText"><div class="cbnName" title="${E(ch.name)}">${E(shortName(ch.name))}${ch.ranked ? `<span class="cbnRanked" title="${E(T('Ranked channel'))}">${E(T('RANKED'))}</span>` : ''}</div><div class="cbnLine"></div></div>
+        <div class="cbnText"><div class="cbnName" title="${E(ch.name)}">${E(shortName(ch.name))}${ch.ranked ? `<span class="cbnRanked" title="${E(T('Ranked channel'))}">${E(T('Ranked'))}</span>` : ''}</div><div class="cbnLine"></div></div>
         <div class="cbnRight">
             <div class="cbnFriends"></div>
         </div>
@@ -258,7 +256,7 @@ const CSS = `
 .cbnRight { position: relative; flex: none; align-self: stretch; display: flex; align-items: flex-end; justify-content: flex-end;
     min-width: var(--cbn-act, 0px); margin-left: 14px; padding: 0 34px 12px 0; box-sizing: content-box; }
 .cbnFriends { position: relative; flex: none; display: flex; align-items: center; margin-right: 6px; height: 30px; }
-.cbnFriends .lbl { margin-right: 8px; font-size: var(--fc-fs-xs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: rgba(255,255,255,.6); }
+.cbnFriends .lbl { margin-right: 8px; font-size: var(--fc-fs-xs); font-weight: 700; color: rgba(255,255,255,.6); }
 .cbnFriends img { width: 28px; height: 28px; margin-left: -6px; border-radius: 50%; cursor: pointer; background: var(--fc-s1);
     box-shadow: 0 0 0 2px var(--fc-warning); transition: transform var(--fc-fast) ease; }
 .cbnFriends img:first-of-type { margin-left: 0; }
@@ -291,16 +289,15 @@ html.l4 .cbnBanner.slim .cbnName { font: 400 22px/1 var(--l4-display); letter-sp
 /* 4.0: the game card at the top of the member list */
 /* (its numbers and the group heads say how many are here: no "Looking to play" line under it) */
 html.l4 body .usersListWrapper .usersOnlineTitle { display: none !important; }
+html.l4.cbn-on.dc-layout body .usersListToolbar .usersListWrapper { padding-top: 2px !important; }
 .cbnCard { position: relative; flex: none; margin: 8px 8px 6px; overflow: hidden; border-radius: 6px; background: var(--dc-bg3, var(--fc-s2));
     box-shadow: inset 0 0 0 1px var(--dc-divider); font: var(--fc-fs-ui)/1.3 var(--fc-font); color: var(--dc-text, var(--fc-text)); }
-.cbnCTop { position: relative; height: 88px; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); background: var(--fc-s1); }
+/* (4.8: the name and Ranked are in the bar over the chat, rankings in its buttons: the card is the game's picture and the numbers) */
+.cbnCard:not(.art) .cbnCTop { display: none; }
+.cbnCTop { position: relative; height: 72px; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); background: var(--fc-s1); }
 .cbnCImg { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: center 30% / cover no-repeat; opacity: 0; transition: opacity .5s ease; }
 .cbnCard.art .cbnCImg { opacity: 1; }
-.cbnCShade { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, rgba(8,10,14,.05) 0%, rgba(8,10,14,.45) 45%, rgba(8,10,14,.92) 100%); }
-.cbnCName { position: absolute; left: 12px; right: 12px; bottom: 9px; font: 400 21px/1.02 var(--l4-display); letter-spacing: .02em; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.5);
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.cbnCRanked { position: absolute; top: 8px; right: 10px; padding: 0 8px; font: 700 12px/18px var(--fc-font); letter-spacing: .01em;
-    color: var(--dc-on-accent, #14100a); background: var(--fc-accent); transform: skewX(-10deg); }
+.cbnCShade { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, rgba(8,10,14,.05) 0%, rgba(8,10,14,.2) 60%, rgba(8,10,14,.6) 100%); }
 .cbnCBody { padding: 8px 12px 10px; }
 .cbnCLine { display: flex; align-items: center; color: var(--dc-muted); }
 .cbnCLine > span { display: inline-flex; align-items: center; margin-right: 14px; white-space: nowrap; }
@@ -317,14 +314,10 @@ html.l4 body .usersListWrapper .usersOnlineTitle { display: none !important; }
 .cbnCMine .rec b { font: 700 15px/1 var(--fc-font); letter-spacing: .01em; color: var(--dc-head); }
 .cbnCMine .rec em { margin-left: 6px; font-style: normal; color: var(--dc-muted); }
 .cbnCMine .rec.none { color: var(--dc-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cbnCBtn { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin-left: 6px; border-radius: 4px; cursor: pointer;
-    color: var(--dc-icon, var(--fc-muted)); background: var(--fc-tint-1); }
-.cbnCBtn:hover { background: var(--fc-tint-2); color: var(--dc-head); }
-.cbnCBtn .fc-ic { width: 15px; height: 15px; }
 .cbnCFr { display: flex; align-items: center; margin-top: 8px; }
 .cbnCFr:empty { display: none; }
 .cbnCFr .lbl { margin-right: 8px; font-size: var(--fc-fs-sm); color: var(--dc-muted); }
-.cbnCFr img { width: 22px; height: 22px; margin-right: 4px; border-radius: 5px; cursor: pointer; background: var(--fc-s1); }
+.cbnCFr img { width: 22px; height: 22px; margin-right: 4px; border-radius: 6px; cursor: pointer; background: var(--fc-s1); }
 .cbnCFr .more { font-size: var(--fc-fs-sm); color: var(--dc-muted); }
 `;
 
@@ -347,7 +340,7 @@ function start(f) {
         label: () => T(cfg.collapsed ? 'Full banner' : 'Slim banner'),
         fn: () => { cfg.collapsed = !cfg.collapsed; store.save(); applyFold(); fc.settings.refresh('channel-banner'); } }));
     fc.settings.block({
-        id: 'channel-banner', section: 'appearance', title: 'Channel banner', hint: '— game art, who’s online and your record at the top of each channel',
+        id: 'channel-banner', section: 'appearance', tab: 'layout', title: 'Channel banner', hint: '— game art, who’s online and your record at the top of each channel',
         store, order: 20,
         fields: [
             { key: 'enabled', type: 'switch', label: 'Show the banner', onChange: tick },

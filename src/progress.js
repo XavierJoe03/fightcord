@@ -206,23 +206,23 @@ function tabHtml(ctx) {
         else segs.push({ rank: p.rank, start: p.at, end });
     });
     const span = Math.max(1, Date.now() - t0);
-    const card = (title, body, wide) => `<div class="fc-card fcsCard${wide ? ' wide' : ''}"><h4>${title.replace(' <small>— ', ' <small>').replace(/<small>([\d.,\s]+)<\/small>/, '<small class="n">$1</small>')}</h4>${body}</div>`;
+    const card = (title, body, wide) => `<div class="fc-card fcsCard${wide ? ' wide' : ''}"><h4>${title.replace(/<small>([\d.,\s]+)<\/small>/, '<small class="n">$1</small>')}</h4>${body}</div>`;
     const T = (s, v) => E(fc.t(s, v));
     return `<div class="prgGames">${romsWith.map(r => fc.ui.chip(gameName(r), { on: r === tabRom, act: 'prg-rom:' + r })).join('')}
             ${cfg.track ? fc.ui.btn('Check now', { kind: 'ghost', size: 'sm', icon: 'refresh', act: 'prg-now', title: 'Ask Fightcade for your rank in this game now' }) : ''}</div>
         <div class="fcsTop">
-            <div class="fc-tile fcsBig"><div class="v">${fc.ui.tag(s.last.rank, '', 26)} ${s.last.elo != null ? (s.last.est ? '~' : '') + fc.fmt.num(s.last.elo) : ''}</div><div class="k">${T('now')}${s.last.elo != null ? ' · ELO' + (s.last.est ? ' ' + T('(estimated)') : '') : ''}</div></div>
-            <div class="fc-tile fcsBig"><div class="v">${fc.ui.tag(s.best.rank, '', 26)} ${s.peak ? (s.peak.est ? '~' : '') + fc.fmt.num(s.peak.elo) : ''}</div><div class="k">${T('best ever · {when}', { when: day((s.peak || s.best).at) })}</div></div>
-            <div class="fc-tile fcsBig${s.eloChange > 0 ? ' up' : s.eloChange < 0 ? ' down' : ''}"><div class="v">${s.eloChange == null ? '—' : (s.eloChange > 0 ? '+' : '') + s.eloChange}</div><div class="k">${T('ELO since {when}', { when: day(s.first.at) })}</div></div>
-            <div class="fc-tile fcsBig"><div class="v">${s.last.pos ? '#' + s.last.pos : '—'}</div><div class="k">${T('leaderboard')}${s.bestPos ? ' · ' + T('best #{n}', { n: s.bestPos.pos }) : ''}</div></div>
+            <div class="fc-tile fcsBig"><div class="v">${fc.ui.tag(s.last.rank, '', 26)} ${s.last.elo != null ? (s.last.est ? '~' : '') + fc.fmt.num(s.last.elo) : ''}</div><div class="k">${T('now')}${s.last.elo != null ? ', ELO' + (s.last.est ? ' ' + T('(estimated)') : '') : ''}</div></div>
+            <div class="fc-tile fcsBig"><div class="v">${fc.ui.tag(s.best.rank, '', 26)} ${s.peak ? (s.peak.est ? '~' : '') + fc.fmt.num(s.peak.elo) : ''}</div><div class="k">${T('best ever, {when}', { when: day((s.peak || s.best).at) })}</div></div>
+            <div class="fc-tile fcsBig${s.eloChange > 0 ? ' up' : s.eloChange < 0 ? ' down' : ''}"><div class="v">${s.eloChange == null ? '–' : (s.eloChange > 0 ? '+' : '') + s.eloChange}</div><div class="k">${T('ELO since {when}', { when: day(s.first.at) })}</div></div>
+            <div class="fc-tile fcsBig"><div class="v">${s.last.pos ? '#' + s.last.pos : '–'}</div><div class="k">${T('leaderboard')}${s.bestPos ? ', ' + T('best #{n}', { n: s.bestPos.pos }) : ''}</div></div>
             <div class="fc-tile fcsBig"><div class="v">${fc.fmt.num(s.matchesSince)}</div><div class="k">${T('matches since {when}', { when: day(s.first.at) })}</div></div>
         </div>
         <div class="fcsGrid">
-            ${card(T('ELO over time') + (s.last.est ? ' <small>— ' + T('estimated from rank and leaderboard spot') + '</small>' : ''),
-                elo.length > 1 ? chart(elo.map(p => [p.at, p.elo]), { yLabel: (v) => Math.round(v), xLabels: xl(elo) }) : '<div class="fc-muted">' + T('One point so far — the line starts tomorrow.') + '</div>', true)}
-            ${card(T('Rank'), `<div class="prgRanks">${segs.map(g => `<i style="width:${((g.end - g.start) / span * 100).toFixed(2)}%;background:${fc.data.rankColor(g.rank)}" title="${L(g.rank)} · ${day(g.start)} – ${day(g.end)}">${(g.end - g.start) / span > 0.06 ? L(g.rank) : ''}</i>`).join('')}</div>` +
+            ${card(T('ELO over time') + (s.last.est ? ' <small>' + T('estimated from rank and leaderboard spot') + '</small>' : ''),
+                elo.length > 1 ? chart(elo.map(p => [p.at, p.elo]), { yLabel: (v) => Math.round(v), xLabels: xl(elo) }) : '<div class="fc-muted">' + T('One point so far. The line starts tomorrow.') + '</div>', true)}
+            ${card(T('Rank'), `<div class="prgRanks">${segs.map(g => `<i style="width:${((g.end - g.start) / span * 100).toFixed(2)}%;background:${fc.data.rankColor(g.rank)}" title="${L(g.rank)}, ${day(g.start)} – ${day(g.end)}">${(g.end - g.start) / span > 0.06 ? L(g.rank) : ''}</i>`).join('')}</div>` +
                 `<div class="prgAxis"><span>${day(t0)}</span><span>${T('today')}</span></div>`, true)}
-            ${posPts.length > 1 ? card(T('Leaderboard spot') + ' <small>— ' + T('higher is better') + '</small>', chart(posPts.map(p => [p.at, -p.pos]), { yLabel: (v) => '#' + Math.round(-v), xLabels: xl(posPts) }), true) : ''}
+            ${posPts.length > 1 ? card(T('Leaderboard spot') + ' <small>' + T('higher is better') + '</small>', chart(posPts.map(p => [p.at, -p.pos]), { yLabel: (v) => '#' + Math.round(-v), xLabels: xl(posPts) }), true) : ''}
         </div>`;
 }
 

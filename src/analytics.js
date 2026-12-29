@@ -99,7 +99,7 @@ function insights(a, sets) {
     // tilt
     const t = a.tilt.after2;
     if (t.n >= MIN_N && t.rate < overall - 0.08)
-        out.push({ kind: 'tilt', score: overall - t.rate, text: T('After two losses in a row you win {rate} (usually {usual}) — a short break may help.', { rate: pct(t.rate), usual: pct(overall) }) });
+        out.push({ kind: 'tilt', score: overall - t.rate, text: T('After two losses in a row you win {rate} (usually {usual}). A short break may help.', { rate: pct(t.rate), usual: pct(overall) }) });
     else if (t.n >= MIN_N && t.rate >= overall)
         out.push({ kind: 'tilt', score: 0.05, text: T('You bounce back well: {rate} after two losses in a row.', { rate: pct(t.rate) }) });
     // warm-up
@@ -107,7 +107,7 @@ function insights(a, sets) {
     [a.byPos.early, a.byPos.late].forEach(r => { later.w += r.w; later.l += r.l; later.n += r.n; });
     later.rate = later.n ? later.w / later.n : null;
     if (f.n >= MIN_N && later.n >= MIN_N && later.rate - f.rate >= 0.1)
-        out.push({ kind: 'warmup', score: later.rate - f.rate, text: T('Your first set of a session: {first}, later ones: {later} — warm up in training mode first?', { first: pct(f.rate), later: pct(later.rate) }) });
+        out.push({ kind: 'warmup', score: later.rate - f.rate, text: T('Your first set of a session: {first}, later ones: {later}. Warm up in training mode first?', { first: pct(f.rate), later: pct(later.rate) }) });
     // time of day (3-hour blocks)
     const blocks = [];
     for (let b = 0; b < 8; b++) {
@@ -136,7 +136,7 @@ function insights(a, sets) {
     // ping
     const lowP = a.byPing['<60'], highP = a.byPing['150+'];
     if (lowP.n >= MIN_N && highP.n >= MIN_N && lowP.rate - highP.rate >= 0.12)
-        out.push({ kind: 'ping', score: lowP.rate - highP.rate, text: T('Lag costs you: {low} under 60 ms, {high} over 150 ms — the ping filter can warn you.', { low: pct(lowP.rate), high: pct(highP.rate) }) });
+        out.push({ kind: 'ping', score: lowP.rate - highP.rate, text: T('Lag costs you: {low} under 60 ms, {high} over 150 ms. The ping filter can warn you.', { low: pct(lowP.rate), high: pct(highP.rate) }) });
     // stepping up
     const up = rec();
     [1, 2, 3].forEach(g => { const r = a.byGap[g]; up.w += r.w; up.l += r.l; up.n += r.n; });
@@ -161,7 +161,7 @@ function bars(entries, opts) {
     return fc.ui.chart.bars(list.map(([label, r]) => ({
         label: T(label), value: Math.round(r.rate * 100), text: Math.round(r.rate * 100) + '%', sub: T.plural(r.n, '{n} set', '{n} sets', { n: fc.fmt.num(r.n) }),
         color: o.color ? o.color(label, r) : (r.n < MIN_N ? 'var(--fc-faint)' : rateColor(r.rate)),
-        title: T(label) + ': ' + r.w + '–' + r.l + ' (' + T.plural(r.n, '{n} set', '{n} sets') + ')' + (r.n < MIN_N ? ' — ' + T('too few to trust yet') : '')
+        title: T(label) + ': ' + r.w + '–' + r.l + ' (' + T.plural(r.n, '{n} set', '{n} sets') + ')' + (r.n < MIN_N ? ', ' + T('too few to trust yet') : '')
     })), { w: o.w || 440, h: 176, max: 100, mid: 50 });
 }
 
@@ -169,7 +169,7 @@ function heatHtml(a) {
     let max = 1;
     a.heat.forEach(row => row.forEach(r => { max = Math.max(max, r.n); }));
     const cell = (r, d, h) => `<i style="background:${r.n ? rateColor(r.rate) : 'transparent'};opacity:${r.n ? (0.35 + 0.65 * r.n / max).toFixed(2) : 1}" ` +
-        `title="${E(T(DAYS[d]))} ${String(h).padStart(2, '0')}:00 — ${r.n ? r.w + '–' + r.l + ' (' + pct(r.rate) + ')' : E(T('no sets'))}"></i>`;
+        `title="${E(T(DAYS[d]))} ${String(h).padStart(2, '0')}:00, ${r.n ? r.w + '–' + r.l + ' (' + pct(r.rate) + ')' : E(T('no sets'))}"></i>`;
     return `<div class="anHeat">${a.heat.map((row, d) => `<div class="row"><b>${E(T(DAYS[d]))}</b>${row.map((r, h) => cell(r, d, h)).join('')}</div>`).join('')}` +
         `<div class="row hours"><b></b>${[0, 3, 6, 9, 12, 15, 18, 21].map(h => `<span>${String(h).padStart(2, '0')}</span>`).join('')}</div></div>`;
 }
@@ -186,7 +186,7 @@ function matchupCard(sets, card) {
     const rows = Object.keys(by).map(k => Object.assign(by[k], { r: fc.data.recordOf(by[k].sets) })).sort((x, y) => y.sets.length - x.sets.length).slice(0, 10);
     if (!rows.length) return '';
     const mg = fc.modules.get('matchup-guide');
-    return card(E(T('Matchups')) + ' <small>— ' + E(T('click one for your notes')) + '</small>', rows.map(m => {
+    return card(E(T('Matchups')) + ' <small>' + E(T('click one for your notes')) + '</small>', rows.map(m => {
         const note = nt && nt.matchup ? nt.matchup(m.rom, m.char) : null;
         const rate = m.r.w + m.r.l ? m.r.w / (m.r.w + m.r.l) : null;
         // 3.5: the character's icon, and the guide's first tip until you write your own note
@@ -208,29 +208,29 @@ function charCards(a, card) {
 function tabHtml(ctx) {
     const a = analyze(ctx.sets);
     if (a.total.n < MIN_N) return fc.ui.empty({ icon: 'trend', title: 'Not enough sets yet',
-        sub: T(ctx.game || ctx.period !== 'all' ? 'Analytics needs at least {n} sets with a known result in these filters. Keep playing — or import your history.' : 'Analytics needs at least {n} sets with a known result. Keep playing — or import your history.', { n: MIN_N }) });
-    const card = (title, body, wide) => `<div class="fc-card fcsCard${wide ? ' wide' : ''}"><h4>${title.replace(' <small>— ', ' <small>').replace(/<small>([\d.,\s]+)<\/small>/, '<small class="n">$1</small>')}</h4>${body}</div>`;
+        sub: T(ctx.game || ctx.period !== 'all' ? 'Analytics needs at least {n} sets with a known result in these filters. Keep playing, or import your history.' : 'Analytics needs at least {n} sets with a known result. Keep playing, or import your history.', { n: MIN_N }) });
+    const card = (title, body, wide) => `<div class="fc-card fcsCard${wide ? ' wide' : ''}"><h4>${title.replace(/<small>([\d.,\s]+)<\/small>/, '<small class="n">$1</small>')}</h4>${body}</div>`;
     const t = a.tilt.after2;
     const bestHour = a.byHour.map((r, h) => ({ h, r })).filter(x => x.r.n >= MIN_N).sort((x, y) => y.r.rate - x.r.rate)[0];
     const missing = a.total.n - a.withRanks;
     return `<div class="fcsTop">
             ${fc.ui.tile(String(a.total.n), 'sets analysed', { sub: missing ? T('{n} without ranks (older / imported)', { n: missing }) : '' })}
             ${fc.ui.tile(pct(a.total.rate), 'win rate')}
-            ${fc.ui.tile(t.n ? pct(t.rate) : '—', 'after 2 losses in a row', { trend: t.n >= MIN_N ? (t.rate < a.total.rate - 0.08 ? 'down' : 'up') : '' })}
-            ${fc.ui.tile(bestHour ? String(bestHour.h).padStart(2, '0') + ':00' : '—', 'your best hour', { sub: bestHour ? T('{rate} over {n} sets', { rate: pct(bestHour.r.rate), n: bestHour.r.n }) : T('needs more sets') })}
+            ${fc.ui.tile(t.n ? pct(t.rate) : '–', 'after 2 losses in a row', { trend: t.n >= MIN_N ? (t.rate < a.total.rate - 0.08 ? 'down' : 'up') : '' })}
+            ${fc.ui.tile(bestHour ? String(bestHour.h).padStart(2, '0') + ':00' : '–', 'your best hour', { sub: bestHour ? T('{rate} over {n} sets', { rate: pct(bestHour.r.rate), n: bestHour.r.n }) : T('needs more sets') })}
         </div>
         <div class="fcsGrid">
             ${card(E(T('What stands out')), a.insights.length ? a.insights.map(i => `<div class="anIns ${i.kind}">${fc.ui.icon({ tilt: 'flame', warmup: 'clock', time: 'clock', combo: 'target', ping: 'bolt', gap: 'trend', ft: 'sword' }[i.kind] || 'info')}<span>${E(i.text)}</span></div>`).join('')
-                : '<div class="fc-muted">' + E(T('Nothing stands out yet — your results look even across the board.')) + '</div>', true)}
+                : '<div class="fc-muted">' + E(T('Nothing stands out yet: your results look even across the board.')) + '</div>', true)}
             ${card(E(T('By opponent rank')), bars(RANKS.concat('?').map(r => [r, a.byOppRank[r]]), { color: (l, r) => r.n < MIN_N ? 'var(--fc-faint)' : (l === '?' ? '#80848e' : fc.data.rankColor(l)) }))}
-            ${card(E(T('By rank gap')) + ' <small>— ' + E(T('them minus you')) + '</small>', bars([-3, -2, -1, 0, 1, 2, 3].map(g => [(g > 0 ? '+' : '') + g, a.byGap[g]])))}
+            ${card(E(T('By rank gap')) + ' <small>' + E(T('them minus you')) + '</small>', bars([-3, -2, -1, 0, 1, 2, 3].map(g => [(g > 0 ? '+' : '') + g, a.byGap[g]])))}
             ${card(E(T('By ping')), bars(PING.map(p => [p[0], a.byPing[p[0]]])))}
             ${card(E(T('By set length')), bars(Object.keys(a.byFt).sort((x, y) => parseInt(x.replace(/\D/g, ''), 10) - parseInt(y.replace(/\D/g, ''), 10)).map(k => [k, a.byFt[k]])))}
             ${card(E(T('Where in the session')), bars([[N_('1st set'), a.byPos.first], [N_('2nd–5th'), a.byPos.early], [N_('6th+'), a.byPos.late]]))}
             ${card(E(T('By game')), bars(Object.keys(a.byGame).sort((x, y) => a.byGame[y].n - a.byGame[x].n).slice(0, 6).map(k => [k.length > 14 ? k.slice(0, 13) + '…' : k, a.byGame[k]])))}
             ${charCards(a, card)}
             ${matchupCard(ctx.sets, card)}
-            ${card(E(T('When you win')) + ' <small>— ' + E(T('weekday × hour, greener = better, brighter = more sets')) + '</small>', heatHtml(a), true)}
+            ${card(E(T('When you win')) + ' <small>' + E(T('weekday × hour, greener = better, brighter = more sets')) + '</small>', heatHtml(a), true)}
         </div>`;
 }
 

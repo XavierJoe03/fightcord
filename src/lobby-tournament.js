@@ -372,7 +372,7 @@ function tick(L, H, at) {
 
 const CSS = `
 .tnPane h4 { margin: 20px 0 8px; color: var(--fc-muted); font: 600 var(--fc-fs-ui)/1.3 var(--fc-font); }
-.tnBox { margin: 0 0 12px; padding: 14px 16px; border: 1px solid var(--fc-divider); border-radius: 10px; background: var(--fc-s2); }
+.tnBox { margin: 0 0 12px; padding: 14px 16px; border: 1px solid var(--fc-divider); border-radius: 8px; background: var(--fc-s2); }
 .tnHd { display: flex; align-items: center; min-width: 0; }
 .tnHd > * + * { margin-left: 8px; }
 .tnHd > .fc-ic { flex: none; width: 20px; height: 20px; color: #f0b232; }
@@ -418,7 +418,7 @@ const CSS = `
 .tnM .go { padding: 4px 10px 6px; }
 .tnM.can { padding-right: 28px; }
 .tnM .ed { position: absolute; right: 2px; top: 50%; margin: -12px 0 0; border-radius: var(--fc-r1); }
-.tnCard { display: flex; align-items: center; margin: 0 0 12px; padding: 12px 16px; border: 1px solid var(--fc-divider); border-radius: 10px; background: var(--fc-s2); }
+.tnCard { display: flex; align-items: center; margin: 0 0 12px; padding: 12px 16px; border: 1px solid var(--fc-divider); border-radius: 8px; background: var(--fc-s2); }
 .tnCard > .fc-ic { flex: none; width: 22px; height: 22px; margin-right: 12px; color: var(--fc-accent); }
 .tnCard .fc-btn { margin-left: 8px; }
 `;

@@ -399,7 +399,7 @@ function tileHtml(it) {
 function renderTray() {
     if (!tray) return;
     tray.el.innerHTML = tray.items.map(it => `<div class="fcupTile${it.spoiler ? ' spoiler' : ''}${it.err ? ' err' : ''}" data-id="${it.id}">${tileHtml(it)}</div>`).join('') +
-        `<div class="fcupTrayNote">${E(T('Enter sends · public to anyone with the link'))}</div>`;
+        `<div class="fcupTrayNote">${E(T('Enter sends. Public to anyone with the link'))}</div>`;
     tray.items.forEach(it => { it.el = tray.el.querySelector('[data-id="' + it.id + '"]'); });
     placeTray();
 }
@@ -472,7 +472,7 @@ function onTrayClick(e) {
 // the pencil: the file's name and the spoiler mark, Discord's "Modify attachment"
 function editTile(it, anchor) {
     const box = document.createElement('div');
-    box.innerHTML = fc.ui.popHead({ icon: 'edit', title: T('Change the file'), sub: E(fmtSize(it.file.size) + ' · ' + (TYPES[it.type] || '').toUpperCase()) }) +
+    box.innerHTML = fc.ui.popHead({ icon: 'edit', title: T('Change the file'), sub: E(fmtSize(it.file.size) + ', ' + (TYPES[it.type] || '').toUpperCase()) }) +
         `<div class="fc-pb"><input class="fc-input fcupName" maxlength="60" value="${E(it.name)}">` +
         `<label class="fcupSp"><input type="checkbox"${it.spoiler ? ' checked' : ''}> ${E(T('Mark as spoiler'))}</label></div>` +
         fc.ui.popFoot('', fc.ui.btn('Cancel', { kind: 'ghost', size: 'sm', act: 'tr-cancel' }) + fc.ui.btn('Save', { size: 'sm', act: 'tr-save' }));
@@ -603,7 +603,7 @@ function showDrop(area) {
     if (!dropEl) {
         dropEl = document.createElement('div');
         dropEl.id = 'fcupDrop';
-        dropEl.innerHTML = `<div>${fc.ui.icon('share')}<b>${E(T('Drop to send to the chat'))}</b><span>${E(T('Pictures, GIFs, clips and audio · Fightcord players see them'))}</span></div>`;
+        dropEl.innerHTML = `<div>${fc.ui.icon('share')}<b>${E(T('Drop to send to the chat'))}</b><span>${E(T('Pictures, GIFs, clips and audio. Fightcord players see them'))}</span></div>`;
         document.body.appendChild(dropEl);
     }
     const r = area.getBoundingClientRect();
@@ -923,7 +923,7 @@ const CSS = `
 .fcupGifBtn:hover { background: var(--fc-head); opacity: 1; }
 .fcupSearch { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
 .fcupList { height: 380px; overflow-y: auto; }
-.fcupSec { margin: 4px 0 6px; font: 700 var(--fc-fs-sm)/1 var(--fc-font); letter-spacing: .02em; text-transform: uppercase; color: var(--fc-muted); }
+.fcupSec { margin: 4px 0 6px; font: 700 var(--fc-fs-sm)/1 var(--fc-font); color: var(--fc-muted); }
 .fcupGrid { column-count: 2; column-gap: 8px; }
 .fcupMsg { padding: 24px 8px; text-align: center; font-size: var(--fc-fs-ui); color: var(--fc-muted); }
 .fcupMsg.bad { color: var(--fc-danger); }

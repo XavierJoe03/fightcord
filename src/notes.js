@@ -124,7 +124,7 @@ function rqWhy(rq) {
     const bits = [];
     if (rq.total && rq.n) bits.push(rq.behind ? T('left {n} of {total} recent ranked sets unfinished ({behind} while behind)', rq) : T('left {n} of {total} recent ranked sets unfinished', rq));
     if (rq.you) bits.push(T.plural(rq.you, 'left {n} ranked set with you while behind', 'left {n} ranked sets with you while behind'));
-    return bits.join(' · ');
+    return bits.join(', ');
 }
 
 /* ------------------------------------------------------------------ matchups */
@@ -179,7 +179,7 @@ function editMatchup(rom, ch, rect, as) {
     // 3.16: the same in a window of its own (matchup-window.js), to keep open during matches
     const mw = fc.modules.get('matchup-window');
     const trialHtml = trial ? `<div class="ntTrial">${fc.ui.ic('target')}<div class="tx"><b>${E(T(trial.title))}</b><span>${E(tres && tres.best
-        ? T('Best {best} in a row of {goal}', { best: tres.best, goal: trial.goal }) + (tres.passed ? ' · ' + T('cleared') : '')
+        ? T('Best {best} in a row of {goal}', { best: tres.best, goal: trial.goal }) + (tres.passed ? ', ' + T('cleared') : '')
         : T('Offline, in training mode: the dummy plays {char}', { char: trial.opp }))}</span></div>` +
         fc.ui.btn('Practice', { size: 'sm', icon: 'play', act: 'practice', title: T(trial.hint) }) + '</div>' : '';
     box.innerHTML = fc.ui.popHead({ icon: 'note', title: T('Matchup notes vs {char}', { char: ch }), sub: r.w || r.l ? E(T('Your record: {wl}', { wl: fc.fmt.wl(r) })) : '' }) +
@@ -222,7 +222,7 @@ function onCharacter(ev) {
     const r = matchupRecord(ev.rom, ev.char), note = matchup(ev.rom, ev.char);
     if (!note && r.n < 3) return;
     if (!cfg.matchupToast) return;                  // 2.13: off by default (the VS screen shows "last time")
-    fc.ui.toast(T('vs {char}', { char: ev.char }) + (r.w || r.l ? ' · ' + fc.fmt.wl(r) : ''), {
+    fc.ui.toast(T('vs {char}', { char: ev.char }) + (r.w || r.l ? ', ' + fc.fmt.wl(r) : ''), {
         icon: 'sword', ms: 12000,
         sub: note ? '“' + note.text + '”' : T('No matchup note yet'),
         actions: [{ label: note ? T('Edit note') : T('Add a note'), kind: 'sec', fn: () => editMatchup(ev.rom, ev.char) }]
@@ -358,7 +358,7 @@ function dots(name) {
     const tags = p.tags.slice().sort((a, b) => (b.id === RQ) - (a.id === RQ));
     const ds = tags.slice(0, 2).map(t => `<i style="background:${E(t.color)}"></i>`).join('') || '<i class="n"></i>';
     const why = p.tags.some(t => t.id === RQ) ? rqWhy(p.rq) : '';
-    return `<span class="ntDots" title="${E(tags.map(t => t.label).concat(why ? [why] : [], p.note ? ['“' + p.note + '”'] : []).join(' · '))}">${ds}</span>`;
+    return `<span class="ntDots" title="${E(tags.map(t => t.label).concat(why ? [why] : [], p.note ? ['“' + p.note + '”'] : []).join(', '))}">${ds}</span>`;
 }
 
 /* -------------------------------------------------------------------- editor */
@@ -377,7 +377,7 @@ function edit(name, rect) {
         if (!roster.length) return '';
         const m = mains(name, rom), mine = m && !m.auto ? m.chars : [], sug = m && m.auto ? m.chars : [];
         const g = guide(), game = g && g.gameOf ? g.gameOf(rom) : null;
-        return `<span class="ntMine">${E(T('Their mains'))}${game ? ' · ' + E(game.name) : ''}</span><div class="ntPick">${roster.map(c =>
+        return `<span class="ntMine">${E(T('Their mains'))}${game ? ', ' + E(game.name) : ''}</span><div class="ntPick">${roster.map(c =>
             `<button type="button" data-main="${E(c)}" class="${mine.includes(c) ? 'on' : sug.includes(c) ? 'sug' : ''}" title="${E(c)}">${faceOf(rom, c, 30)}</button>`).join('')}</div>`;
     };
     const draw = () => {
@@ -427,7 +427,7 @@ function edit(name, rect) {
 // the tag list: colour + name per tag, + Add
 function renderTags(el) {
     const n = Object.keys(cfg.people).length;
-    el.innerHTML = `<div class="fc-set-title">${E(T('Player notes & tags'))} <small>${E(T.plural(n, '{n} player noted', '{n} players noted'))} · ${E(T('only on your PC'))} · /note name</small></div>
+    el.innerHTML = `<div class="fc-set-title">${E(T('Player notes & tags'))} <small>${E(T.plural(n, '{n} player noted', '{n} players noted'))}, ${E(T('only on your PC'))}, /note name</small></div>
         <div class="ntTagList">${cfg.tags.map((t, i) => `<div class="fc-field ntTagRow" data-i="${i}">
             <input type="color" class="fc-input fc-color" value="${E(t.color)}" data-f="color">
             <input type="text" class="fc-input" value="${E(t.label)}" data-f="label" maxlength="24">
@@ -462,15 +462,15 @@ function wireTags(el) {
 
 const CSS = `
 .ntChips { display: flex; flex-wrap: wrap; margin: 2px -2px; }
-.ntChip { display: inline-flex; align-items: center; height: 20px; margin: 2px; padding: 0 8px 0 6px; border-radius: 10px;
+.ntChip { display: inline-flex; align-items: center; height: 20px; margin: 2px; padding: 0 8px 0 6px; border-radius: var(--fc-pill);
     font: 600 var(--fc-fs-sm)/1 var(--fc-font); color: var(--fc-text); background: var(--fc-tint-3);
     box-shadow: inset 0 0 0 1px var(--fc-tint-2); white-space: nowrap; }
-.ntMain { display: inline-flex; align-items: center; height: 22px; margin: 1px 2px; padding: 0 8px 0 2px; border-radius: 11px;
+.ntMain { display: inline-flex; align-items: center; height: 22px; margin: 1px 2px; padding: 0 8px 0 2px; border-radius: var(--fc-pill);
     font: 600 var(--fc-fs-sm)/1 var(--fc-font); color: var(--fc-text); background: var(--fc-tint-3); box-shadow: inset 0 0 0 1px var(--fc-tint-2); white-space: nowrap; }
 .ntMain .fc-mu-face { margin-right: 5px; border-radius: 50%; }
 .ntMain.auto { background: transparent; color: var(--fc-muted); box-shadow: inset 0 0 0 1px var(--fc-tint-3); }
 #ntEdit .ntPick { display: grid; grid-template-columns: repeat(auto-fill, 32px); grid-gap: 4px; margin: 0 0 10px; }
-#ntEdit .ntPick button { display: block; width: 32px; height: 32px; padding: 1px; border: 0; border-radius: 9px; background: none; cursor: pointer; opacity: .55;
+#ntEdit .ntPick button { display: block; width: 32px; height: 32px; padding: 1px; border: 0; border-radius: 8px; background: none; cursor: pointer; opacity: .55;
     transition: opacity var(--fc-fast), box-shadow var(--fc-fast); }
 #ntEdit .ntPick button:hover, html.fc-keys #ntEdit .ntPick button:focus { opacity: .9; }
 #ntEdit .ntPick button.sug { opacity: .85; box-shadow: inset 0 0 0 1.5px var(--fc-tint-4); }
@@ -487,7 +487,7 @@ const CSS = `
 #ntEdit .ntChip.pick.on { opacity: 1; box-shadow: inset 0 0 0 1.5px var(--c); }
 #ntEdit textarea { width: 100%; height: 80px; padding: 8px 10px; resize: none; line-height: 1.4; }
 #ntEdit .ntGuide { max-height: 46vh; overflow-y: auto; margin: 0 -4px 10px; padding: 10px 12px; border-radius: var(--fc-r3); background: var(--fc-s1, rgba(0,0,0,.2)); }
-#ntEdit .ntMine { display: block; margin-bottom: 4px; color: var(--fc-muted); font-size: var(--fc-fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
+#ntEdit .ntMine { display: block; margin-bottom: 4px; color: var(--fc-muted); font-size: var(--fc-fs-xs); font-weight: 700; }
 #ntEdit .ntGuide + .ntMine + textarea, #ntEdit .ntTrial + .ntMine + textarea { height: 64px; }
 /* 3.16: the matchup's trial */
 #ntEdit .ntTrial { display: flex; align-items: center; margin: 0 -4px 10px; padding: 8px 10px; border-radius: var(--fc-r3);

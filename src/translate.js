@@ -306,7 +306,7 @@ function onCmd(arg) {
         say(T('Translating chat into {language}', { language: langName(code) }));
         return;
     }
-    say(T(config.enabled ? 'Chat translator on' : 'Chat translator off') + ' → ' + langName(target()), T('/tr on|off · /tr <language code>, e.g. /tr es, /tr pt, /tr ja'));
+    say(T(config.enabled ? 'Chat translator on' : 'Chat translator off') + ' → ' + langName(target()), T('/tr on|off, /tr <language code>, e.g. /tr es, /tr pt, /tr ja'));
 }
 
 // On demand (chat-extras' hover toolbar): skip the auto-filter, translate this line now.

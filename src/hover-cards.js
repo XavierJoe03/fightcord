@@ -69,7 +69,7 @@ function cardHtml(name, chanHint) {
     // 2.13: the shared card head; one line under it (in a match, else your record vs them)
     const marks = (isFr ? '<span class="hcStar" title="' + E(T('Friend')) + '">' + fc.ui.ic('star', 'fill') + '</span>' : '') + (pr && pr.mark ? pr.mark(name) : '');
     const meta = fc.ui.flag(cc) + (rank ? fc.ui.tag(rank) : '') +
-        '<span>' + [E((u && u.country && (u.country.full_name || String(u.country.iso_code || '').toUpperCase())) || ''), conn ? fc.fmt.connHtml(fc.app.userInfo(name)) : ''].filter(Boolean).join(' · ') + '</span>';
+        '<span>' + [E((u && u.country && (u.country.full_name || String(u.country.iso_code || '').toUpperCase())) || ''), conn ? fc.fmt.connHtml(fc.app.userInfo(name)) : ''].filter(Boolean).join(', ') + '</span>';
     // 4.0: ELO and your record as two stat boxes (the plate on the card has the rank)
     const l3 = mod('layout3'), four = !!(l3 && l3.is4 && l3.is4());
     const rankNum = (u && u.channelRank && u.channelRank[chan]) || 0;
@@ -243,11 +243,13 @@ const CSS = `
 #hcCard .fc-ch-meta > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
 #hcCard .hcPlay { position: relative; margin-top: 10px; padding: 8px 10px; border-radius: var(--fc-r2); background: rgba(242,63,67,.1);
     box-shadow: inset 3px 0 0 var(--fc-danger); }
-#hcCard .hcPlay .t { font-size: var(--fc-fs-sm); font-weight: 700; color: var(--fc-danger); text-transform: uppercase; letter-spacing: .03em; }
+#hcCard .hcPlay .t { font-size: var(--fc-fs-sm); font-weight: 700; color: var(--fc-danger); }
 #hcCard .hcPlay .t b { color: var(--fc-head); text-transform: none; letter-spacing: 0; }
 #hcCard .hcPlay .g { margin-top: 2px; font-size: var(--fc-fs-ui); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-right: 70px; }
 #hcCard .hcWatch { position: absolute; right: 8px; top: 50%; margin-top: -13px; height: 26px; padding: 0 10px; border-radius: var(--fc-r1);
-    display: flex; align-items: center; font-size: var(--fc-fs-sm); font-weight: 700; color: #fff; background: var(--fc-danger); cursor: pointer; }
+    display: flex; align-items: center; font-size: var(--fc-fs-sm); font-weight: 700; color: var(--fc-head); background: var(--fc-btn); cursor: pointer; }
+#hcCard .hcWatch:hover { background: var(--fc-btn-h); }
+#hcCard .hcWatch > .fc-ic { color: var(--fc-danger); }
 #hcCard .hcVs { display: flex; align-items: baseline; margin-top: 10px; padding: 8px 10px; border-radius: var(--fc-r2); background: var(--fc-s2); }
 #hcCard .hcVs span { flex: 1; font-size: var(--fc-fs-sm); color: var(--fc-muted); }
 #hcCard .hcVs b { font-size: var(--fc-fs-lg); font-weight: 800; color: var(--fc-head); }

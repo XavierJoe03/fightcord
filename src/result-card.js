@@ -123,7 +123,7 @@ function cardHtml(r, set, row) {
     const outcome = r.outcome || (set && set.result) || (mine != null && theirs != null && (mine || theirs) ? (mine > theirs ? 'won' : mine < theirs ? 'lost' : 'draw') : '');
     const opp = outcome === 'won' ? 'lost' : outcome === 'lost' ? 'won' : outcome;
     const ft = r.ft || (set && set.ft) || 0;
-    const pill = r.ranked ? T('Ranked') + ' · FT' + ft : ft ? T('Casual') + ' · FT' + ft : T('Casual');
+    const pill = r.ranked ? T('Ranked') + ' FT' + ft : ft ? T('Casual') + ' FT' + ft : T('Casual');
     const score = mine != null && theirs != null
         ? `<div class="fcrcScore"><b class="${mine > theirs ? 'hi' : ''}">${mine}</b><i>–</i><b class="${theirs > mine ? 'hi' : ''}">${theirs}</b></div>`
         : `<div class="fcrcScore vs">${E(T('vs'))}</div>`;
@@ -253,7 +253,7 @@ html .chatContent .messageWrapper.endgame.fcrc-on { padding: 4px 16px 4px 72px !
 .fcrcSide { flex: 1; min-width: 0; display: flex; align-items: center; }
 .fcrcSide.r { flex-direction: row-reverse; text-align: right; }
 .fcrcPics { position: relative; flex: none; }
-.fcrcFace { position: relative; width: 62px; height: 82px; overflow: hidden; border-radius: 10px; background: var(--fc-tint-2); box-shadow: 0 0 0 1px var(--fc-tint-4); }
+.fcrcFace { position: relative; width: 62px; height: 82px; overflow: hidden; border-radius: 8px; background: var(--fc-tint-2); box-shadow: 0 0 0 1px var(--fc-tint-4); }
 .fcrcFace img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
 .fcrcFace span { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 3px 3px; background: linear-gradient(180deg, transparent, rgba(0,0,0,.85));
     font: 700 var(--fc-fs-2xs)/12px var(--fc-font); text-align: center; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

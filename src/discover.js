@@ -281,7 +281,7 @@ html.fcd-browse #fcdNav { display: flex; }
 #fcdNav .fcdNavList::-webkit-scrollbar { width: 4px; }
 #fcdNav .fcdNavList::-webkit-scrollbar-thumb { background: var(--dc-bg3, #1e1f22); border-radius: 2px; }
 #fcdNav .fcdNavSec {
-    padding: 18px 8px 6px; font-size: var(--fc-fs-sm); font-weight: 700; letter-spacing: .02em; text-transform: uppercase;
+    padding: 18px 8px 6px; font-size: var(--fc-fs-ui); font-weight: 700; letter-spacing: 0; text-transform: none;
     color: var(--dc-muted, #949ba4);
 }
 #fcdNav .fcdNavItem {
@@ -368,7 +368,7 @@ html.fcd-on .fcdHeroArt.on { opacity: 1; }
     position: relative; z-index: 3; flex: none; width: 48%; min-width: 360px; padding: 28px 0 26px 32px;
     display: flex; flex-direction: column; justify-content: center;
 }
-.fcdSpotKicker { font-size: var(--fc-fs-sm); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--dc-yellow, #f0b232); }
+.fcdSpotKicker { font-size: var(--fc-fs-md); font-weight: 700; color: var(--dc-yellow, #f0b232); }
 .fcdSpotTitle {
     margin-top: 8px; font-family: var(--dc-font, sans-serif); font-size: 36px; font-weight: 800; line-height: 42px; color: #fff;
     text-shadow: 0 2px 14px var(--fc-scrim-4); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
@@ -755,6 +755,7 @@ html.fcd-on #fcdYours .fcdYoursGrid {
 }
 .fcdTileSub { margin-top: 4px; font-size: var(--fc-fs-sm); color: var(--dc-muted, #949ba4); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .fcdTileSub .fcdOn { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: var(--dc-green, #23a55a); }
+.fcdTileSub .fcdRec { margin-left: 10px; font-weight: 600; }
 #fcdYours.flash .fcdRowHead h3 { color: var(--dc-blurple, #5865f2); transition: color var(--fc-slow) ease; }
 
 /* ============================ results view ============================== */
@@ -880,7 +881,7 @@ const CSS2 = `
 #fcdGame .fcdGBtns .fcdBtn.go:hover { background: #1a6334; }
 #fcdGame section { margin-top: 22px; }
 #fcdGame section h4 {
-    margin: 0 0 8px; font-size: var(--fc-fs-sm); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--dc-muted, #949ba4);
+    margin: 0 0 8px; font-size: var(--fc-fs-chat); font-weight: 700; line-height: 20px; color: var(--dc-head, #f2f3f5);
 }
 #fcdGame .fcdGRow {
     display: flex; align-items: center; min-height: 36px; padding: 6px 8px; margin: 0 -8px; border-radius: 6px; font-size: var(--fc-fs-md);
@@ -894,6 +895,7 @@ const CSS2 = `
 #fcdGame .fcdGWho { flex: 1; min-width: 0; display: flex; align-items: center; overflow: hidden; white-space: nowrap; }
 #fcdGame .fcdGWho b { font-weight: 600; color: var(--dc-head, #f2f3f5); overflow: hidden; text-overflow: ellipsis; }
 #fcdGame .fcdGRight { flex: none; margin-left: 8px; font-size: var(--fc-fs-sm); color: var(--dc-muted, #949ba4); display: flex; align-items: center; }
+#fcdGame .fcdGRight.two > span { margin-left: 14px; }
 #fcdGame .fcdGMatch { display: flex; align-items: center; flex: 1; min-width: 0; }
 #fcdGame .fcdGSide { flex: 1; min-width: 0; display: flex; align-items: center; overflow: hidden; white-space: nowrap; }
 #fcdGame .fcdGSide.r { justify-content: flex-end; }
@@ -908,12 +910,8 @@ const CSS2 = `
     flex: 1 1 30%; min-width: 110px; margin: 0 8px 8px 0; padding: 10px 12px; border-radius: var(--fc-r2); background: var(--dc-bg3, #1e1f22);
 }
 #fcdGame .fcdYou b { display: block; font-size: var(--fc-fs-h3); font-weight: 800; color: var(--dc-head, #f2f3f5); }
-#fcdGame .fcdYou span { font-size: var(--fc-fs-sm); color: var(--dc-muted, #949ba4); }
-.fcdWatch {
-    flex: none; margin-left: 8px; height: 26px; padding: 0 10px; border-radius: var(--fc-r1); display: inline-flex; align-items: center;
-    background: var(--dc-red, #f23f43); color: #fff; font-size: var(--fc-fs-sm); font-weight: 700; cursor: pointer; transition: filter var(--fc-fast) ease;
-}
-.fcdWatch:hover { filter: brightness(1.15); }
+#fcdGame .fcdYou span { display: block; font-size: var(--fc-fs-sm); color: var(--dc-muted, #949ba4); }
+#fcdGame .fcdGRow > .fc-btn { flex: none; margin-left: 10px; }
 .fcdLiveTag { color: var(--dc-red, #f23f43); font-weight: 800; font-size: var(--fc-fs-xs); margin-right: 6px; }
 
 /* =========================== instant search ============================ */
@@ -923,7 +921,7 @@ const CSS2 = `
     box-shadow: var(--fc-elev-2);
 }
 #fcdQuick.open { display: block; }
-#fcdQuick .fcdQHead { padding: 8px 10px 4px; font-size: var(--fc-fs-sm); font-weight: 800; text-transform: uppercase; color: var(--dc-muted, #949ba4); }
+#fcdQuick .fcdQHead { padding: 8px 10px 4px; font-size: var(--fc-fs-ui); font-weight: 700; color: var(--dc-muted, #949ba4); }
 #fcdQuick .fcdQRow {
     display: flex; align-items: center; padding: 6px 10px; border-radius: 6px; cursor: pointer; transition: background-color var(--fc-fast) ease;
 }
@@ -970,10 +968,9 @@ html.fcd-on #fcdLive .fcdYoursGrid { grid-auto-columns: var(--fcd-col, 300px); }
 .fcdLiveN { margin-top: 6px; max-width: 110px; display: flex; align-items: center; justify-content: center; font-size: var(--fc-fs-ui); font-weight: 700; }
 .fcdLiveN b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 700; }
 .fcdLiveVsTxt { font-size: var(--fc-fs-2xl); font-weight: 900; font-style: italic; color: rgba(255,255,255,.85); text-shadow: 0 2px 10px var(--fc-scrim-4); }
-.fcdLiveAct { display: flex; justify-content: center; font-size: var(--fc-fs-sm); color: rgba(255,255,255,.75); height: 26px; align-items: center; }
-.fcdLiveAct .fcdWatch { margin-left: 0; }
+.fcdLiveAct { display: flex; justify-content: center; font-size: var(--fc-fs-sm); color: rgba(255,255,255,.75); height: 28px; align-items: center; }
 .fcdLiveDet {
-    height: 26px; padding: 0 12px; border-radius: var(--fc-r1); display: inline-flex; align-items: center; font-size: var(--fc-fs-sm); font-weight: 700;
+    height: 28px; padding: 0 12px; border-radius: var(--fc-r1); display: inline-flex; align-items: center; font-size: var(--fc-fs-ui); font-weight: 600;
     color: #fff; background: var(--fc-tint-4); cursor: pointer; transition: background-color var(--fc-fast) ease;
 }
 .fcdLiveDet:hover { background: rgba(255,255,255,.24); }
@@ -1104,18 +1101,18 @@ html.fcd-hub .welcomeWrapper .fcdSpot { display: none; }
     margin: 0; max-width: 760px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
     font-size: 34px; font-weight: 800; line-height: 38px; letter-spacing: -.015em; color: #fff; text-shadow: 0 2px 16px rgba(0,0,0,.55);
 }
-.fcdHubMeta { display: flex; flex-wrap: wrap; align-items: center; margin-top: 12px; font-size: 14px; color: rgba(255,255,255,.86); }
+.fcdHubMeta { display: flex; flex-wrap: wrap; align-items: center; margin-top: 12px; font-size: var(--fc-fs-md); color: rgba(255,255,255,.86); }
 .fcdHubMeta > span { display: inline-flex; align-items: center; margin: 0 22px 4px 0; line-height: 20px; white-space: nowrap; }
 .fcdHubMeta > span > .fc-ic { width: 16px; height: 16px; margin: 0 6px 0 0; opacity: .75; }
 .fcdHubMeta .on i { width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--dc-green, #23a55a); box-shadow: 0 0 8px var(--dc-green, #23a55a); }
 .fcdHubMeta b { color: #fff; font-weight: 700; }
 #fcdHub .fcdHubMeta > .fcdTileRank { flex-direction: row; align-items: center; width: auto; margin: 0 22px 4px 0; }
-#fcdHub .fcdHubMeta > .fcdTileRank .elo { margin: 0 0 0 6px; font-size: 14px; color: #fff; }
+#fcdHub .fcdHubMeta > .fcdTileRank .elo { margin: 0 0 0 6px; font-size: var(--fc-fs-md); color: #fff; }
 #fcdHub .fcdHubMeta > .fcdTileRank .bar { width: 48px; margin: 0 0 0 8px; }
 .fcdHubBtns { flex: none; display: flex; align-items: center; margin-bottom: 4px; }
 .fcdHubCta, .fcdHubSec {
     display: inline-flex; align-items: center; height: 40px; padding: 0 18px; margin-left: 8px; border-radius: 8px; cursor: pointer; white-space: nowrap;
-    font-size: 15px; font-weight: 600; outline: none; transition: background-color .15s ease, filter .15s ease;
+    font-size: var(--fc-fs-chat); font-weight: 600; outline: none; transition: background-color .15s ease, filter .15s ease;
 }
 .fcdHubCta { background: var(--dc-blurple, #5865f2); color: var(--fc-on-accent, #fff); box-shadow: 0 4px 18px rgba(0,0,0,.35); }
 .fcdHubCta:hover { filter: brightness(1.12); }
@@ -1135,8 +1132,8 @@ html.fc-keys #fcdHub [data-act]:focus { box-shadow: 0 0 0 2px var(--dc-blurple, 
 .fcdHubPeople.all { max-height: 300px; overflow-y: auto; }
 .fcdHubAll { margin-left: auto; color: var(--dc-muted, #949ba4); font: 500 12px/16px var(--dc-font, sans-serif); cursor: pointer; }
 .fcdHubAll:hover { color: var(--dc-head, #f2f3f5); text-decoration: underline; }
-#fcdHub h4 { display: flex; align-items: center; margin: 0 0 6px; font-size: 14px; font-weight: 600; line-height: 20px; color: var(--dc-head, #f2f3f5); }
-#fcdHub h4 .n { margin-left: 8px; padding: 0 6px; border-radius: 8px; font-size: 12px; font-weight: 700; line-height: 16px; background: rgba(255,255,255,.1); color: var(--dc-text, #dbdee1); }
+#fcdHub h4 { display: flex; align-items: center; margin: 0 0 6px; font-size: var(--fc-fs-md); font-weight: 600; line-height: 20px; color: var(--dc-head, #f2f3f5); }
+#fcdHub h4 .n { margin-left: 8px; padding: 0 6px; border-radius: 8px; font-size: var(--fc-fs-sm); font-weight: 700; line-height: 16px; background: rgba(255,255,255,.1); color: var(--dc-text, #dbdee1); }
 #fcdHub h4 .n.live { background: var(--dc-red, #f23f43); color: #fff; }
 .fcdHubPeople .grp + .grp { margin-top: 10px; }
 .fcdHubM, .fcdHubR { display: flex; align-items: center; height: 44px; margin: 0 -8px; padding: 0 8px; border-radius: 8px; }
@@ -1145,34 +1142,33 @@ html.fc-keys #fcdHub [data-act]:focus { box-shadow: 0 0 0 2px var(--dc-blurple, 
 .fcdHubP { display: inline-flex; align-items: center; flex: 0 1 auto; min-width: 0; max-width: 36%; cursor: pointer; }
 .fcdHubP .fcdAva { flex: none; width: 24px; height: 24px; margin-right: 8px; border-radius: 50%; }
 .fcdHubP .fcdFlag { flex: none; width: 16px; height: 11px; margin-right: 5px; border-radius: 2px; }
-.fcdHubP b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; color: var(--dc-head, #f2f3f5); }
+.fcdHubP b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fc-fs-md); font-weight: 600; color: var(--dc-head, #f2f3f5); }
 .fcdHubP:hover b { text-decoration: underline; }
 .fcdHubP .fcdRank { flex: none; margin-left: 5px; }
-.fcdHubM .vs { flex: none; margin: 0 10px; font-size: 12px; font-weight: 700; color: var(--dc-muted, #949ba4); }
-.fcdHubM .t { flex: none; margin-left: auto; padding-left: 10px; font-size: 12px; color: var(--dc-muted, #949ba4); font-variant-numeric: tabular-nums; }
+.fcdHubM .vs { flex: none; margin: 0 10px; font-size: var(--fc-fs-sm); font-weight: 700; color: var(--dc-muted, #949ba4); }
+.fcdHubM .t { flex: none; margin-left: auto; padding-left: 10px; font-size: var(--fc-fs-sm); color: var(--dc-muted, #949ba4); font-variant-numeric: tabular-nums; }
 .fcdHubBtn {
     flex: none; display: inline-flex; align-items: center; height: 28px; padding: 0 10px; margin-left: 10px; border-radius: 6px; cursor: pointer; outline: none;
-    font-size: 13px; font-weight: 600; transition: background-color .15s ease, color .15s ease;
+    font-size: var(--fc-fs-ui); font-weight: 600; transition: background-color .15s ease, color .15s ease;
 }
 .fcdHubBtn .fc-ic { width: 15px; height: 15px; margin: 0 5px 0 0; }
-.fcdHubBtn.watch { color: #ff9b9d; background: rgba(242,63,67,.16); }
-.fcdHubBtn.watch:hover { color: #fff; background: var(--dc-red, #f23f43); }
+.fcdHubM > .fc-btn, .fcdHubR > .fc-btn { flex: none; margin-left: 10px; }
 .fcdHubBtn.go { color: var(--dc-text, #dbdee1); background: rgba(255,255,255,.08); }
 .fcdHubR:hover .fcdHubBtn.go, html.fc-keys .fcdHubBtn.go:focus { color: #fff; background: var(--dc-green, #23a55a); }
 .fcdHubBtn.sent { pointer-events: none; color: var(--dc-muted, #949ba4); background: rgba(255,255,255,.06); }
-.fcdHubMine { flex: none; margin-left: 10px; font-size: 12px; font-weight: 700; color: var(--dc-green, #23a55a); }
+.fcdHubMine { flex: none; margin-left: 10px; font-size: var(--fc-fs-sm); font-weight: 700; color: var(--dc-green, #23a55a); }
 .fcdHubR .fcdPAva .fcdAva { width: 32px; height: 32px; box-shadow: none; }
 .fcdHubR .fcdPAva .st { width: 12px; height: 12px; right: -2px; bottom: -2px; border-width: 2px; border-color: #16171a; }
 .fcdHubR .tx { flex: 1; min-width: 0; margin-left: 10px; }
 .fcdHubR .tx .nm { display: flex; align-items: center; min-width: 0; }
 .fcdHubR .tx b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-size: 14px; font-weight: 600; line-height: 18px; color: var(--dc-head, #f2f3f5); cursor: pointer; }
+    font-size: var(--fc-fs-md); font-weight: 600; line-height: 18px; color: var(--dc-head, #f2f3f5); cursor: pointer; }
 .fcdHubR .tx b:hover { text-decoration: underline; }
 .fcdHubR .tx .fcdRank { flex: none; margin-left: 6px; }
-.fcdHubR .tx > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 16px; color: var(--dc-muted, #949ba4); }
+.fcdHubR .tx > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fc-fs-sm); line-height: 16px; color: var(--dc-muted, #949ba4); }
 .fcdHubR .rec { margin-right: 6px; font-style: normal; font-weight: 700; }
 .fcdHubR .rec.up { color: var(--dc-green, #23a55a); } .fcdHubR .rec.down { color: var(--dc-red, #f23f43); }
-.fcdHubEmpty { padding: 4px 0 10px; font-size: 13px; line-height: 18px; color: var(--dc-muted, #949ba4); }
+.fcdHubEmpty { padding: 4px 0 10px; font-size: var(--fc-fs-ui); line-height: 18px; color: var(--dc-muted, #949ba4); }
 @media (max-width: 1180px) {
     .fcdHubHead { flex-wrap: wrap; }
     .fcdHubBtns { width: 100%; margin-top: 16px; }
@@ -1232,7 +1228,7 @@ html:not(.fcd-anim) .fcdAmbient > i, html:not(.fcd-anim) .fcdDotNav.on::after { 
 html.fcd-on:not(.fcd-anim) .fcdCard:hover, html.fcd-on:not(.fcd-anim) .fcdLiveCard:hover { transform: none !important; }
 `;
 
-const CSS3 = "\n/* ============================ for you rows ============================== */\n#fcdFriends { order: -5; } #fcdRivals { order: -3; } #fcdEvents { order: -2; }\n.fcdXRow { display: none; margin: 14px 0 0; }\nhtml.fcd-on .fcdXRow.has { display: block; }\nhtml.fcd-on .fcdXRow .fcdRowHead { display: flex; align-items: center; padding: 14px 24px 0; }\nhtml.fcd-on .fcdXRow .fcdRowHead h3 {\n    flex: 1; display: flex; align-items: center; margin: 0; font-family: var(--dc-font, sans-serif); font-size: 18px; font-weight: 700;\n    line-height: 24px; color: var(--dc-head, #f2f3f5);\n}\nhtml.fcd-on .fcdXRow .fcdRowHead h3 > .fc-ic { width: 20px; height: 20px; margin-right: 8px; color: var(--dc-blurple, #5865f2); vertical-align: middle; }\nhtml.fcd-on .fcdXRow .fcdShowAll { margin-right: 8px; }\nhtml.fcd-on .fcdXRow .fcdYoursGrid {\n    display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: var(--fcd-col, 260px); grid-gap: 16px; width: auto;\n    overflow-x: auto; overflow-y: hidden; padding: 14px 24px 18px; scroll-snap-type: x proximity; scroll-padding: 0 24px; scroll-behavior: smooth;\n    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 56px), transparent 100%);\n}\nhtml.fcd-on .fcdXRow[data-fcd-edge~=\"start\"] .fcdYoursGrid { -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 56px), transparent 100%); }\nhtml.fcd-on .fcdXRow[data-fcd-edge~=\"start\"][data-fcd-edge~=\"end\"] .fcdYoursGrid { -webkit-mask-image: none; }\nhtml.fcd-on .fcdXRow .fcdYoursGrid::-webkit-scrollbar { height: 0; display: none; }\n.fcdXRow:hover .fcdArrows { opacity: 1; }\n\n.fcdPCard {\n    position: relative; height: 132px; overflow: hidden; border-radius: 12px; cursor: pointer; scroll-snap-align: start; display: flex; flex-direction: column;\n    background: var(--dc-bg3, #1e1f22); box-shadow: 0 0 0 1px var(--dc-divider, rgba(255,255,255,.05)), 0 2px 8px rgba(0,0,0,.3);\n    transition: transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s ease;\n}\n.fcdPCard:hover { transform: translateY(-4px); z-index: 5; box-shadow: 0 0 0 1px var(--dc-blurple, #5865f2), 0 12px 26px rgba(0,0,0,.45); }\n.fcdPCard.playing { box-shadow: 0 0 0 1px rgba(242,63,67,.35), 0 2px 8px rgba(0,0,0,.3); }\n.fcdPArt {\n    position: absolute; top: 0; left: 0; right: 0; height: 64px; background-size: cover; background-position: center 30%;\n    filter: saturate(1.2) brightness(.55); image-rendering: pixelated;\n}\n.fcdPArt::after { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, transparent 20%, var(--dc-bg3, #1e1f22)); }\n.fcdPMain { position: relative; z-index: 1; flex: 1; display: flex; align-items: flex-end; padding: 0 12px; min-height: 0; }\n.fcdPAva { position: relative; flex: none; margin-right: 10px; line-height: 0; }\n.fcdPAva .fcdAva { width: 48px; height: 48px; border-radius: 50%; box-shadow: 0 0 0 3px var(--dc-bg3, #1e1f22); }\n.fcdPAva .st { position: absolute; right: -1px; bottom: -1px; width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--dc-bg3, #1e1f22); }\n.fcdPAva .st.on { background: var(--dc-green, #23a55a); }\n.fcdPAva .st.playing { background: var(--dc-red, #f23f43); }\n.fcdPTx { flex: 1; min-width: 0; padding-bottom: 2px; }\n.fcdPTx b { display: inline-block; max-width: calc(100% - 26px); vertical-align: middle; font-size: 15px; line-height: 20px; font-weight: 700; color: var(--dc-head, #f2f3f5);\n    overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }\n.fcdPTx b:hover { text-decoration: underline; }\n.fcdPTx .sub { display: flex; align-items: center; margin-top: 1px; font-size: 12.5px; line-height: 16px; color: var(--dc-text, #dbdee1); white-space: nowrap; overflow: hidden; }\n.fcdPTx .game { display: block; margin-top: 1px; font-size: 11.5px; line-height: 15px; color: var(--dc-muted, #949ba4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.fcdPTx .rec { font-weight: 700; } .fcdPTx .rec.up { color: var(--dc-green, #23a55a); } .fcdPTx .rec.down { color: var(--dc-red, #f23f43); }\n.fcdLiveDot { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--dc-red, #f23f43); }\n.fcdPAct { position: relative; z-index: 1; display: flex; justify-content: flex-end; padding: 8px 12px 10px; }\n.fcdPBtn {\n    display: inline-flex; align-items: center; height: 26px; padding: 0 10px; margin-left: 6px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;\n    color: #fff; background: var(--dc-btn, #4e5058); transition: filter .15s ease, background-color .15s ease;\n}\n.fcdPBtn:hover { filter: brightness(1.15); }\n.fcdPBtn.watch { background: var(--dc-red, #f23f43); }\n/* 3.14: a row of green Challenge buttons is noise; the card you point at gets the green one */\n.fcdPBtn.go { background: rgba(255,255,255,.08); color: var(--dc-text, #dbdee1); }\n.fcdPCard:hover .fcdPBtn.go, html.fc-keys .fcdPBtn.go:focus { background: var(--dc-green, #23a55a); color: #fff; }\n.fcdPBtn.sent { background: var(--dc-btn, #4e5058); pointer-events: none; }\n.fcdPBtn.ghost { background: rgba(255,255,255,.08); color: var(--dc-text, #dbdee1); }\n.fcdPBtn .fc-ic { margin-right: 5px; }\n\n.fcdEvCard {\n    position: relative; height: 164px; overflow: hidden; border-radius: 12px; cursor: pointer; scroll-snap-align: start;\n    background: var(--dc-float, #111214); box-shadow: 0 0 0 1px var(--dc-divider, rgba(255,255,255,.05)), 0 2px 8px rgba(0,0,0,.3);\n    transition: transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s ease;\n}\n.fcdEvCard.mine { box-shadow: 0 0 0 1px rgba(240,178,50,.45), 0 2px 8px rgba(0,0,0,.3); }\n.fcdEvCard:hover { transform: translateY(-4px); z-index: 5; box-shadow: 0 0 0 1px var(--dc-yellow, #f0b232), 0 12px 26px rgba(0,0,0,.45); }\n.fcdEvArt { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background-size: cover; background-position: center; filter: brightness(.4) saturate(1.2); }\n.fcdEvIn { position: relative; z-index: 1; height: 100%; padding: 10px 12px; display: flex; flex-direction: column; color: #fff; }\n.fcdEvWhen { display: flex; align-items: center; font-size: 12px; font-weight: 800; letter-spacing: .02em; }\n.fcdEvWhen .d { padding: 2px 8px; border-radius: 4px; background: rgba(240,178,50,.22); color: var(--dc-yellow, #f0b232); text-transform: uppercase; }\n.fcdEvWhen .t { margin-left: 8px; color: rgba(255,255,255,.85); }\n.fcdEvBell { margin-left: auto; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;\n    color: rgba(255,255,255,.8); background: rgba(0,0,0,.35); transition: background-color .15s ease, color .15s ease; }\n.fcdEvBell .fc-ic { width: 16px; height: 16px; }\n.fcdEvBell:hover { background: rgba(255,255,255,.18); }\n.fcdEvBell.on { color: #1a1300; background: var(--dc-yellow, #f0b232); }\n.fcdEvName { margin-top: 10px; font-size: 16px; font-weight: 800; line-height: 20px; max-height: 40px; overflow: hidden; }\n.fcdEvMeta { margin-top: 4px; font-size: 12px; color: rgba(255,255,255,.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.fcdEvMeta span + span::before { content: '·'; margin: 0 6px; }\n.fcdEvFoot { margin-top: auto; display: flex; align-items: center; }\n.fcdEvCount { flex: 1; font-size: 12.5px; font-weight: 700; color: var(--dc-yellow, #f0b232); }\n.fcdEvCard.live .fcdEvCount { color: var(--dc-red, #f23f43); }\n\n.fcdTileRank { flex: none; width: 66px; margin-right: 12px; display: flex; flex-direction: column; align-items: center; }\n.fcdTileRank .elo { margin-top: 3px; font-size: 11.5px; font-weight: 700; color: var(--dc-text, #dbdee1); font-variant-numeric: tabular-nums; }\n.fcdTileRank .bar { display: block; width: 52px; height: 3px; margin-top: 4px; border-radius: 2px; background: rgba(255,255,255,.1); overflow: hidden; }\n.fcdTileRank .bar > i { display: block; height: 100%; }\n.fcdTile:hover .fcdTileRank { display: none; }\n";
+const CSS3 = "\n/* ============================ for you rows ============================== */\n#fcdFriends { order: -5; } #fcdRivals { order: -3; } #fcdEvents { order: -2; }\n.fcdXRow { display: none; margin: 14px 0 0; }\nhtml.fcd-on .fcdXRow.has { display: block; }\nhtml.fcd-on .fcdXRow .fcdRowHead { display: flex; align-items: center; padding: 14px 24px 0; }\nhtml.fcd-on .fcdXRow .fcdRowHead h3 {\n    flex: 1; display: flex; align-items: center; margin: 0; font-family: var(--dc-font, sans-serif); font-size: var(--fc-fs-h3); font-weight: 700;\n    line-height: 24px; color: var(--dc-head, #f2f3f5);\n}\nhtml.fcd-on .fcdXRow .fcdRowHead h3 > .fc-ic { width: 20px; height: 20px; margin-right: 8px; color: var(--dc-blurple, #5865f2); vertical-align: middle; }\nhtml.fcd-on .fcdXRow .fcdShowAll { margin-right: 8px; }\nhtml.fcd-on .fcdXRow .fcdYoursGrid {\n    display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: var(--fcd-col, 260px); grid-gap: 16px; width: auto;\n    overflow-x: auto; overflow-y: hidden; padding: 14px 24px 18px; scroll-snap-type: x proximity; scroll-padding: 0 24px; scroll-behavior: smooth;\n    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 56px), transparent 100%);\n}\nhtml.fcd-on .fcdXRow[data-fcd-edge~=\"start\"] .fcdYoursGrid { -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 56px), transparent 100%); }\nhtml.fcd-on .fcdXRow[data-fcd-edge~=\"start\"][data-fcd-edge~=\"end\"] .fcdYoursGrid { -webkit-mask-image: none; }\nhtml.fcd-on .fcdXRow .fcdYoursGrid::-webkit-scrollbar { height: 0; display: none; }\n.fcdXRow:hover .fcdArrows { opacity: 1; }\n\n.fcdPCard {\n    position: relative; height: 132px; overflow: hidden; border-radius: var(--fc-r3); cursor: pointer; scroll-snap-align: start; display: flex; flex-direction: column;\n    background: var(--dc-bg3, #1e1f22); box-shadow: 0 0 0 1px var(--dc-divider, rgba(255,255,255,.05)), 0 2px 8px rgba(0,0,0,.3);\n    transition: transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s ease;\n}\n.fcdPCard:hover { transform: translateY(-4px); z-index: 5; box-shadow: 0 0 0 1px var(--dc-blurple, #5865f2), 0 12px 26px rgba(0,0,0,.45); }\n.fcdPCard.playing { box-shadow: 0 0 0 1px rgba(242,63,67,.35), 0 2px 8px rgba(0,0,0,.3); }\n.fcdPArt {\n    position: absolute; top: 0; left: 0; right: 0; height: 64px; background-size: cover; background-position: center 30%;\n    filter: saturate(1.2) brightness(.55); image-rendering: pixelated;\n}\n.fcdPArt::after { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, transparent 20%, var(--dc-bg3, #1e1f22)); }\n.fcdPMain { position: relative; z-index: 1; flex: 1; display: flex; align-items: flex-end; padding: 0 12px; min-height: 0; }\n.fcdPAva { position: relative; flex: none; margin-right: 10px; line-height: 0; }\n.fcdPAva .fcdAva { width: 48px; height: 48px; border-radius: 50%; box-shadow: 0 0 0 3px var(--dc-bg3, #1e1f22); }\n.fcdPAva .st { position: absolute; right: -1px; bottom: -1px; width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--dc-bg3, #1e1f22); }\n.fcdPAva .st.on { background: var(--dc-green, #23a55a); }\n.fcdPAva .st.playing { background: var(--dc-red, #f23f43); }\n.fcdPTx { flex: 1; min-width: 0; padding-bottom: 2px; }\n.fcdPTx b { display: inline-block; max-width: calc(100% - 26px); vertical-align: middle; font-size: var(--fc-fs-chat); line-height: 20px; font-weight: 700; color: var(--dc-head, #f2f3f5);\n    overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }\n.fcdPTx b:hover { text-decoration: underline; }\n.fcdPTx .sub { display: flex; align-items: center; margin-top: 1px; font-size: var(--fc-fs-sm); line-height: 16px; color: var(--dc-text, #dbdee1); white-space: nowrap; overflow: hidden; }\n.fcdPTx .game { display: block; margin-top: 1px; font-size: var(--fc-fs-sm); line-height: 15px; color: var(--dc-muted, #949ba4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.fcdPTx .rec { font-weight: 700; } .fcdPTx .rec.up { color: var(--dc-green, #23a55a); } .fcdPTx .rec.down { color: var(--dc-red, #f23f43); }\n.fcdLiveDot { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--dc-red, #f23f43); }\n.fcdPAct { position: relative; z-index: 1; display: flex; justify-content: flex-end; padding: 8px 12px 10px; }\n.fcdPBtn {\n    display: inline-flex; align-items: center; height: 28px; padding: 0 10px; margin-left: 6px; border-radius: 6px; font-size: var(--fc-fs-sm); font-weight: 700; cursor: pointer;\n    color: #fff; background: var(--dc-btn, #4e5058); transition: filter .15s ease, background-color .15s ease;\n}\n.fcdPBtn:hover { filter: brightness(1.15); }\n/* 3.14: a row of green Challenge buttons is noise; the card you point at gets the green one */\n.fcdPBtn.go { background: rgba(255,255,255,.08); color: var(--dc-text, #dbdee1); }\n.fcdPCard:hover .fcdPBtn.go, html.fc-keys .fcdPBtn.go:focus { background: var(--dc-green, #23a55a); color: #fff; }\n.fcdPBtn.sent { background: var(--dc-btn, #4e5058); pointer-events: none; }\n.fcdPBtn.ghost { background: rgba(255,255,255,.08); color: var(--dc-text, #dbdee1); }\n.fcdPBtn .fc-ic { margin-right: 5px; }\n\n.fcdEvCard {\n    position: relative; height: 164px; overflow: hidden; border-radius: var(--fc-r3); cursor: pointer; scroll-snap-align: start;\n    background: var(--dc-float, #111214); box-shadow: 0 0 0 1px var(--dc-divider, rgba(255,255,255,.05)), 0 2px 8px rgba(0,0,0,.3);\n    transition: transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s ease;\n}\n.fcdEvCard.mine { box-shadow: 0 0 0 1px rgba(240,178,50,.45), 0 2px 8px rgba(0,0,0,.3); }\n.fcdEvCard:hover { transform: translateY(-4px); z-index: 5; box-shadow: 0 0 0 1px var(--dc-yellow, #f0b232), 0 12px 26px rgba(0,0,0,.45); }\n.fcdEvArt { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background-size: cover; background-position: center; filter: brightness(.4) saturate(1.2); }\n.fcdEvIn { position: relative; z-index: 1; height: 100%; padding: 10px 12px; display: flex; flex-direction: column; color: #fff; }\n.fcdEvWhen { display: flex; align-items: center; font-size: var(--fc-fs-sm); font-weight: 800; letter-spacing: .02em; }\n.fcdEvWhen .d { padding: 2px 8px; border-radius: 4px; background: rgba(240,178,50,.22); color: var(--dc-yellow, #f0b232); }\n.fcdEvWhen .t { margin-left: 8px; color: rgba(255,255,255,.85); }\n.fcdEvBell { margin-left: auto; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;\n    color: rgba(255,255,255,.8); background: rgba(0,0,0,.35); transition: background-color .15s ease, color .15s ease; }\n.fcdEvBell .fc-ic { width: 16px; height: 16px; }\n.fcdEvBell:hover { background: rgba(255,255,255,.18); }\n.fcdEvBell.on { color: #1a1300; background: var(--dc-yellow, #f0b232); }\n.fcdEvName { margin-top: 10px; font-size: var(--fc-fs-lg); font-weight: 800; line-height: 20px; max-height: 40px; overflow: hidden; }\n.fcdEvMeta { margin-top: 4px; font-size: var(--fc-fs-sm); color: rgba(255,255,255,.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.fcdEvMeta span + span { margin-left: 10px; }\n.fcdEvFoot { margin-top: auto; display: flex; align-items: center; }\n.fcdEvCount { flex: 1; font-size: var(--fc-fs-sm); font-weight: 700; color: var(--dc-yellow, #f0b232); }\n.fcdEvCard.live .fcdEvCount { color: var(--dc-red, #f23f43); }\n\n.fcdTileRank { flex: none; width: 66px; margin-right: 12px; display: flex; flex-direction: column; align-items: center; }\n.fcdTileRank .elo { margin-top: 3px; font-size: var(--fc-fs-sm); font-weight: 700; color: var(--dc-text, #dbdee1); font-variant-numeric: tabular-nums; }\n.fcdTileRank .bar { display: block; width: 52px; height: 3px; margin-top: 4px; border-radius: 2px; background: rgba(255,255,255,.1); overflow: hidden; }\n.fcdTileRank .bar > i { display: block; height: 100%; }\n.fcdTile:hover .fcdTileRank { display: none; }\n";
 
 // 4.0: Discover in the match panel's family. The hub's game name in the display font, every row heading
 // behind the accent bar, the live rows like the panel's, Find a match as the cut primary plate, square cards
@@ -1258,6 +1254,17 @@ html.l4 .fcdTile, html.l4 .fcdCard { border-radius: 4px; }
 html.l4 #fcdNav .fcdNavItem { border-radius: 3px; }
 html.l4 #fcdNav .fcdNavItem.on { background: var(--fc-tint-2); box-shadow: inset 3px 0 0 var(--fc-accent); }
 html.l4 #fcdNav .fcdNavItem.on .fc-ic { color: var(--fc-accent); }
+/* (4.8) gold is what you do: Open and Join on the game page, the spotlight and the grid too, and its headings behind the bar */
+html.l4 .fcdBtn.go, html.l4 #fcdGame .fcdGBtns .fcdBtn.go { border-radius: 0; clip-path: var(--l4-cut-sm); color: var(--dc-on-accent, #14100a); background: var(--fc-accent); }
+html.l4 .fcdBtn.go:hover, html.l4 #fcdGame .fcdGBtns .fcdBtn.go:hover { background: var(--fc-accent-h); }
+html.l4 .fcdBtn { border-radius: var(--fc-r1); }
+html.l4 .fcdCardActs > span.go { color: var(--dc-on-accent, #14100a); background: var(--fc-accent); }
+html.l4 .fcdCardActs > span.go:hover { background: var(--fc-accent-h); }
+html.l4 #fcdGame .fcdGName { font: 400 28px/34px var(--l4-display); letter-spacing: .02em; }
+html.l4 #fcdGame .fcdYou b { font: 400 22px/26px var(--l4-display); letter-spacing: .02em; }
+html.l4 #fcdGame section h4 { position: relative; padding-left: 11px; }
+html.l4 #fcdGame section h4::before { content: ''; position: absolute; left: 0; top: 3px; bottom: 3px; width: 3px; background: var(--fc-accent); transform: skewX(-12deg); }
+html.l4 #fcdGame section h4 .fc-ic { display: none; }
 html.l4 #fcdNav .fcdNavHead { font: 400 20px/1 var(--l4-display); letter-spacing: .03em; }
 `;
 
@@ -1299,6 +1306,9 @@ function activeKey(view) {
     if (s > 0 && !g) return 's:' + L.allSystems[s];
     return null;
 }
+
+// Watch: Fightcord's own button (4.8), the same everywhere
+const watchBtn = (attrs) => fc.ui.btn('Watch', { kind: 'watch', size: 'sm', icon: 'eye', attrs });
 
 /* ----------------------------------------------------------------- sidebar */
 
@@ -1574,7 +1584,7 @@ function renderSpot(header, changed) {
     const text = sp.querySelector('.fcdSpotText');
     if (changed) {
         const paren = (ch.name.match(/\(([^)]*)\)\s*$/) || [])[1] || '';
-        text.innerHTML = `<div class="fcdSpotKicker">${fc.ui.ic('star', 'fill')}Spotlight · #${spot.idx + 1} most played</div>
+        text.innerHTML = `<div class="fcdSpotKicker">${fc.ui.ic('star', 'fill')}${ET('#{n} most played', { n: spot.idx + 1 })}</div>
             <div class="fcdSpotTitle">${esc(shortName(ch.name))}</div>
             ${paren ? `<div class="fcdSpotSub">${esc(paren)}</div>` : ''}
             <div class="fcdSpotMeta"></div><div class="fcdSpotBtns"></div>
@@ -1931,8 +1941,8 @@ function tileRank(it) {
 
 function tileSub(it) {
     if (it.played) {
-        const rec = (it.w || it.l || it.d) ? ' · ' + it.w + '–' + it.l + (it.d ? '–' + it.d : '') : '';
-        return esc(T('Played {when}', { when: ago(it.lastAt) }) + rec);
+        const rec = (it.w || it.l || it.d) ? '<span class="fcdRec">' + it.w + '–' + it.l + (it.d ? '–' + it.d : '') + '</span>' : '';
+        return ET('Played {when}', { when: ago(it.lastAt) }) + rec;
     }
     if (it.chan) {
         const n = onlineIn(it.full);
@@ -2056,7 +2066,7 @@ function decorateSearch(wrap) {
         const years = glob()?.filtersOptions?.years;
         if (y > 0 && years) parts.push(String(years[y]));
         if (sc.textFilter) parts.push(T('Results for “{q}”', { q: sc.textFilter }));
-        title = parts.length ? parts.join(' · ') : T('All games');
+        title = parts.length ? parts.join(', ') : T('All games');
     }
     const list = sc?.$refs?.paginatedList;
     const fetching = list ? !!list.fetchingData : false;
@@ -2144,12 +2154,12 @@ function liveCardHtml(m) {
         : `<div class="fcdLiveVs solo">${side(a, ET('in a match'))}</div>`;
     const c = liveChan(m);
     const act = m.players.includes(me) ? ET("You're playing")
-        : canWatch(m) ? '<span class="fcdWatch" data-watch="1">' + fc.ui.ic('eye') + ET('Watch') + '</span>'
+        : canWatch(m) ? watchBtn('data-watch="1"')
         : `<span class="fcdLiveDet" data-det="1" title="${ET(c && c.spectators === false ? 'Spectating is off in this channel' : 'Open the game page')}">${ET('Details')}</span>`;
     return `<div class="fcdLiveCard" data-q="${esc(m.quark)}" data-art="${esc(art)}">
         <div class="fcdLiveBg" style="background-image:url(&quot;${esc(art)}&quot;) !important"></div>
         <div class="fcdLiveIn">
-            <div class="fcdLiveTop"><span class="fcdLivePill">● LIVE</span>${m.timed ? `<span class="fcdLiveTime">${durText(m.since)}</span>` : ''}</div>
+            <div class="fcdLiveTop"><span class="fcdLivePill">● ${ET('Live')}</span>${m.timed ? `<span class="fcdLiveTime">${durText(m.since)}</span>` : ''}</div>
             <div class="fcdLiveGame" title="${esc(m.channel)}">${esc(shortName(m.channel))}</div>
             ${vs}
             <div class="fcdLiveAct">${act}</div>
@@ -2313,7 +2323,7 @@ function friendCardHtml(f) {
     const opp = m ? m.players.find(n => n !== f.name) : '';
     const rank = (users()[f.name]?.channelRank || {})[chan] || 0;
     const sub = f.playing ? (opp ? ET('vs {name}', { name: opp }) : ET('in a match')) : ET('Online');
-    const act = m && canWatch(m) ? '<span class="fcdPBtn watch" data-act="watch">' + fc.ui.ic('eye') + ET('Watch') + '</span>'
+    const act = m && canWatch(m) ? watchBtn('data-act="watch"')
         : chan ? '<span class="fcdPBtn" data-act="open">' + ET('Open game') + '</span>' : '';
     return '<div class="fcdPCard' + (f.playing ? ' playing' : '') + '" data-n="' + esc(f.name) + '" data-art="' + esc(chan ? artUrl((chanCache.get(chan) || {}).gameid || (m && m.gameId) || '') : '') + '">' +
         '<div class="fcdPArt"></div>' +
@@ -2343,7 +2353,7 @@ function rivalCardHtml(r) {
         '<div class="fcdPArt"></div>' +
         '<div class="fcdPMain"><span class="fcdPAva"><img class="fcdAva" src="' + esc(avatarUrl(r.name)) + '" alt=""><i class="st on"></i></span>' +
         '<div class="fcdPTx"><b data-act="scout">' + esc(r.name) + '</b>' + (r.rank ? rankPill(r.rank) : '') +
-        '<span class="sub">' + (rec ? '<span class="rec ' + (r.w >= r.l ? 'up' : 'down') + '">' + esc(rec) + '</span><span>&nbsp;·&nbsp;</span>' : '') +
+        '<span class="sub">' + (rec ? '<span class="rec ' + (r.w >= r.l ? 'up' : 'down') + '">' + esc(rec) + '</span><span>&nbsp;&nbsp;</span>' : '') +
         ET('last played {when}', { when: ago(r.last) }) + '</span>' +
         '<span class="game">' + esc(shortName(r.channel)) + '</span></div></div>' +
         '<div class="fcdPAct"><span class="fcdPBtn go" data-act="challenge">' + fc.ui.ic('swords') + ET('Challenge') + '</span></div></div>';
@@ -2401,7 +2411,7 @@ function eventCardHtml(ev) {
     return '<div class="fcdEvCard' + (ev.mine ? ' mine' : '') + (live ? ' live' : '') + '" data-k="' + esc(ev.key) + '">' +
         '<div class="fcdEvArt" style="background-image:url(&quot;' + esc(ev.image || (ev.gameid ? artUrl(ev.gameid) : '')) + '&quot;) !important"></div>' +
         '<div class="fcdEvIn"><div class="fcdEvWhen"><span class="d">' + esc(dayName(ev)) + '</span><span class="t">' + esc(clock) + '</span>' +
-        '<span class="fcdEvBell' + (ev.mine ? ' on' : '') + '" data-act="bell" title="' + ET(ev.mine ? 'Reminder set — click to remove' : 'Remind me') + '">' + fc.ui.icon('bell') + '</span></div>' +
+        '<span class="fcdEvBell' + (ev.mine ? ' on' : '') + '" data-act="bell" title="' + ET(ev.mine ? 'Reminder set. Click to remove' : 'Remind me') + '">' + fc.ui.icon('bell') + '</span></div>' +
         '<div class="fcdEvName" title="' + esc(ev.name) + '">' + esc(ev.name) + '</div>' +
         '<div class="fcdEvMeta">' + (ev.region ? '<span>' + esc(ev.region) + '</span>' : '') + (ev.channel ? '<span>' + esc(shortName(ev.channel)) + '</span>' : '') + '</div>' +
         '<div class="fcdEvFoot"><span class="fcdEvCount">' + esc(countdown(ev.date)) + '</span>' +
@@ -2532,7 +2542,7 @@ function hubPlayer(n, channel) {
 function hubMatchHtml(m) {
     const [a, b] = m.players;
     const act = m.players.includes(myName()) ? `<span class="fcdHubMine">${ET("You're playing")}</span>`
-        : canWatch(m) ? `<span class="fcdHubBtn watch" data-act="watch" role="button" tabindex="0">${fc.ui.ic('eye')}${ET('Watch')}</span>` : '';
+        : canWatch(m) ? watchBtn('data-act="watch"') : '';
     return `<div class="fcdHubM" data-q="${esc(m.quark)}"><i class="fcdLiveDot"></i>${hubPlayer(a, m.channel)}` +
         (b ? `<span class="vs">vs</span>${hubPlayer(b, m.channel)}` : `<span class="vs">${ET('in a match')}</span>`) +
         `<span class="t">${m.timed ? durText(m.since) : ''}</span>${act}</div>`;
@@ -2547,7 +2557,7 @@ function hubFriendHtml(f) {
     const m = f.playing ? liveMatches().find(x => String(x.quark) === String(f.playing.quarkId)) : null;
     const opp = m ? m.players.find(n => n !== f.name) : '';
     const sub = f.playing ? (opp ? ET('vs {name}', { name: opp }) : ET('in a match')) : ET('Online');
-    const act = m && canWatch(m) ? `<span class="fcdHubBtn watch" data-act="watch" role="button" tabindex="0">${fc.ui.ic('eye')}${ET('Watch')}</span>` : '';
+    const act = m && canWatch(m) ? watchBtn('data-act="watch"') : '';
     return `<div class="fcdHubR" data-n="${esc(f.name)}"><span class="fcdPAva"><img class="fcdAva" src="${esc(avatarUrl(f.name))}" alt=""><i class="st ${f.playing ? 'playing' : 'on'}"></i></span>` +
         `<div class="tx"><div class="nm"><b data-act="scout">${esc(f.name)}</b></div><span>${sub}</span></div>${act}</div>`;
 }
@@ -2743,9 +2753,9 @@ function youSection(ch) {
     });
     const top = Object.keys(opp).sort((a, b) => opp[b] - opp[a])[0];
     const last = sets[sets.length - 1].at;
-    return `<div class="fcdYou"><div><b>${w}–${l}${d ? '–' + d : ''}</b><span>${ET('your record')} · ${esc(T.plural(sets.length, '{n} set', '{n} sets'))}</span></div>
+    return `<div class="fcdYou"><div><b>${w}–${l}${d ? '–' + d : ''}</b><span>${ET('your record')}</span><span>${esc(T.plural(sets.length, '{n} set', '{n} sets'))}</span></div>
         <div><b>${esc(ago(last))}</b><span>${ET('last played')}</span></div>
-        ${top ? `<div><b>${esc(top)}</b><span>${ET('played most')} · ${opp[top]}×</span></div>` : ''}</div>`;
+        ${top ? `<div><b>${esc(top)}</b><span>${ET('played most')}</span><span>${esc(T.plural(opp[top], '{n} set', '{n} sets'))}</span></div>` : ''}</div>`;
 }
 
 function liveSection(ch) {
@@ -2757,7 +2767,7 @@ function liveSection(ch) {
             const [a, b] = m.players.map(n => playerBits(n, m.channel));
             const who = (p, r) => p ? `<div class="fcdGSide${r ? ' r' : ''}">${r ? '' : flagImg(p.cc)}<b>${esc(p.name)}</b>${rankPill(p.rank)}${r ? '&nbsp;' + flagImg(p.cc) : ''}</div>` : '<div class="fcdGSide"></div>';
             const act = m.players.includes(me) ? '<span class="fcdGRight">' + ET('you') + '</span>'
-                : canWatch(m) ? `<span class="fcdWatch" data-watch="${esc(m.quark)}">${fc.ui.ic('eye')}${ET('Watch')}</span>` : '';
+                : canWatch(m) ? watchBtn(`data-watch="${esc(m.quark)}"`) : '';
             return `<div class="fcdGRow"><div class="fcdGMatch"><span class="fcdLiveTag">● ${durText(m.since)}</span>${who(a)}<span class="fcdGVs">VS</span>${who(b, true)}</div>${act}</div>`;
         }).join('');
     }
@@ -2772,7 +2782,7 @@ function matchRow(q) {
     if (!a || !b) return '';
     const known = a.score != null && b.score != null;
     const aw = known && a.score > b.score, bw = known && b.score > a.score;
-    const tail = q.live ? '<span class="fcdLiveTag">● LIVE</span>'
+    const tail = q.live ? '<span class="fcdLiveTag">● ' + ET('Live') + '</span>'
         : (q.date ? esc(ago(q.date)) : '') + (q.replay ? `<span class="fcdLink" data-replay="${esc(q.replay)}" data-p1="${esc(a.name)}" data-p2="${esc(b.name)}">${ET('Replay')}</span>` : '');
     return `<div class="fcdGRow"><div class="fcdGMatch">
         <div class="fcdGSide">${flagImg(a.cc)}<b class="${aw ? 'win' : ''}">${esc(a.name)}</b></div>
@@ -2787,8 +2797,8 @@ function topSection() {
     if (!game.top.length) return '<div class="fcdMuted">' + ET('No ranked players yet.') + '</div>';
     return game.top.map(p => `<div class="fcdGRow"><span class="fcdGPos">${p.pos}</span>
         <div class="fcdGWho">${flagImg(p.cc)}<b>${esc(p.name)}</b>${rankPill(p.rank)}</div>
-        <span class="fcdGRight">${[p.matches != null ? esc(T.plural(Number(p.matches), '{n} match', '{n} matches', { n: fc.fmt.num(p.matches) })) : '',
-            p.hours ? ET('{n}h played', { n: fc.fmt.num(p.hours) }) : ''].filter(Boolean).join(' · ')}</span></div>`).join('');
+        <span class="fcdGRight two">${[p.matches != null ? esc(T.plural(Number(p.matches), '{n} match', '{n} matches', { n: fc.fmt.num(p.matches) })) : '',
+            p.hours ? ET('{n}h played', { n: fc.fmt.num(p.hours) }) : ''].filter(Boolean).map(x => `<span>${x}</span>`).join('')}</span></div>`).join('');
 }
 
 function recentSection() {
@@ -3188,7 +3198,7 @@ function resultsTitle(sc) {
     const years = glob()?.filtersOptions?.years;
     if (y > 0 && years) parts.push(String(years[y]));
     if (sc.textFilter) parts.push(T('Results for “{q}”', { q: sc.textFilter }));
-    return parts.length ? parts.join(' · ') : T('All games');
+    return parts.length ? parts.join(', ') : T('All games');
 }
 
 function ensureResultsBox(content) {

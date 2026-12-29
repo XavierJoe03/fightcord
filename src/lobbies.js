@@ -968,7 +968,7 @@ function lookup(code) {
     return new Promise((done) => {
         const c = decodeCode(code);
         if (!c) { done({ err: T('That isn’t a Fightcord invite code') }); return; }
-        if (!pool) { done({ err: T('Not connected to the relays yet — try again in a moment') }); return; }
+        if (!pool) { done({ err: T('Not connected to the relays yet. Try again in a moment.') }); return; }
         const d = derive(c.seed);
         const room = Room({ pre: c.pre });
         let finished = false, joins = new Set();
@@ -1339,12 +1339,12 @@ function ringIn(L, at, from) {
     const id = L.lb.id, name = L.lb.group ? nameOf(L, from) : dmName(L.lb);
     const title = L.lb.group ? T('{name} is calling {group}', { name, group: groupName(L.lb) }) : T('{name} is calling you', { name });
     const toast = fc.ui.toast(title, {
-        icon: 'phone', sub: T('Voice call · Fightcord'), ms: 30000, urgent: true,
+        icon: 'phone', sub: T('Voice call'), ms: 30000, urgent: true,
         actions: [{ label: T('Join'), fn: () => { ringOff(L); openLobby(id); voiceJoin(id); } },
             { label: T('Decline'), kind: 'sec', fn: () => { ringOff(L); if (L.lb.dm) post(L, { t: 'nope', to: L.lb.dm.pk }, true); } }]
     });
     const g = L.lb.dm ? L.lb.dm.g : ((L.room.members.get(from) || {}).g || '');
-    if (D && D.away) D.away(title, T('Voice call · Fightcord'), () => openLobby(id), { n: L.lb.group ? (L.room.members.get(from) || {}).n || name : L.lb.dm.n, g, tag: 'fccall-' + id });
+    if (D && D.away) D.away(title, T('Voice call'), () => openLobby(id), { n: L.lb.group ? (L.room.members.get(from) || {}).n || name : L.lb.dm.n, g, tag: 'fccall-' + id });
     let n = 0;
     const ring = () => { if (!ringing || ringing.id !== id || n++ > 8) return; fc.sound.notify('call', () => fc.sound.tone([[660, 0, .12], [880, .16, .12], [660, .32, .12]], { volume: .45 }), { max: 2.9 }); ringing.timer = setTimeout(ring, 3000); };
     ringing = { id, toast, timer: 0 };
@@ -1502,7 +1502,7 @@ function linkAsk(text) {
             if (b.t !== 'give' || !/^[0-9a-f]{64}$/.test(b.secret || '') || !Array.isArray(b.lobbies)) return;
             clearTimeout(t); ch.close(); ok(b);
         });
-        if (!ch) { no(new Error(T('Not connected to the relays yet — try again in a moment'))); return; }
+        if (!ch) { no(new Error(T('Not connected to the relays yet. Try again in a moment.'))); return; }
         const ask = () => { if (n++ > 40) { ch.close(); no(new Error(T('No answer: is the code still showing on your other PC?'))); return; } ch.send({ t: 'ask' }); t = setTimeout(ask, 3000); };
         setTimeout(ask, 600);
     });
@@ -2330,7 +2330,7 @@ function hitHtml(r) {
     const bn = bannerOf(i.rom, look);
     return `<div class="fclbHit" style="--c:${colOf(i.id, look)}">${bn ? `<div class="bn${look.bn ? ' own' : ''}" style="--art:url('${E(bn)}')"></div>` : ''}` +
         `<div class="row"><span class="ico">${iconInner(i.name, look)}</span><span class="tx"><b>${E(i.name)}</b>` +
-        `<small>${E(shortName(i.ch) || T('No game'))} · ${E(fc.t.plural(r.members, '{n} member', '{n} members'))}</small></span></div>` +
+        `<small class="fclbBits">${bits([E(shortName(i.ch) || T('No game')), E(fc.t.plural(r.members, '{n} member', '{n} members'))])}</small></span></div>` +
         (i.desc ? `<p class="ds">${E(fc.fmt.short(i.desc, 200))}</p>` : '') + '</div>' +
         (have && !have.removed ? `<div class="fclbLook">${E(T('You’re already in this lobby.'))}</div>` : '');
 }
@@ -2345,8 +2345,9 @@ function inviteModal(id) {
         body: `<div class="fclbInv"><p>${E(T('Send this code to people you want in. They need Fightcord: in the server list they press +, then Join with an invite code.'))}</p>` +
             `<div class="fclbCodeBox"><code>${E(code)}</code>${fc.ui.btn('Copy', { kind: 'brand', size: 'sm', icon: 'copy', act: 'copy' })}</div>` +
             `<p class="fc-note">${E(T('Anyone with the code can join and read the chat. If it gets around, the owner can make a new one (the old one stops working).'))}</p></div>`,
-        actions: [{ label: T('Done') }]
+        actions: [{ label: T('Done'), kind: 'sec' }]
     });
+    m.el.classList.add('fclbInvM');
     m.el.addEventListener('click', (e) => {
         if (!e.target.closest('[data-act="copy"]')) return;
         fc.ui.copy(code);
@@ -2523,7 +2524,7 @@ function welcomeCard(L) {
     if (evs) facts.push(fc.t.plural(evs, '{n} event planned', '{n} events planned'));
     const body = `<div class="fclbWel" style="--c:${colOf(lb.id, look)}"><div class="bn${look.bn ? ' own' : ''}"${bn ? ` style="--art:url('${E(bn)}')"` : ''}></div>` +
         `<div class="ico">${iconInner(lb.name, look)}</div><h2>${E(T('Welcome to {lobby}', { lobby: lb.name }))}</h2>` +
-        `<div class="facts">${facts.map(E).join(' · ')}</div>` +
+        `<div class="facts">${bits(facts.map(E))}</div>` +
         (look.desc ? `<p class="ds">${richText(look.desc, '')}</p>` : '') +
         (look.welcome ? `<div class="wm"><div class="by">${marks(L, L.room.owner)}<b>${E(nameOf(L, L.room.owner, T('The owner')))}</b></div>${richText(look.welcome, '')}</div>` : '') + '</div>';
     const m = fc.ui.modal({ title: '', body, width: 460, actions: [{ label: T('Got it') }] });
@@ -2531,6 +2532,8 @@ function welcomeCard(L) {
     return m;
 }
 
+// 4.8: short facts on one line stand apart by a gap (.fclbBits), not by dots
+const bits = (l) => l.filter(Boolean).map(x => `<span>${x}</span>`).join('');
 // Fightcade's chat shortcuts stay out of our inputs
 function keysInside(el) { el.addEventListener('keydown', (e) => e.stopPropagation()); el.addEventListener('keypress', (e) => e.stopPropagation()); }
 
@@ -2684,8 +2687,8 @@ function sideHtml(L) {
         `<div class="fclbGame${look.bn ? ' own' : ''}" style="--lc:${colOf(lb.id, look)}${bn ? `;--art:url('${E(bn)}')` : ''}"><span class="ico" style="--c:${colOf(lb.id, look)}">${iconInner(lb.name, look)}</span>` +
         `<span class="gn">${fc.ui.icon('pad')}<span>${E(gameName(lb))}</span></span></div>` +
         (look.desc ? `<div class="fclbDesc">${richText(look.desc, '')}</div>` : '') +
-        (next ? `<div class="fclbNext" data-act="lb-tab" data-tab="events">${fc.ui.icon('calendar')}<span class="tx"><b>${E(next.title)}</b>` +
-            `<small>${E([whenEv(next.when), next.ft ? 'FT' + next.ft : '', fc.t.plural(next.going.length, '{n} going', '{n} going')].filter(Boolean).join(' · '))}</small></span></div>` : '') +
+        (next && view.tab !== 'lhome' ? `<div class="fclbNext" data-act="lb-tab" data-tab="events">${fc.ui.icon('calendar')}<span class="tx"><b>${E(next.title)}</b>` +
+            `<small class="fclbBits">${bits([E(whenEv(next.when)), next.ft ? 'FT' + next.ft : '', E(fc.t.plural(next.going.length, '{n} going', '{n} going'))])}</small></span></div>` : '') +
         row('lhome', 'home', T('Home')) +
         `<div class="fclbCat">${E(T('Text'))}</div>` + row('chat', 'hash', T('chat')) +
         `<div class="fclbCh" data-act="lb-pins">${fc.ui.icon('pin')}<span>${E(T('Pinned messages'))}</span>${pins ? `<small>${pins}</small>` : ''}</div>` +
@@ -2693,9 +2696,9 @@ function sideHtml(L) {
         `<div class="fclbCat">${E(T('Voice'))}</div>` +
         `<div class="fclbCh vc${inVoice ? ' joined' : ''}" data-act="lb-voice" title="${E(inVoice ? T('You’re in the voice room') : T('Join the voice room'))}">${fc.ui.icon('speaker')}<span>${E(T('Voice room'))}</span>${voices.length ? `<small>${voices.length}/${MAX_VOICE}</small>` : ''}</div>` +
         voices.map(v => `<div class="fclbVp" data-vpk="${E(v.pk)}"${v.peer ? ` title="${E(T('Right-click to change their volume'))}"` : ''}>${avatarOf(v.n, v.g, 24)}<span class="nm">${E(v.n)}</span>` +
-            (v.cam ? `<i title="${E(T('Camera on'))}">${fc.ui.icon('video')}</i>` : '') + (v.scr ? `<i class="lv" title="${E(T('Sharing their screen'))}">${E(T('LIVE'))}</i>` : '') +
+            (v.cam ? `<i title="${E(T('Camera on'))}">${fc.ui.icon('video')}</i>` : '') + (v.scr ? `<i class="lv" title="${E(T('Sharing their screen'))}">${E(T('Live'))}</i>` : '') +
             (v.self && vr.muted ? `<i class="mu" title="${E(T('Muted'))}">${fc.ui.icon('ban')}</i>` : '') +
-            (inVoice && !v.self && !(v.peer && v.peer.state === 'connected') ? `<i class="cn" title="${E((vr.tries.get(v.pk) || 0) > 2 ? T('Couldn’t connect — your networks don’t allow a direct line') : T('Connecting…'))}">${(vr.tries.get(v.pk) || 0) > 2 ? fc.ui.icon('warn') : '…'}</i>` : '') + '</div>').join('') +
+            (inVoice && !v.self && !(v.peer && v.peer.state === 'connected') ? `<i class="cn" title="${E((vr.tries.get(v.pk) || 0) > 2 ? T('Couldn’t connect: your networks don’t allow a direct line') : T('Connecting…'))}">${(vr.tries.get(v.pk) || 0) > 2 ? fc.ui.icon('warn') : '…'}</i>` : '') + '</div>').join('') +
         (inVoice ? `<div class="fclbVbar"><div class="tx"><b>${fc.ui.icon('wifi')}${E(vr.noMic ? T('No microphone, listening only') : T('Voice connected'))}</b><small>${E(lb.name)}</small></div>` +
             fc.ui.btn('', { kind: vr.muted ? 'danger' : 'ghost', size: 'sm', icon: 'mic', act: 'lb-mute', title: vr.muted ? T('Unmute (Ctrl+Shift+M)') : T('Mute (Ctrl+Shift+M)') }) +
             fc.ui.btn('', { kind: vr.cam ? 'success' : 'ghost', size: 'sm', icon: vr.cam ? 'video' : 'videoOff', act: 'lb-cam', title: vr.cam ? T('Turn off camera') : T('Turn on camera') }) +
@@ -2711,7 +2714,7 @@ function topHtml(L) {
     }
     if (view.tab === 'events') {
         return `<span class="ti">${fc.ui.icon('calendar')}<b>${E(T('Events'))}</b></span><span class="sub">${E(T('Sets and meetups planned in this lobby'))}</span>` +
-            `<span class="tl">${canMod(L) ? fc.ui.btn('Plan an event', { kind: 'brand', size: 'sm', icon: 'plus', act: 'lb-plan' }) : ''}</span>`;
+            `<span class="tl">${canMod(L) && L.room.events().length ? fc.ui.btn('Plan an event', { kind: 'brand', size: 'sm', icon: 'plus', act: 'lb-plan' }) : ''}</span>`;
     }
     if (view.tab === 'cup') {
         const tools = TN() ? TN().toolsHtml(L, TNH) : '';
@@ -2734,7 +2737,7 @@ function groupTopHtml(L) {
     const n = L.room.active().length;
     const callers = [...L.live].filter(([pk, p]) => p.v && liveOf(L, pk)).length;
     return `<span class="ti dm gp" data-act="${live ? 'gp-name' : ''}" title="${E(live ? T('Change the group’s name') : '')}">${groupIcon(L, 24)}<b>${E(groupName(lb))}</b></span>` +
-        `<span class="sub">${E(fc.t.plural(n, '{n} member', '{n} members'))}${callers && !inCall ? ' · ' + E(T('a call is on')) : ''}</span><span class="tl">` +
+        `<span class="sub fclbBits">${bits([E(fc.t.plural(n, '{n} member', '{n} members')), callers && !inCall ? E(T('a call is on')) : ''])}</span><span class="tl">` +
         (live && !inCall ? topB('dm-call', 'phone', callers ? T('Join the call') : T('Start a voice call')) + topB('dm-video', 'video', T('Start a video call')) : '') +
         pinsBtn(L) + (live ? topB('gp-add', 'userPlus', T('Add friends to the group')) : '') + `<span class="fclbSrchSlot"></span></span>`;
 }
@@ -2754,7 +2757,7 @@ function groupMembersHtml(L) {
             (m.pk !== L.pk && !friend ? `<i class="mk nf" title="${E(T('Not your friend'))}">${fc.ui.icon('user')}</i>` : '') + '</b>' +
             (sub ? `<small>${x.v ? fc.ui.icon('speaker') : ''}${E(sub)}</small>` : '') + '</span></div>';
     };
-    return `<div class="fclbMh">${E(T('Members — {n}', { n: list.length }))}</div>${list.sort(sort).map(row).join('')}`;
+    return `<div class="fclbMh">${E(T('Members'))}<em>${list.length}</em></div>${list.sort(sort).map(row).join('')}`;
 }
 // someone in a group DM: message them, see their card, add them, remove them (its maker)
 function groupMemberMenu(anchor, L, pk) {
@@ -2861,7 +2864,7 @@ function chatHtml(L) {
             const n = nameOf(L, g.pk, g.n);
             if (g.sys === 'pin') {
                 out += `<div class="fclbSys pin">${fc.ui.icon('pin')}<span>${Th('{name} pinned a message.', 'name', `<b>${E(n)}</b>`)} ` +
-                    `<a data-jump="${E(g.m)}">${E(T('Jump to it'))}</a> · <a data-act="lb-pins">${E(T('See all pinned messages'))}</a></span><time>${E(when(g.at))}</time></div>`;
+                    `<a data-jump="${E(g.m)}">${E(T('Jump to it'))}</a><a data-act="lb-pins">${E(T('See all pinned messages'))}</a></span><time>${E(when(g.at))}</time></div>`;
                 return;
             }
             if (g.sys === 'tn') {
@@ -2909,14 +2912,14 @@ function chatHtml(L) {
             const body = editing ? '<div class="fclbEdSlot"></div>'
                 : it.poll && !it.fw ? pollHtml(L, it)
                 : it.fw ? `<div class="fwd"><div class="fwl">${fc.ui.icon('forward')}<i>${E(T('Forwarded'))}</i></div><div class="fwb"><span class="tx">${richText(it.x, meName)}</span>${embSlot(it)}` +
-                    `<small>${E(it.fw.n)}${it.fw.at ? ' · ' + E(when(it.fw.at)) : ''}</small></div></div>`
+                    `<small class="fclbBits">${bits([E(it.fw.n), it.fw.at ? E(when(it.fw.at)) : ''])}</small></div></div>`
                 : `<span class="tx">${jumbo(it.x) ? jumboHtml(it.x) : richText(it.x, meName)}${it.ed ? `<span class="edt" title="${E(when(it.ed))}"> (${E(T('edited'))})</span>` : ''}</span>${embSlot(it)}`;
             return `<div class="ln${it.poll ? ' hasPoll' : jumbo(it.x) ? ' jumbo' : ''}${mentions(it.x, meName) ? ' at' : ''}${pinned.has(it.id) ? ' pinned' : ''}${editing ? ' editing' : ''}${isSticker(it.x) ? ' stk' : ''}" data-mid="${E(it.id)}"${mine && !it.poll ? ' data-own="1"' : ''} title="${E(when(it.at))}">` +
                 `${body}${!it.fw && !it.poll && !editing && mod('watch-party') ? mod('watch-party').linkHtml(it.x) : ''}${rxHtml(it.id)}</div>`;
         };
         out += `<div class="fclbG${g.re ? ' re' : ''}">${quote}<div class="gr"><span class="av" data-who="${E(g.pk)}">${avatarOf(real, (m && m.g) || g.g, 40)}</span><div class="bd">` +
             `<div class="hd"><b data-who="${E(g.pk)}" style="color:${fc.data.hashColor(real)}"${name !== real ? ` title="${E(real)}"` : ''}>${E(name)}</b>${marks(L, g.pk, king)}` +
-            (dupes.has(g.pk) ? `<i class="mk dup" title="${E(T('Another member uses this name too — this may not be who you think'))}">${fc.ui.icon('warn')}</i>` : '') +
+            (dupes.has(g.pk) ? `<i class="mk dup" title="${E(T('Another member uses this name too. This may not be who you think.'))}">${fc.ui.icon('warn')}</i>` : '') +
             `<time>${E(when(g.at))}</time></div>` +
             g.items.map(line).join('') +
             '</div></div></div>';
@@ -3112,7 +3115,7 @@ function dmTopHtml(L) {
         `<span class="tl">` +
         (can && !inCall ? topB('dm-call', 'phone', st.v ? T('Join the call') : T('Start a voice call')) + topB('dm-video', 'video', T('Start a video call')) : '') +
         pinsBtn(L) + (can && D && D.isFriendPk && D.isFriendPk(d.pk) ? topB('dm-group', 'userPlus', T('Add friends to DM')) : '') +
-        (L.lb.req ? '' : fc.ui.btn('Challenge', { kind: 'sec', size: 'sm', icon: 'sword', act: 'dm-chal', title: T('Challenge {name} to a set', { name }) })) +
+        (L.lb.req ? '' : fc.ui.btn('Challenge', { kind: D && D.canWrite && !D.canWrite(d.pk) ? 'sec' : '', cls: 'was-sec', size: 'sm', icon: 'sword', act: 'dm-chal', title: T('Challenge {name} to a set', { name }) })) +
         `<span class="fclbSrchSlot"></span></span>`;
 }
 
@@ -3129,11 +3132,11 @@ function membersHtml(L) {
         const sub = x.v ? T('In the voice room') : T(ST_TEXT[x.st] || 'Online');
         return `<div class="fclbM${x.on ? '' : ' off'}" data-who="${E(m.pk)}"${name !== m.n ? ` title="${E(m.n)}"` : ''}>` +
             fc.ui.avatar(m.n, { size: 32, status: x.on ? x.st : '' }).replace(/src="[^"]*"/, `src="${E(fc.data.avatarUrl(m.n, m.g, 64))}"`) +
-            `<span class="tx"><b><span class="nm">${E(name)}</span>${marks(L, m.pk, king)}${dupes.has(m.pk) ? `<i class="mk dup" title="${E(T('Another member uses this name too — this may not be who you think'))}">${fc.ui.icon('warn')}</i>` : ''}</b>` +
+            `<span class="tx"><b><span class="nm">${E(name)}</span>${marks(L, m.pk, king)}${dupes.has(m.pk) ? `<i class="mk dup" title="${E(T('Another member uses this name too. This may not be who you think.'))}">${fc.ui.icon('warn')}</i>` : ''}</b>` +
             (x.on ? `<small>${x.v ? fc.ui.icon('speaker') : ''}${E(sub)}</small>` : '') + '</span></div>';
     };
-    return `<div class="fclbMh">${E(T('Online — {n}', { n: on.length }))}</div>${on.map(row).join('')}` +
-        (off.length ? `<div class="fclbMh">${E(T('Offline — {n}', { n: off.length }))}</div>${off.map(row).join('')}` : '');
+    return `<div class="fclbMh">${E(T('Online'))}<em>${on.length}</em></div>${on.map(row).join('')}` +
+        (off.length ? `<div class="fclbMh">${E(T('Offline'))}<em>${off.length}</em></div>${off.map(row).join('')}` : '');
 }
 
 /* ------------------------------------------------------------ lobby home (3.14) */
@@ -3187,21 +3190,21 @@ function homeHtml(L) {
         : canMod(L) ? `<div class="fclbHplan">${fc.ui.icon('calendar')}<span>${E(T('Nothing planned yet.'))}</span>${fc.ui.btn('Plan an event', { kind: 'sec', size: 'sm', icon: 'plus', act: 'lb-plan' })}</div>` : '';
     // who's free: Challenge gets you both into the lobby's game
     const free = p.free.length ? p.free.slice(0, 6).map(x => who(x, x.v ? fc.ui.icon('speaker') + E(T('In the voice room')) : E(T('Online')),
-        fc.ui.btn('Challenge', { kind: 'sec', size: 'sm', icon: 'swords', act: 'lb-hch', cls: 'fclbHgo', attrs: `data-pk="${E(x.pk)}"` }))).join('') : empty(T('Nobody else is free right now.'));
+        fc.ui.btn('Challenge', { kind: 'sec', size: 'sm', icon: 'swords', act: 'lb-hch', cls: 'fclbHgo', attrs: `data-pk="${E(x.pk)}"` }))).join('') : empty(T('Nobody else is free right now. Invite people to get a set going.'));
     const sets = p.playing.length ? p.playing.slice(0, 6).map(x => {
         const opp = oppOf(x.n);
         const url = watchOf(x.n);
         return who(x, `<i class="dot"></i>${E(opp ? T('vs {name}', { name: opp }) : T('In a match'))}`,
-            url ? fc.ui.btn('Watch', { kind: 'sec', size: 'sm', icon: 'eye', act: 'lb-hwatch', cls: 'fclbHwatch', attrs: `data-url="${E(url)}"` }) : '');
-    }).join('') : empty(T('Nobody’s in a set right now.'));
+            url ? fc.ui.btn('Watch', { kind: 'watch', size: 'sm', icon: 'eye', act: 'lb-hwatch', cls: 'fclbHwatch', attrs: `data-url="${E(url)}"` }) : '');
+    }).join('') : empty(T('No sets on right now. Challenge someone.'));
     // the voice room
     const inVoice = !!(vr && vr.id === L.lb.id);
     const vs = [];
     if (inVoice) vs.push({ n: me(), g: myGravatar() });
     L.live.forEach((x, pk) => { if (x.v && liveOf(L, pk) && pk !== L.pk) { const m = L.room.members.get(pk) || {}; vs.push({ n: nameOf(L, pk, m.n || x.n), g: m.g || x.g }); } });
-    const voice = (vs.length ? `<div class="fclbHv">${vs.slice(0, 8).map(v => `<span class="f" title="${E(v.n)}">${avatarOf(v.n, v.g, 32)}<b>${E(v.n)}</b></span>`).join('')}</div>` : empty(T('Nobody’s talking right now.'))) +
+    const voice = (vs.length ? `<div class="fclbHv">${vs.slice(0, 8).map(v => `<span class="f" title="${E(v.n)}">${avatarOf(v.n, v.g, 32)}<b>${E(v.n)}</b></span>`).join('')}</div>` : empty(T('Nobody’s talking. Join to get it started.'))) +
         `<div class="fclbHva">${inVoice ? fc.ui.btn('Leave the voice room', { kind: 'sec', size: 'sm', icon: 'logout', act: 'lb-vleave' })
-            : fc.ui.btn(vs.length ? 'Join them' : 'Join the voice room', { kind: 'success', size: 'sm', icon: 'speaker', act: 'lb-voice' })}</div>`;
+            : fc.ui.btn(vs.length ? 'Join them' : 'Join the voice room', { kind: 'sec', cls: 'was-ok', size: 'sm', icon: 'speaker', act: 'lb-voice' })}</div>`;
     // the top of the leaderboard
     const rows = L.room.board(0).slice(0, 3);
     const board = rows.length ? rows.map((x, i) => {
@@ -3209,7 +3212,7 @@ function homeHtml(L) {
         const name = nameOf(L, x.pk, m.n);
         return `<div class="fclbHb${x.pk === L.pk ? ' me' : ''}" data-who="${E(x.pk)}"><span class="pos p${i + 1}">${i + 1}</span>${avatarOf(m.n || name, m.g, 28)}` +
             `<b><span class="nm">${E(name)}</span>${marks(L, x.pk, king)}</b><span class="wl">${x.w}–${x.l}</span><span class="elo">${x.elo}</span></div>`;
-    }).join('') : empty(T('No sets yet. Sets between members count here by themselves.'));
+    }).join('') : empty(T('No sets yet. Play a member to show up here.'));
     // the latest sets
     const recent = L.room.recent(5);
     const latest = recent.map(s => {
@@ -3218,10 +3221,11 @@ function homeHtml(L) {
             `<span class="sc">${s.w}–${s.l}</span><span class="l" data-who="${E(s.lose)}"><b>${E(nameOf(L, s.lose, b.n))}</b></span><time>${E(fc.fmt.ago(s.at))}</time></div>`;
     }).join('');
     const all = `<span class="fclbHlink" data-act="lb-tab" data-tab="board">${E(T('See the leaderboard'))}</span>`;
+    const boardCard = card('board', T('Leaderboard'), 0, board, rows.length ? all : '');
     return `<div class="fclbHome">${TN() ? TN().homeHtml(L, TNH) : ''}${ev ? `<div class="fclbHnext">${ev}</div>` : ''}` +
-        `<div class="fclbHrow">${card('free', T('Free to play'), p.free.length, free)}${card('sets', T('In a set'), p.playing.length, sets)}</div>` +
-        `<div class="fclbHrow">${card('voice', T('Voice room'), vs.length ? vs.length + '/' + voiceMax(L) : '', voice)}${card('board', T('Leaderboard'), 0, board, rows.length ? all : '')}</div>` +
-        (latest ? `<div class="fclbHrow">${card('latest', T('Latest sets'), 0, latest)}</div>` : '') + '</div>';
+        // 4.8: two columns, the wide one with who you can play. Each card is as tall as what's in it (3.0 and Classic: the rows of two they had)
+        `<div class="fclbHrow"><div class="fclbHcol">${card('free', T('Free to play'), p.free.length, free)}${latest ? card('latest', T('Latest sets'), 0, latest) : boardCard}</div>` +
+        `<div class="fclbHcol">${card('sets', T('In a set'), p.playing.length, sets)}${card('voice', T('Voice room'), vs.length ? vs.length + '/' + voiceMax(L) : '', voice)}${latest ? boardCard : ''}</div></div></div>`;
 }
 
 function eventsHtml(L) {
@@ -3244,10 +3248,10 @@ function evHtml(L, ev) {
         return `<div class="fclbEv${live ? ' live' : ''}" data-ev="${E(ev.e)}"><div class="dt"><small>${E(d.toLocaleDateString(locale(), { weekday: 'short' }))}</small><b>${d.getDate()}</b>` +
             `<small>${E(d.toLocaleDateString(locale(), { month: 'short' }))}</small></div><div class="bd">` +
             `<div class="tt"><b>${E(ev.title)}</b>${ev.ft ? `<span class="ft">FT${ev.ft}</span>` : ''}${live ? `<span class="lv">${E(T('Happening now'))}</span>` : ''}</div>` +
-            `<div class="wh">${fc.ui.icon('clock')}${E(whenEv(ev.when))} · ${E(soonText(ev.when))} · ${Th('by {name}', 'name', E(nameOf(L, ev.by)))}</div>` +
+            `<div class="wh fclbBits">${fc.ui.icon('clock')}${bits([E(whenEv(ev.when)), E(soonText(ev.when)), Th('by {name}', 'name', E(nameOf(L, ev.by)))])}</div>` +
             (ev.desc ? `<p>${richText(ev.desc, '')}</p>` : '') +
             `<div class="go">${faces}<span class="cnt">${E(fc.t.plural(ev.going.length, '{n} going', '{n} going'))}</span></div></div><div class="ac">` +
-            fc.ui.btn('Going', { kind: mine === true ? 'success' : 'sec', size: 'sm', icon: 'check', act: 'lb-rsvp', attrs: `data-e="${E(ev.e)}" data-go="1"` }) +
+            fc.ui.btn('Going', { kind: mine === true ? 'success' : 'sec', size: 'sm', icon: mine === true ? 'check' : '', act: 'lb-rsvp', attrs: `data-e="${E(ev.e)}" data-go="1"` }) +
             fc.ui.btn('Can’t make it', { kind: mine === false ? 'danger' : 'ghost', size: 'sm', act: 'lb-rsvp', attrs: `data-e="${E(ev.e)}" data-go="0"` }) +
             (mod ? fc.ui.btn('', { kind: 'ghost', size: 'sm', icon: 'trash', act: 'lb-evx', title: 'Cancel the event', attrs: `data-e="${E(ev.e)}"` }) : '') + '</div></div>';
     }
@@ -3264,7 +3268,7 @@ function boardHtml(L) {
         rows.map((x, i) => {
             const m = L.room.members.get(x.pk) || {};
             const name = nameOf(L, x.pk, m.n);
-            const streak = x.streak >= 2 ? `<span class="hot">${fc.ui.icon('flame')}${x.streak}</span>` : x.streak <= -2 ? `<span class="cold">${E(T('{n} lost', { n: -x.streak }))}</span>` : '—';
+            const streak = x.streak >= 2 ? `<span class="hot">${fc.ui.icon('flame')}${x.streak}</span>` : x.streak <= -2 ? `<span class="cold">${E(T('{n} lost', { n: -x.streak }))}</span>` : '<span class="cold">–</span>';
             return `<div class="r${i < 3 ? ' top' + (i + 1) : ''}${x.pk === L.pk ? ' me' : ''}" data-who="${E(x.pk)}"><span class="n">${i + 1}</span><span class="p">${avatarOf(m.n || name, m.g, 28)}<b>${E(name)}</b>${marks(L, x.pk, king)}</span>` +
                 `<span>${x.w}–${x.l}</span><span>${Math.round(100 * x.w / Math.max(1, x.sets))}%</span><span>${streak}</span><span class="elo">${x.elo}</span></div>`;
         }).join('') + '</div>' + note;
@@ -3293,7 +3297,9 @@ function renderPage(first) {
     if (main.dataset.tab !== tab) { main.dataset.tab = tab; hideTb(); }
     body.querySelector('.fclbWrap').classList.toggle('dm', dm);
     // 4.2: Invite and Close live in this bar (the page had a second header with the same name over it)
-    set('.fclbEnd', (dm || !L || L.lb.removed || L.lb.closed ? '' : fc.ui.btn('Invite', { kind: 'brand', size: 'sm', icon: 'plus', act: 'lb-invite' })) + topB('lb-close', 'close', T('Close (Esc)')));
+    // (4.8: gold, unless the tab has its own main button: Plan an event, Join a tournament)
+    const quiet = tab === 'cup' || (tab === 'events' && L && canMod(L));
+    set('.fclbEnd', (dm || !L || L.lb.removed || L.lb.closed ? '' : fc.ui.btn('Invite', { kind: quiet ? 'sec' : 'brand', size: 'sm', icon: 'plus', act: 'lb-invite', cls: quiet ? 'was-brand' : '' })) + topB('lb-close', 'close', T('Close (Esc)')));
     // the DM page: the DM list on the left; the Friends view (HOME) or a DM on the right
     if (dm) set('.fclbSide', D && D.sideHtml ? D.sideHtml(view.id) : '');
     if (home) {
@@ -3758,7 +3764,7 @@ function startEdit(L, mid) {
         const box = document.createElement('div');
         box.className = 'fclbEditor';
         box.innerHTML = `<div class="fclbBox"><textarea class="fclbEdIn" rows="1" maxlength="${MAX_TEXT}"></textarea></div>` +
-            `<div class="hint">${E(T('Esc to'))} <a data-ed="x">${E(T('cancel'))}</a> · ${E(T('Enter to'))} <a data-ed="ok">${E(T('save'))}</a></div>`;
+            `<div class="hint fclbBits"><span>${E(T('Esc to'))} <a data-ed="x">${E(T('cancel'))}</a></span><span>${E(T('Enter to'))} <a data-ed="ok">${E(T('save'))}</a></span></div>`;
         box.addEventListener('click', (e) => { const a = e.target.closest('[data-ed]'); if (!a) return; e.stopPropagation(); if (a.dataset.ed === 'ok') saveEdit(); else stopEdit(); });
         view.edEl = box;
     }
@@ -4046,14 +4052,27 @@ const CSS = `
 .fclbTopB .fc-ic { width: 22px; height: 22px; }
 .fclbTopB b { position: absolute; right: 0; bottom: 1px; min-width: 15px; height: 15px; padding: 0 3px; box-sizing: border-box; border-radius: var(--fc-r2); background: var(--lc, var(--fc-accent));
     color: #fff; font: 700 var(--fc-fs-2xs)/15px var(--fc-font); text-align: center; box-shadow: 0 0 0 2px var(--fc-s3); }
+/* short facts on one line, apart by a gap */
+.fclbBits > span + span { margin-left: 10px; }
+.fclbMh em { margin-left: 6px; font-style: normal; font-variant-numeric: tabular-nums; }
+/* 4.8: these buttons are gold or quiet in the 4.0 layout; 3.0 and Classic keep the colour they had */
+html:not(.l4) .fc-btn.was-ok { background: var(--fc-success); color: #fff; }
+html:not(.l4) .fc-btn.was-ok:hover { background: #1a8d4b; }
+html:not(.l4) .fc-btn.was-sec { background: var(--fc-btn); color: #fff; }
+html:not(.l4) .fc-btn.was-sec:hover { background: var(--fc-btn-h); }
+html:not(.l4) .fc-btn.was-brand { background: var(--fc-brand); box-shadow: var(--fc-glow); }
+html:not(.l4) .fclbInvM .fc-modal-f .fc-btn { background: var(--fc-accent); color: var(--fc-on-accent); }
+html:not(.l4) .fclbInvM .fc-modal-f .fc-btn:hover { background: var(--fc-accent-h); }
 /* lobby home (3.14). Chromium 80: margins, no flex gap */
 .fclbHome { max-width: 1080px; margin: 0 auto; padding: 4px 4px 24px; }
 .fclbHnext .fclbEv { margin-bottom: 12px; border-color: var(--lc, var(--fc-accent)); box-shadow: inset 4px 0 0 var(--lc, var(--fc-accent)); }
 .fclbHplan { display: flex; align-items: center; margin-bottom: 12px; padding: 12px 14px; border: 1px dashed var(--fc-divider); border-radius: 10px; color: var(--fc-muted); font: var(--fc-fs-md)/1.3 var(--fc-font); }
 .fclbHplan > .fc-ic { width: 18px; height: 18px; margin-right: 10px; flex: none; }
 .fclbHplan > span { flex: 1; min-width: 0; }
-.fclbHrow { display: flex; align-items: stretch; margin: 0 -6px; }
-.fclbHc { flex: 1 1 0; min-width: 0; margin: 0 6px 12px; padding: 14px 16px 10px; border: 1px solid var(--fc-divider); border-radius: 10px; background: var(--fc-s2); box-sizing: border-box; }
+.fclbHrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin: 0 -6px; }
+.fclbHcol { display: contents; }
+.fclbHc.free { order: 1; } .fclbHc.sets { order: 2; } .fclbHc.voice { order: 3; } .fclbHc.board { order: 4; } .fclbHc.latest { order: 5; grid-column: 1 / -1; }
+.fclbHc { min-width: 0; margin: 0 6px 12px; padding: 14px 16px 10px; border: 1px solid var(--fc-divider); border-radius: 10px; background: var(--fc-s2); box-sizing: border-box; }
 .fclbHc h4 { display: flex; align-items: center; margin: 0 0 6px; color: var(--fc-head); font: 600 var(--fc-fs-md)/20px var(--fc-font); }
 .fclbHc h4 .n { margin-left: 8px; padding: 0 6px; border-radius: 8px; background: var(--fc-s4); color: var(--fc-text); font: 700 var(--fc-fs-sm)/16px var(--fc-font); }
 .fclbHc h4 .tl { margin-left: auto; }
@@ -4070,9 +4089,8 @@ const CSS = `
 .fclbHm .tx small .fc-ic { width: 12px; height: 12px; margin-right: 4px; color: var(--fc-success); flex: none; }
 .fclbHm .tx small .dot { flex: none; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--fc-danger); }
 .fclbHm .fc-btn { flex: none; margin-left: 10px; }
-/* one green Challenge at a time: the row you point at */
-.fclbHm:hover .fclbHgo, html.fc-keys .fclbHgo:focus { background: var(--fc-success); color: #fff; }
-.fclbHm:hover .fclbHwatch, html.fc-keys .fclbHwatch:focus { background: var(--fc-danger); color: #fff; }
+/* one green Challenge at a time: the row you point at (4.0: no green buttons) */
+html:not(.l4) .fclbHm:hover .fclbHgo, html.fc-keys:not(.l4) .fclbHgo:focus { background: var(--fc-success); color: #fff; }
 .fclbHv { display: flex; flex-wrap: wrap; margin: 4px -4px 0; }
 .fclbHv .f { display: flex; flex-direction: column; align-items: center; width: 64px; margin: 0 4px 8px; }
 .fclbHv .f b { max-width: 100%; margin-top: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--fc-text); font: 500 var(--fc-fs-sm)/1.2 var(--fc-font); }
@@ -4096,7 +4114,7 @@ const CSS = `
 .fclbHr .w:hover b, .fclbHr .l:hover b { text-decoration: underline; }
 .fclbHr .sc { flex: none; margin: 0 10px; padding: 2px 7px; border-radius: var(--fc-r1); background: var(--fc-s4); color: var(--fc-head); font: 700 var(--fc-fs-sm)/1.2 var(--fc-font); font-variant-numeric: tabular-nums; }
 .fclbHr time { flex: none; margin-left: auto; padding-left: 12px; color: var(--fc-muted); font: var(--fc-fs-sm)/1 var(--fc-font); }
-@media (max-width: 1100px) { .fclbHrow { display: block; margin: 0; } .fclbHc { margin: 0 0 12px; } }
+@media (max-width: 1100px) { .fclbHrow { grid-template-columns: minmax(0, 1fr); margin: 0; } .fclbHc { margin: 0 0 12px; } }
 /* chat: a run of joins is one line (3.14) */
 .fclbSys.join.many span { cursor: default; }
 .fclbPane { display: none; flex: 1; min-height: 0; overflow-y: auto; padding: 16px; box-sizing: border-box; }
@@ -4263,6 +4281,7 @@ i.mk.dup { color: var(--fc-danger); }
 .fclbSys b { color: var(--fc-head); font-weight: 600; }
 .fclbSys a { color: var(--fc-head); font-weight: 500; cursor: pointer; }
 .fclbSys a:hover { text-decoration: underline; }
+.fclbSys a + a { margin-left: 12px; }
 .fclbLoad { padding: 8px 16px; color: var(--fc-muted); font: var(--fc-fs-ui)/1 var(--fc-font); }
 .fclbFoot { flex: none; padding: 0 16px 20px; }
 .fclbReply { flex: none; padding: 0 16px; }
@@ -4371,6 +4390,7 @@ i.mk.dup { color: var(--fc-danger); }
 .fclbWel .ico .pic { width: 100%; height: 100%; object-fit: cover; }
 .fclbWel .ico .em { font-size: 42px; line-height: 1; }
 .fclbWel h2 { margin: 14px 16px 4px; color: var(--fc-head); font: 700 var(--fc-fs-2xl)/1.25 var(--fc-font); animation: fcRise .3s var(--fc-ease, ease-out) .15s both; }
+.fclbWel .facts > span { display: inline-block; margin: 0 6px; }
 .fclbWel .facts { margin: 0 16px; color: var(--fc-muted); font: var(--fc-fs-ui)/1.4 var(--fc-font); }
 .fclbWel .ds { margin: 12px 24px 0; color: var(--fc-text); font: var(--fc-fs-md)/1.45 var(--fc-font); }
 .fclbWel .wm { margin: 16px 16px 0; padding: 12px 14px; border-left: 3px solid var(--c); border-radius: var(--fc-r2); background: var(--fc-s1); text-align: left; color: var(--fc-text);
@@ -4570,7 +4590,7 @@ i.mk.nf { color: var(--fc-muted); }
 .fclbGiRow { display: flex; align-items: center; margin-bottom: 12px; }
 .fclbGiRow > .fclbGi { margin-right: 14px; }
 .fclbGiRow .fc-btn { margin-right: 8px; }
-.fclbVp i.lv { padding: 0 4px; border-radius: 3px; background: var(--fc-danger); color: #fff; font: 700 var(--fc-fs-2xs)/14px var(--fc-font); }
+.fclbVp i.lv { padding: 0 4px; border-radius: 3px; background: var(--fc-danger); color: #fff; font: 700 var(--fc-fs-2xs)/14px var(--fc-font); text-transform: uppercase; }
 /* the call: tiles, video, the buttons */
 .fclbStage { display: none; }
 .fclbStage.on { position: relative; display: flex; flex-direction: column; flex: none; height: 210px; padding: 12px 12px 8px; box-sizing: border-box; background: #000;
@@ -4625,6 +4645,129 @@ i.mk.nf { color: var(--fc-muted); }
 .fclbScr .q { display: flex; align-items: center; margin-top: 4px; }
 .fclbScr .q > span { margin-right: 12px; color: var(--fc-muted); font: 600 var(--fc-fs-ui)/1.2 var(--fc-font); }
 .fclbScr .q .fc-tabs { border-bottom: 0; }
+
+/* ============ 4.8: lobbies and DMs in the 4.0 look (layout4.js is the reference) ============
+   The lobby's own colour (--lc / --c) stays on its icon and banner. What you press is the accent or a quiet button. */
+/* ---- the rail */
+html.l4 .fclbIco { border-radius: 8px; }
+html.l4 .fclbIco .bd { border-radius: var(--fc-r1); }
+html.l4 .fclbIco.add { color: var(--fc-muted); }
+html.l4 .fclbIco.add:hover { background: var(--fc-accent); color: var(--fc-on-accent); }
+/* ---- headings: the page's title in the display font behind a bar, sections in 15px, groups in 14px */
+html.l4 .fclbBar { height: 60px; background: var(--dc-bg3, var(--fc-s2)); }
+html.l4 .fclbTop { height: 59px; }
+html.l4 .fclbHd { height: 60px; background: var(--dc-bg3, var(--fc-s2)); }
+html.l4 .fclbHd:hover { background: var(--fc-tint-2); }
+html.l4 .fclbHd .nm { font: 400 var(--fc-fs-xl)/1.2 var(--l4-display); }
+html.l4 .fclbTop .ti:not(.dm) { position: relative; padding-left: 14px; }
+html.l4 .fclbTop .ti:not(.dm)::before { content: ''; position: absolute; left: 0; top: 3px; bottom: 3px; width: 4px; background: var(--fc-accent); transform: skewX(-12deg); }
+html.l4 .fclbTop .ti:not(.dm) > .fc-ic { display: none; }
+html.l4 .fclbTop .ti b { font: 400 24px/1.2 var(--l4-display); letter-spacing: .02em; }
+html.l4 .fclbTop .ti b::first-letter { text-transform: uppercase; }
+html.l4 .fclbTop .ti.dm b { font-size: 22px; }
+html.l4 .fclbTop .ti.dm b::first-letter { text-transform: none; }
+html.l4 .fclbTopB { border-radius: var(--fc-r2); }
+html.l4 .fclbTopB b { border-radius: var(--fc-r1); background: var(--fc-s4); color: var(--fc-head); box-shadow: 0 0 0 2px var(--dc-bg3, var(--fc-s2)); }
+html.l4 .fclbSrch { height: 28px; border-radius: 4px; box-shadow: var(--fc-edge); }
+html.l4 .fclbSrch:focus-within { box-shadow: var(--fc-edge), inset 0 -2px 0 var(--fc-accent); }
+html.l4 .fclbCat, html.l4 .fclbMh { position: relative; display: flex; align-items: center; height: 26px; margin: 14px 8px 2px; padding: 0 0 0 11px; color: var(--fc-head);
+    font: 700 var(--fc-fs-md)/26px var(--fc-font); letter-spacing: .01em; text-transform: none; }
+html.l4 .fclbCat { margin-left: 16px; }
+html.l4 .fclbMh:first-child { margin-top: 4px; }
+html.l4 .fclbDmPage .fclbMem > .fclbMh { margin: 17px 16px 6px; }
+html.l4 .fclbDmPage .fclbMem > .fclbM { margin: 1px 8px; }
+html.l4 .fclbMh em { font: 600 var(--fc-fs-sm)/26px var(--fc-font); color: var(--fc-muted); }
+html.l4 .fclbCat::before, html.l4 .fclbMh::before { content: ''; position: absolute; left: 0; top: 7px; bottom: 7px; width: 3px; background: var(--fc-accent); transform: skewX(-12deg); }
+html.l4 .fclbHc h4, html.l4 .fclbPins .h, html.l4 .fclbRes .rh b { position: relative; padding-left: 11px; color: var(--fc-head); font: 700 var(--fc-fs-chat)/20px var(--fc-font); letter-spacing: .01em; }
+html.l4 .fclbHc h4::before, html.l4 .fclbPins .h::before, html.l4 .fclbRes .rh b::before { content: ''; position: absolute; left: 0; top: 3px; height: 14px; width: 3px; background: var(--fc-accent); transform: skewX(-12deg); }
+html.l4 .fclbPins .h { padding: 12px 14px 12px 23px; }
+html.l4 .fclbPins .h::before { left: 12px; top: 15px; }
+html.l4 .fclbPins .h .fc-ic { display: none; }
+html.l4 .fclbRes .rh { height: 60px; }
+/* ---- the side column */
+html.l4 .fclbGame { border-radius: 0; clip-path: var(--l4-cut); }
+html.l4 .fclbGame .ico { border-radius: var(--fc-r2); }
+html.l4 .fclbDesc { margin-bottom: 10px; }
+html.l4 .fclbDesc + .fclbNext { margin-top: 0; }
+html.l4 .fclbNext { margin-bottom: 8px; border-radius: 4px; box-shadow: var(--fc-edge); }
+html.l4 .fclbNext small { white-space: normal; }
+html.l4 .fclbNext small > span { display: inline-block; margin: 0 10px 0 0; }
+html.l4 .fclbNext > .fc-ic { color: var(--fc-muted); }
+html.l4 .fclbCh small { border-radius: 2px; }
+html.l4 .fclbCh.on { background: var(--fc-tint-2); box-shadow: inset 3px 0 0 var(--fc-accent); }
+html.l4 .fclbCh.on > .fc-ic { color: var(--fc-accent); }
+html.l4 .fclbCh.joined { background: var(--fc-tint-1); }
+html.l4 .fclbCh.joined > .fc-ic { color: var(--fc-success); }
+html.l4 .fclbVp i.lv { border-radius: 2px; text-transform: none; }
+/* (what's on is a green icon, muted and hang up a red one: the buttons themselves stay quiet) */
+html.l4 .fclbVbar .fc-btn.success, html.l4 .fclbVbar .fc-btn.danger { background: var(--fc-btn); }
+html.l4 .fclbVbar .fc-btn.success:hover, html.l4 .fclbVbar .fc-btn.danger:hover { background: var(--fc-btn-h); }
+html.l4 .fclbVbar .fc-btn.success { color: var(--fc-success); }
+html.l4 .fclbVbar .fc-btn.danger, html.l4 .fclbVbar .fc-btn[data-act="lb-vleave"] { color: var(--fc-danger); }
+/* ---- cards: square plates */
+html.l4 .fclbHc, html.l4 .fclbEv, html.l4 .fclbBoard, html.l4 .fclbHplan, html.l4 .tnCard, html.l4 .tnBox { border: 0; border-radius: var(--fc-r2); box-shadow: var(--fc-edge); }
+html.l4 .fclbPane { padding-top: 14px; }
+html.l4 .fclbHnext .fclbEv { box-shadow: var(--fc-edge), inset 3px 0 0 var(--fc-accent); }
+html.l4 .fclbHplan { background: var(--fc-s2); }
+html.l4 .fclbHrow { display: flex; align-items: flex-start; margin: 0; }
+html.l4 .fclbHcol { display: block; flex: 1.3 1 0; min-width: 0; }
+html.l4 .fclbHcol + .fclbHcol { flex: 1 1 0; margin-left: 12px; }
+html.l4 .fclbHc { margin: 0 0 12px; padding: 12px 16px 10px; }
+html.l4 .fclbHc h4 .n { border-radius: 2px; }
+html.l4 .fclbHlink { color: var(--fc-accent); }
+html.l4 .fclbHe { padding: 2px 0 6px; }
+html.l4 .fclbHb.me, html.l4 .fclbBoard .r.me { background: var(--fc-tint-2); box-shadow: inset 3px 0 0 var(--fc-accent); }
+html.l4 .fclbHb { border-radius: var(--fc-r1); }
+html.l4 .fclbHb .pos, html.l4 .fclbBoard .r > .n { font: 400 var(--fc-fs-h3)/1 var(--l4-display); letter-spacing: .02em; }
+html.l4 .fclbBoard .hr { font: 700 var(--fc-fs-sm)/1 var(--fc-font); letter-spacing: .01em; text-transform: none; }
+html.l4 .fclbHr .sc { border-radius: 2px; }
+html.l4 .fclbHr .sc { margin: 0 8px; }
+/* events: the date as a plate, your answer as a ticked quiet button */
+html.l4 .fclbEv .dt { border-radius: var(--fc-r1); }
+html.l4 .fclbEv .dt small { color: var(--fc-muted); font: 600 var(--fc-fs-sm)/1.1 var(--fc-font); text-transform: none; }
+html.l4 .fclbEv .dt small::first-letter { text-transform: uppercase; }
+html.l4 .fclbEv .dt b { font: 400 26px/1.15 var(--l4-display); letter-spacing: .02em; }
+html.l4 .fclbEv.live { box-shadow: var(--fc-edge), inset 3px 0 0 var(--fc-success); }
+html.l4 .fclbEv .tt b { font-weight: 700; }
+html.l4 .fclbEv .ft, html.l4 .fclbEv .lv { border-radius: 2px; }
+html.l4 .fclbEv .ac .fc-btn.success, html.l4 .fclbEv .ac .fc-btn.danger { background: var(--fc-btn); color: var(--fc-head); }
+html.l4 .fclbEv .ac .fc-btn.success { box-shadow: inset 0 0 0 1px var(--fc-success); }
+html.l4 .fclbEv .ac .fc-btn.success > .fc-ic { color: var(--fc-success); }
+html.l4 .fclbEv .ac .fc-btn.danger { box-shadow: inset 0 0 0 1px var(--fc-muted); }
+/* ---- the chat */
+html.l4 .fclbHello .ic, html.l4 .fclbHello .ic.own { border-radius: var(--fc-r4); }
+html.l4 .fclbHello h2 { font: 400 34px/1.15 var(--l4-display); letter-spacing: .02em; }
+html.l4 .fclbG .hd b { font-weight: 700; letter-spacing: .01em; }
+html.l4 .fclbG .ln.at { border-left-color: var(--fc-accent); }
+html.l4 .fclbG .rx.me { border-color: var(--fc-accent); }
+html.l4 .fclbPoll { box-shadow: var(--fc-edge); }
+html.l4 .fclbNew span { text-transform: none; font-size: var(--fc-fs-xs); }
+html.l4 .fclbTb .b { border-radius: var(--fc-r1); }
+html.l4 .fclbTb .b.on { color: var(--fc-accent); }
+html.l4 .fclbBox { min-height: 50px; padding-top: 3px; padding-bottom: 3px; box-sizing: border-box; border-radius: 6px; box-shadow: var(--fc-edge); }
+html.l4 .fclbBox:focus-within { box-shadow: var(--fc-edge), inset 0 -2px 0 var(--fc-accent); }
+html.l4 .fclbReBar { border-radius: 6px 6px 0 0; }
+html.l4 .fclbBt.gif { font-weight: 700; }
+html.l4 .fclbCall { border-radius: 4px; }
+/* ---- the call */
+html.l4 .fclbStage .cbb { border-radius: var(--fc-r3); }
+html.l4 .fclbStage .paused, html.l4 .fclbStage .tile .fs { border-radius: 4px; }
+/* ---- dialogs */
+html.l4 .fclbSetTop .pv, html.l4 .fclbWel .ico { border-radius: var(--fc-r4); }
+html.l4 .fclbWel h2 { font: 400 30px/1.15 var(--l4-display); letter-spacing: .02em; }
+html.l4 .fclbWel .wm { border-left-color: var(--fc-accent); }
+html.l4 .fclbHit { border-radius: var(--fc-r2); }
+html.l4 .fclbHit .ico { border-radius: var(--fc-r3); }
+html.l4 .fclbHit .tx b { font: 400 22px/1.2 var(--l4-display); letter-spacing: .02em; }
+html.l4 .fclbFwd .r, html.l4 .fclbFwd .r .ck { border-radius: 4px; }
+html.l4 .fclbFwd .r .lic { border-radius: var(--fc-r3); }
+html.l4 .fclbGi { border-radius: 25%; }
+html.l4 .fclbEv .wh { flex-wrap: wrap; }
+html.l4 .fclbEv .wh > span, html.l4 .fclbSys time { flex: none; white-space: nowrap; }
+html.l4 .fclbSrch { min-width: 0; }
+/* a narrow window: an event's buttons go under it instead of squeezing its text */
+@media (max-width: 1100px) { html.l4 .fclbEv { flex-wrap: wrap; } html.l4 .fclbEv .bd { flex: 1 1 260px; } html.l4 .fclbEv .ac { margin: 10px 0 0 auto; } }
+@media (max-width: 1240px) { html.l4 .fclbHrow { display: block; } html.l4 .fclbHcol + .fclbHcol { margin-left: 0; } }
 `;
 
 /* =================================================================== start */
@@ -4697,7 +4840,7 @@ function remindTick() {
             if (left > 0 && left <= 15 * 60000 && !reminded.has(ev.e + ':soon')) { reminded.add(ev.e + ':soon'); title = T('{event} starts in {n} min', { event: ev.title, n: Math.max(1, Math.round(left / 60000)) }); }
             if (left <= 0 && left > -10 * 60000 && !reminded.has(ev.e + ':now')) { reminded.add(ev.e + ':now'); reminded.add(ev.e + ':soon'); title = T('{event} is starting', { event: ev.title }); }
             if (!title) return;
-            fc.ui.toast(title, { icon: 'calendar', sub: L.lb.name + (ev.ft ? ' · FT' + ev.ft : ''), ms: 12000,
+            fc.ui.toast(title, { icon: 'calendar', sub: L.lb.name + (ev.ft ? ', FT' + ev.ft : ''), ms: 12000,
                 actions: [{ label: T('Open'), fn: () => { openLobby(L.lb.id); view.tab = 'events'; renderPage(); } }] });
             fc.sound.notify('event', () => fc.sound.tone([[660, 0, .08], [880, .1, .08], [1320, .2, .12]], { volume: .5 }));
         });

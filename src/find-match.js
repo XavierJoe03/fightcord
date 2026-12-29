@@ -157,7 +157,7 @@ function render(box) {
     const sub = [
         win == null || win > 2 || !rankTxt ? T('any rank') : T('near your rank ({rank})', { rank: rankTxt }),
         T('up to {ms} ms', { ms: (+cfg.maxPing || 120) + widened * 60 })
-    ].join(' · ');
+    ].join(', ');
     // ranked only: a switch on top (only where ranked sets exist); why there's no FT when your setting is off
     const rk = rankedHere(ctx) ? `<div class="fcfmTop"><label class="fcfmSw" data-act="ranked-only"><input type="checkbox" class="fc-switch-in"${cfg.rankedOnly ? ' checked' : ''}><i class="fc-switch"></i>` +
         `<span>${E(T('Only players who take ranked sets'))}</span></label></div>`
@@ -165,7 +165,7 @@ function render(box) {
     // 3.12: matchmaking (matchmaking.js) on top: queue up with other Fightcord players
     const mmk = mod('matchmaking');
     const mmStrip = mmk && mmk.stripHtml ? mmk.stripHtml(mmCtx(ctx)) : '';
-    box.innerHTML = fc.ui.popHead({ icon: 'target', title: T('Find a match'), sub: E(sub) + ' · ' + E(shortName(ctx.ch.name)) }) +
+    box.innerHTML = fc.ui.popHead({ icon: 'target', title: T('Find a match'), sub: E(sub) + ', ' + E(shortName(ctx.ch.name)) }) +
         `<div class="fc-pb">${mmStrip}${rk}${all.length ? `<div class="fcfmList">${all.slice(0, SHOW).map(c => rowHtml(c, ctx)).join('')}</div>`
             : `${fc.ui.empty({ title: T('Nobody fits right now.'), sub: T('Free players in this channel show up here.'), icon: 'target' })}${widened < 2 ? `<div class="fcfmWiden">${fc.ui.btn('Widen the search', { kind: 'sec', size: 'sm', icon: 'search', act: 'widen' })}</div>` : ''}`}</div>` +
         fc.ui.popFoot(all.length > SHOW ? E(T('{n} more', { n: all.length - SHOW })) : '',
@@ -265,9 +265,9 @@ const CSS = `
 .fcfmPill svg { width: 16px; height: 16px; margin-right: 6px; }
 .fcfmRow { display: flex; align-items: center; padding: 6px 4px; border-radius: var(--fc-r2); }
 .fcfmRow:hover { background: var(--fc-tint-1); }
-.fcfmNote { position: fixed; z-index: var(--fc-z-pop); width: 230px; padding: 10px 12px; border-radius: 10px; pointer-events: none; box-sizing: border-box;
+.fcfmNote { position: fixed; z-index: var(--fc-z-pop); width: 230px; padding: 10px 12px; border-radius: 8px; pointer-events: none; box-sizing: border-box;
     background: var(--fc-s0); color: var(--fc-text); box-shadow: 0 0 0 1px var(--fc-divider), var(--fc-sh3); font: var(--fc-fs-ui)/1.4 var(--fc-font); animation: fcPop var(--fc-fast) var(--fc-ease) both; }
-.fcfmNote .h { display: flex; align-items: center; margin-bottom: 6px; font: 700 var(--fc-fs-xs)/14px var(--fc-font); letter-spacing: .03em; text-transform: uppercase; color: var(--fc-muted); }
+.fcfmNote .h { display: flex; align-items: center; margin-bottom: 6px; font: 700 var(--fc-fs-xs)/14px var(--fc-font); color: var(--fc-muted); }
 .fcfmNote .h .fc-ic { width: 13px; height: 13px; margin-right: 5px; }
 .fcfmNote .h span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fcfmRow .fc-avatar { flex: none; margin-right: 10px; }
@@ -280,7 +280,7 @@ const CSS = `
 .fcfmMeta { display: flex; flex-wrap: wrap; align-items: center; row-gap: 2px; min-width: 0; font-size: var(--fc-fs-sm); color: var(--fc-muted); white-space: nowrap; }
 .fcfmMeta > .fc-tag { flex: none; margin-right: 5px; }
 .fcfmPing { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-style: normal; }
-.fcfmNew, .fcfmRec, .fcfmOdds { flex: none; margin-left: 6px; padding: 1px 7px; border-radius: 10px; font-size: var(--fc-fs-sm); font-weight: 700; }
+.fcfmNew, .fcfmRec, .fcfmOdds { flex: none; margin-left: 6px; padding: 1px 7px; border-radius: var(--fc-pill); font-size: var(--fc-fs-sm); font-weight: 700; }
 /* 3.14: never played them is the usual case, so it reads quietly; a record you have stands out instead */
 .fcfmNew { background: none; color: var(--fc-faint); font-weight: 600; }
 .fcfmRec { background: var(--fc-tint-3); color: var(--fc-text); }

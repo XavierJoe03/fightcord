@@ -1,5 +1,21 @@
 # Changelog
 
+## 4.8.0
+
+> A calmer channel page, lobbies and messages in the same style as the rest, and settings you can find.
+
+- **A calmer channel page.** The game's name and "Ranked" show once, a player's ping shows once, and the moving background stays faint behind the messages. Live matches are in the list on the left, and the match panel says how many there are.
+- **A match panel that fits.** Scout and its Challenge button now show on a normal screen without scrolling (right after a set, you may scroll a little). Click a heading in the panel (Free right now, Goals or Live now) to fold it.
+- **Scout comes to you.** When someone challenges you, their Scout card moves to the top of the panel, and goes back once you answered.
+- **A search bar at the top.** Find a game or player from anywhere. Ctrl+K still works.
+- **Lobbies and direct messages match the rest.** The same headings, corners and buttons as the channel page. A lobby's own colour stays on its picture and banner.
+- **Discover and the game page use their space.** Your profile, matchups and the game library fill the window, without empty boxes.
+- **Settings are easier to find.** Appearance is split into Look, Layout and In the game.
+- Watch buttons look the same everywhere.
+- Shorter, plainer texts in English, Spanish and Portuguese.
+- The welcome screen now offers every Look, with Arena first. Gold is one of the accent colours.
+- A few Spanish and Portuguese texts in watch parties were still in English or used the wrong word. Fixed.
+
 ## 4.7.0
 
 > Watch parties: watch a match or a replay together with your lobby or your friends.

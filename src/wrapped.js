@@ -109,7 +109,7 @@ const monthName = (p) => p.m == null ? String(p.y) : new Date(p.y, p.m, 1).toLoc
 const monthOnly = (p) => p.m == null ? String(p.y) : new Date(p.y, p.m, 1).toLocaleDateString(fc.t.locale(), { month: 'long' });
 const hourName = (h) => new Date(2000, 0, 1, h).toLocaleTimeString(fc.t.locale(), { hour: 'numeric' });
 const face = (rom, ch) => { const mg = mod('matchup-guide'); const e = ch && mg && mg.find ? mg.find(rom, ch) : null; return e && e.face ? e.face : ''; };
-const pct = (r) => r == null ? '—' : Math.round(r * 100) + '%';
+const pct = (r) => r == null ? '–' : Math.round(r * 100) + '%';
 
 // the slides that have something to say: [{ cls, html }]
 function slides(w, p) {
@@ -118,16 +118,16 @@ function slides(w, p) {
     const S = (cls, html) => out.push({ cls, html });
     const when = monthOnly(p);
     S('intro', `<div class="k">${E(T('Fightcord Wrapped'))}</div><div class="big">${E(p.m == null ? T('Your {year}', { year: p.y }) : T('Your {month}', { month: when }))}</div>` +
-        `<div class="sub">${E(T('{n} sets · {h} hours · {nights} nights', { n: fc.fmt.num(w.sets), h: w.hours, nights: w.nights }))}</div><div class="who">${fc.ui.avatar(me, { size: 72 })}<b>${E(me)}</b></div>`);
+        `<div class="sub">${E(T('{n} sets, {h} hours, {nights} nights', { n: fc.fmt.num(w.sets), h: w.hours, nights: w.nights }))}</div><div class="who">${fc.ui.avatar(me, { size: 72 })}<b>${E(me)}</b></div>`);
     S('record', `<div class="k">${E(T('Your record'))}</div><div class="big num"><span class="w">${w.won}</span><i>–</i><span class="l">${w.lost}</span></div>` +
         `<div class="sub">${E(T('{rate} of your sets won, against {n} different players', { rate: pct(w.rate), n: w.opponents }))}</div>`);
     if (w.main) {
         const f = face(w.rom, w.main.char);
         S('main', `<div class="k">${E(T('Your main'))}</div>${f ? `<div class="face"><img src="${E(f)}" alt="" onerror="this.parentNode.remove()"></div>` : ''}<div class="big">${E(w.main.char)}</div>` +
-            `<div class="sub">${E(T('In {n} of your {total} sets', { n: w.main.n, total: w.sets }))}${w.faced ? ' · ' + E(T('you met {char} the most', { char: w.faced.char })) : ''}</div>`);
+            `<div class="sub">${E(T('In {n} of your {total} sets', { n: w.main.n, total: w.sets }))}${w.faced ? ', ' + E(T('you met {char} the most', { char: w.faced.char })) : ''}</div>`);
     }
     if (w.rival) S('rival', `<div class="k">${E(T('Your rival'))}</div><div class="who big">${fc.ui.avatar(w.rival.name, { size: 96 })}<b>${E(w.rival.name)}</b></div>` +
-        `<div class="sub">${E(T('{n} sets together · {w}–{l}', { n: w.rival.n, w: w.rival.w, l: w.rival.l }))}</div>`);
+        `<div class="sub">${E(T('{n} sets together, {w}–{l}', { n: w.rival.n, w: w.rival.w, l: w.rival.l }))}</div>`);
     if (w.nemesis && (!w.rival || w.nemesis.name !== w.rival.name)) S('nemesis', `<div class="k">${E(T('Your nemesis'))}</div><div class="who big">${fc.ui.avatar(w.nemesis.name, { size: 96 })}<b>${E(w.nemesis.name)}</b></div>` +
         `<div class="sub">${E(T('{w}–{l}. Next month, maybe.', { w: w.nemesis.w, l: w.nemesis.l }))}</div>`);
     if (w.best && w.best.w >= 2) S('night', `<div class="k">${E(T('Your best night'))}</div><div class="big">${E(new Date(w.best.at).toLocaleDateString(fc.t.locale(), { weekday: 'long', day: 'numeric', month: 'long' }))}</div>` +
@@ -136,7 +136,7 @@ function slides(w, p) {
     if (w.climb && w.climb.to !== w.climb.from) {
         const up = w.climb.to > w.climb.from;
         S('climb ' + (up ? 'up' : 'down'), `<div class="k">${E(up ? T('You climbed') : T('A tough stretch'))}</div><div class="big num">${fc.fmt.num(w.climb.from)}<i>→</i>${fc.fmt.num(w.climb.to)}</div>` +
-            `<div class="sub">${E(T('ELO in {game} · best {peak}', { game: w.game || w.rom, peak: fc.fmt.num(w.climb.peak) }))}</div>`);
+            `<div class="sub">${E(T('ELO in {game}, best {peak}', { game: w.game || w.rom, peak: fc.fmt.num(w.climb.peak) }))}</div>`);
     }
     if (w.comebacks) S('comeback', `<div class="k">${E(T('Comebacks'))}</div><div class="big num">${w.comebacks}</div><div class="sub">${E(T('sets won after losing the first game'))}</div>`);
     if (w.hour != null) S('hour', `<div class="k">${E(T('Prime time'))}</div><div class="big">${E(hourName(w.hour))}</div><div class="sub">${E(T('when you played the most'))}</div>`);
@@ -248,17 +248,17 @@ async function shareCard(w, p) {
         x.textBaseline = 'alphabetic';
         shadow(true);
         x.font = L.w1 + (oe ? ' 25px ' : ' 22px ') + L.font; x.fillStyle = L.accent;
-        x.fillText((T('Wrapped') + '  ·  ' + monthName(p)).toUpperCase(), 60, 150);
+        x.fillText((T('Wrapped') + '   ' + monthName(p)).toUpperCase(), 60, 150);
         x.font = L.w2 + (oe ? ' 70px ' : ' 64px ') + L.font; x.fillStyle = '#ffffff';
         x.fillText(fit(x, fc.app.me() || 'Me', tw - 60), 60, 218);
         x.font = (oe ? '400 25px ' : '500 24px ') + L.font; x.fillStyle = L.sub;
-        x.fillText(fit(x, w.game ? w.game + (w.main ? '  ·  ' + w.main.char : '') : '', tw - 60), 60, 258);
+        x.fillText(fit(x, w.game ? w.game + (w.main ? '   ' + w.main.char : '') : '', tw - 60), 60, 258);
         shadow(false);
         const tiles = [
             [w.won + '–' + w.lost, T('RECORD'), w.won >= w.lost ? L.win : L.loss],
             [String(w.sets), T('SETS'), '#ffffff'],
             [String(w.hours), T('HOURS'), '#ffffff'],
-            [w.streak ? w.streak + 'W' : '—', T('BEST STREAK'), L.gold]
+            [w.streak ? w.streak + 'W' : '–', T('BEST STREAK'), L.gold]
         ];
         const tW = main ? 196 : 258, gap = main ? 12 : 18;
         tiles.forEach(([v, label, col], k) => {
@@ -279,7 +279,7 @@ async function shareCard(w, p) {
         const lines = [];
         if (w.rival) lines.push([T('Rival'), w.rival.name + '  ' + w.rival.w + '–' + w.rival.l]);
         if (w.nemesis && (!w.rival || w.nemesis.name !== w.rival.name)) lines.push([T('Nemesis'), w.nemesis.name + '  ' + w.nemesis.w + '–' + w.nemesis.l]);
-        if (w.best && w.best.w >= 2) lines.push([T('Best night'), new Date(w.best.at).toLocaleDateString(fc.t.locale(), { day: 'numeric', month: 'short' }) + '  ·  ' + T('{n} wins', { n: w.best.w })]);
+        if (w.best && w.best.w >= 2) lines.push([T('Best night'), new Date(w.best.at).toLocaleDateString(fc.t.locale(), { day: 'numeric', month: 'short' }) + ', ' + T('{n} wins', { n: w.best.w })]);
         if (w.climb && w.climb.to !== w.climb.from) lines.push(['ELO', fc.fmt.num(w.climb.from) + ' → ' + fc.fmt.num(w.climb.to)]);
         lines.slice(0, 4).forEach(([k, v], n) => {
             const px = 60 + (n % 2) * 420, py = 452 + Math.floor(n / 2) * 66;

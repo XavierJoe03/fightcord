@@ -490,7 +490,7 @@ async function buildPreview(raw) {
     if (host === 'replay.fightcade.com') {
         const parts = u.pathname.split('/');
         const emu = parts[1], rom = parts[2];
-        return { kind: 'card', color: '#5865f2', site: T('Fightcade replay'), title: T('Watch replay') + (rom ? ' · ' + rom : ''),
+        return { kind: 'card', color: '#5865f2', site: T('Fightcade replay'), title: T('Watch replay') + (rom ? ', ' + rom : ''),
                  desc: T('Opens in Fightcade') + (emu ? ' (' + emu + ')' : ''), url: raw };
     }
     if (/(^|\.)youtube\.com$|youtu\.be$/.test(host)) {
@@ -858,7 +858,7 @@ function openMulti(input, text, caret) {
     if (!cs.backgroundColor || cs.backgroundColor === 'rgba(0, 0, 0, 0)') ta.style.backgroundColor = 'var(--fc-input, #383a40)';
     const note = document.createElement('div');
     note.className = 'fcxMultiNote';
-    note.textContent = T('Enter sends · Shift+Enter: new line · Esc: back to one line');
+    note.textContent = T('Enter sends, Shift+Enter: new line, Esc: back to one line');
     wrap.appendChild(ta);
     wrap.appendChild(note);
     input.style.visibility = 'hidden';
@@ -992,6 +992,9 @@ const CSS = `
 /* 3.10: country + ping after names */
 .fcNm { display: inline-flex; align-items: center; margin-left: 6px; font-size: var(--fc-fs-2xs); font-weight: 600; line-height: 1; vertical-align: middle; white-space: nowrap; }
 .fcNm:empty { display: none; }
+html.fcx-ms .chatContent .message.chat header .author .pingWrapper { display: none !important; }
+.fcNm i { display: inline-flex; margin-left: 4px; color: var(--fc-muted); }
+.fcNm i .fc-ic { width: 12px; height: 12px; }
 .fcNm .fc-flag { width: 16px; height: 11px; border-radius: 2px; object-fit: cover; }
 .fcNm .fc-flag + b { margin-left: 5px; }
 .fcNm b.good { color: var(--fc-success); }
@@ -1005,8 +1008,8 @@ const CSS = `
 .fcxMotd:hover { background: var(--fc-tint-3); color: var(--fc-text); }
 .fcxMotd > .fc-ic { width: 16px; height: 16px; flex: none; margin-right: 8px; color: var(--fc-accent); }
 .fcxMotd > b { flex: none; color: var(--fc-head); font-weight: 600; margin-right: 10px; }
-.fcxMotd > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.fcxMotd > i { display: inline-flex; flex: none; margin-left: 8px; transition: transform var(--fc-fast); }
+.fcxMotd > span { flex: 0 1 auto; min-width: 0; margin-right: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fcxMotd > i { display: inline-flex; flex: none; margin-left: auto; transition: transform var(--fc-fast); }
 .fcxMotd > i > .fc-ic { width: 16px; height: 16px; }
 .messageWrapper.motd.fcx-motd:not(.fcx-motd-shut) > .fcxMotd > i { transform: rotate(180deg); }
 .messageWrapper.motd.fcx-motd:not(.fcx-motd-shut) > .fcxMotd { margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
@@ -1199,8 +1202,8 @@ function foldNotices(chat) {
         const shut = !cfg.noticeOpen[key];
         w.classList.add('fcx-motd');
         w.classList.toggle('fcx-motd-shut', shut);
-        const sum = noticeSummary(noticeOf(motd)).join(' · ');
-        const html = fc.ui.icon('info') + '<b>' + E(T('Channel info')) + '</b>' + (sum ? '<span>' + E(sum) + '</span>' : '') +
+        const sum = noticeSummary(noticeOf(motd));
+        const html = fc.ui.icon('info') + '<b>' + E(T('Channel info')) + '</b>' + sum.map(x => '<span>' + E(x) + '</span>').join('') +
             '<i title="' + E(T(shut ? 'Show' : 'Hide')) + '">' + fc.ui.icon('chevronDown') + '</i>';
         if (bar.__html !== html) { bar.__html = html; bar.innerHTML = html; }
     });
@@ -1208,14 +1211,18 @@ function foldNotices(chat) {
 
 // 3.10: their country flag and ping after each name (the ping is now's, and it updates)
 const pingTone = (ms) => (ms < 80 ? 'good' : ms < 150 ? 'ok' : 'bad');
-function nameMetaHtml(u) {
+// (noFlag: Fightcade's own flag is already in the line)
+function nameMetaHtml(u, noFlag) {
     if (!u) return '';
     const cc = u.country ? String(u.country.iso_code || u.country || '').toLowerCase() : '';
     const ping = typeof u.ping === 'number' && u.ping > 0 ? Math.round(u.ping) : 0;
-    return (/^[a-z]{2}$/.test(cc) ? fc.ui.flag(cc, (u.country && u.country.full_name) || '') : '') +
-        (ping ? `<b class="${pingTone(ping)}">${ping} ms</b>` : '');
+    const net = u.wlan ? ['wifi', 'Wi-Fi'] : u.proxy ? ['globe', 'VPN'] : null;
+    return (!noFlag && /^[a-z]{2}$/.test(cc) ? fc.ui.flag(cc, (u.country && u.country.full_name) || '') : '') +
+        (ping ? `<b class="${pingTone(ping)}">${ping} ms</b>` + (net ? `<i title="${net[1]}">${fc.ui.icon(net[0])}</i>` : '') : '');
 }
 function nameMeta(chat) {
+    // the number says it: Fightcade's little ping icon beside it goes (its Wi-Fi / VPN sign is with the number)
+    document.documentElement.classList.toggle('fcx-ms', !!cfg.nameMeta);
     if (!cfg.nameMeta) { chat.querySelectorAll('.fcNm').forEach(n => n.remove()); return; }
     const users = fc.app.users() || {};
     // someone in Fightcade's user list by name, any case (as the profile card finds them); the lower-case
@@ -1241,7 +1248,7 @@ function nameMeta(chat) {
             a.insertAdjacentHTML('afterend', `<span class="fcNm" data-fcnm="${E(name)}"></span>`);
             m = a.nextElementSibling;
         } else if (m.dataset.fcnm !== name) m.dataset.fcnm = name;
-        const html = nameMetaHtml(userOf(users, name));
+        const html = nameMetaHtml(userOf(users, name), !!a.querySelector('.flagWrapper'));
         if (m.__html !== html) { m.__html = html; fc.ui.setHtml(m, html); }
     });
 }
@@ -1320,7 +1327,7 @@ function start(f) {
         fields: [
             opt('mentions', 'Mention highlight', 'Yellow highlight when someone @s you'),
             opt('newLine', 'NEW line', 'Red divider where you left off'),
-            opt('hoverActions', 'Hover actions', 'Reply · Copy · Translate · Profile'),
+            opt('hoverActions', 'Hover actions', 'Reply, Copy, Translate, Profile'),
             opt('linkPreviews', 'Link previews', 'YouTube, Twitch, X, imgur, Fightcade… (only well-known sites are ever fetched)'),
             opt('imagePreviews', 'Images, GIFs, clips and audio', 'Pictures, videos and audio from trusted sites (Nostr picture servers, catbox, uguu, imgur, KLIPY, Tenor, Giphy, Discord) show in the chat', (d) => d.linkPreviews),
             opt('blurMedia', 'Blur them until clicked', 'Click a blurred picture to show it', (d) => d.linkPreviews && d.imagePreviews),

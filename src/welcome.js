@@ -30,7 +30,7 @@ const NEWS = [
     { v: '1.9', title: 'Fightcord 2.0', items: [
         ['bolt', N_('Faster and lighter'), N_('One shared core instead of 24 separate plugins: one timer, one page watcher, one Fightcade API client.')],
         ['gear', N_('New settings'), N_('Search every setting, one-click profiles, backup & restore, and a Diagnostics page. Ctrl+, opens it.')],
-        ['trend', N_('Rank & ELO history'), N_('Stats → Progress charts your rank over time — with a celebration when you rank up.')],
+        ['trend', N_('Rank & ELO history'), N_('Stats → Progress charts your rank over time, with a celebration when you rank up.')],
         ['target', N_('Training goals'), N_('Win 5 sets, beat 3 A-ranks, play an hour… tracked live by the ring next to your session record.')],
         ['chart', N_('Match analytics'), N_('Win rate by opponent rank, ping and hour of day, plus a tilt check. Stats → Analytics.')],
         ['bell', N_('Lobby feed'), N_('The Feed button in every channel: joins, matches you can watch, upsets and streaks.')]
@@ -63,7 +63,7 @@ const NEWS = [
     ] },
     { v: '2.7', title: 'Fightcord 2.7', items: [
         ['play', N_('Your style in the emulator'), N_('The bar with the names and score in your matches, in your theme colour. Settings → Appearance → Emulator overlay.')],
-        ['star', N_('Pick the emulator’s font'), N_('Twelve fonts for the names, score and chat in your matches — pixel, arcade, esports — each with a preview.')]
+        ['star', N_('Pick the emulator’s font'), N_('Twelve fonts for the names, score and chat in your matches (pixel, arcade, esports), each with a preview.')]
     ] },
     { v: '2.8', title: 'Fightcord 2.8', items: [
         ['music', N_('A music visualizer'), N_('Bars, a wave or a pulsing ring behind the chat that move with your background music, and punch on every kick. Settings → Appearance → Animated background.')],
@@ -199,6 +199,7 @@ function veteran() {
 const STEPS = ['look', 'features', 'music', 'friends', 'tour'];
 const STEP_LABEL = { look: N_('Look'), features: N_('Features'), music: N_('Music'), friends: N_('Friends'), tour: N_('Tour') };
 const PREVIEW = {
+    arena: ['#0c0f15', '#121722', '#171d29'], ash: ['#202125', '#2b2c31', '#323339'], xmas: ['#0a1512', '#0e1b17', '#12241e'],
     dark: ['#1e1f22', '#2b2d31', '#313338'], amoled: ['#000000', '#0a0a0a', '#151515'],
     classic: ['#202225', '#2f3136', '#36393f'], neon: ['#0d0f1f', '#151833', '#1c2045'],
     crt: ['#050705', '#0a0c0a', '#172017'], strike: ['#0b0909', '#121010', '#241e1b'], tokyo: ['#080616', '#0e0b1f', '#241b47']
@@ -208,11 +209,11 @@ let screen = null, step = 0, unlayer = null;
 
 function lookHtml() {
     const th = mod('discord-theme');
-    if (!th || !th.theme) return `<h2>${ET('Make it yours')}</h2><p class="lead">${ET('The Discord theme is switched off right now — you can turn it on later in Settings → Appearance.')}</p>`;
-    const t = th.theme(), presets = th.presets(), sw = th.swatches();
-    return `<h2>${ET('Make it yours')}</h2><p class="lead">${ET('Pick a look — it changes right away, behind this window too.')}</p>
-        <div class="wlcGrid">${Object.keys(PREVIEW).filter(k => presets[k]).map(k => `<div class="wlcPick${t.enabled && t.preset === k ? ' on' : ''}" data-preset="${k}">
-            <div class="wlcPrev">${PREVIEW[k].map(c => `<i style="background:${c}"></i>`).join('')}<b style="background:${E(t.accent)}"></b></div><span>${ET(presets[k])}</span></div>`).join('')}</div>
+    if (!th || !th.theme) return `<h2>${ET('Make it yours')}</h2><p class="lead">${ET('The Discord theme is switched off right now. You can turn it on later in Settings → Appearance.')}</p>`;
+    const t = th.theme(), looks = th.looks(), sw = th.swatches();
+    return `<h2>${ET('Make it yours')}</h2><p class="lead">${ET('Pick a look. It changes right away, behind this window too.')}</p>
+        <div class="wlcGrid">${Object.keys(looks).filter(k => PREVIEW[looks[k].preset]).map(k => `<div class="wlcPick${t.enabled && t.preset === looks[k].preset ? ' on' : ''}" data-look="${k}">
+            <div class="wlcPrev">${PREVIEW[looks[k].preset].map(c => `<i style="background:${c}"></i>`).join('')}<b style="background:${E(t.enabled && t.preset === looks[k].preset ? t.accent : looks[k].accent)}"></b></div><span>${ET(looks[k].name)}</span></div>`).join('')}</div>
         <h3>${ET('Accent colour')}</h3><div class="wlcSwatches">${Object.keys(sw).map(n => `<span class="wlcSw${sw[n] === t.accent ? ' on' : ''}" data-accent="${sw[n]}" title="${ET(n)}" style="background:${sw[n]}"></span>`).join('')}</div>`;
 }
 
@@ -231,7 +232,7 @@ function musicHtml() {
     const list = m.tracks(), cur = m.current();
     const s = mod('fightcord'), P = s && s.profiles ? s.profiles() : {}, prof = s && s.profile ? s.profile() : '';
     const offNext = prof && P[prof] && P[prof].off.includes('music.js');
-    return `<h2>${ET('Lobby music')}</h2>${offNext ? `<div class="wlcNote">${ET('The {profile} profile you picked switches music off from the next start.', { profile: T(P[prof].label) })}</div>` : ''}<p class="lead">${ET('Fightcord can play a track on a loop while you’re in the lobby, and pause it during matches. It doesn’t come with any music — add your own mp3 or ogg.')}</p>
+    return `<h2>${ET('Lobby music')}</h2>${offNext ? `<div class="wlcNote">${ET('The {profile} profile you picked switches music off from the next start.', { profile: T(P[prof].label) })}</div>` : ''}<p class="lead">${ET('Fightcord can play a track on a loop while you’re in the lobby, and pause it during matches. It doesn’t come with any music. Add your own mp3 or ogg.')}</p>
         <div class="wlcList">${list.map(f => `<div class="wlcRow${f === cur ? ' on' : ''}" data-track="${E(f)}">${fc.ui.icon('music')}<span>${E(f.replace(/\.[^.]+$/, ''))}</span></div>`).join('')}
             <div class="wlcRow${cur ? '' : ' on'}" data-track="">${fc.ui.icon('close')}<span>${ET('No music')}</span></div></div>
         <div class="wlcBtns">${fc.ui.btn('Add a track…', { kind: 'sec', icon: 'plus', act: 'add-track' })}</div>
@@ -240,7 +241,7 @@ function musicHtml() {
 
 function friendsHtml() {
     const tip = (icon, b, s) => `<div class="wlcTip">${fc.ui.icon(icon)}<div><b>${ET(b)}</b><span>${ET(s)}</span></div></div>`;
-    return `<h2>${ET('Friends & notes')}</h2><p class="lead">${ET('Fightcade has no friends list — Fightcord adds one, kept on your PC.')}</p>
+    return `<h2>${ET('Friends & notes')}</h2><p class="lead">${ET('Fightcade has no friends list. Fightcord adds one, kept on your PC.')}</p>
         ${tip('star', N_('Right-click anyone → Add friend'), N_('You’ll hear when friends come online or start a match, with a button to watch.'))}
         ${tip('users', N_('/friends opens your list'), N_('Who’s online, what they’re playing, and your record against each of them.'))}
         ${tip('note', N_('Notes & tags'), N_('Right-click → Note (or /note name) to remember a player: “turtles”, “good games”. It shows on their challenge.'))}
@@ -283,8 +284,8 @@ function openWelcome(at) {
         screen = document.createElement('div');
         screen.id = 'wlcScreen';
         screen.innerHTML = `<div class="wlcCard"><div class="wlcHead"><div class="wlcLogo">${fc.ui.icon('bolt')}</div>` +
-            `<div class="wlcTitle"><b>${ET('Welcome to Fightcord')}</b><span>${ET('Discord-style Fightcade — let’s set it up')}</span></div>` +
-            `${fc.ui.btn('Skip', { kind: 'ghost', size: 'sm', act: 'skip', title: 'Skip — you can replay this from Settings → About' })}</div>` +
+            `<div class="wlcTitle"><b>${ET('Welcome to Fightcord')}</b><span>${ET('Discord-style Fightcade. Let’s set it up')}</span></div>` +
+            `${fc.ui.btn('Skip', { kind: 'ghost', size: 'sm', act: 'skip', title: 'Skip. You can replay this from Settings → About' })}</div>` +
             `<div class="wlcDots"></div><div class="wlcBody"></div>` +
             `<div class="wlcFoot">${fc.ui.btn('Back', { kind: 'ghost', act: 'back' })}<span class="sp"></span>${fc.ui.btn('Next', { kind: 'brand', act: 'next' })}</div></div>`;
         screen.addEventListener('mousedown', (e) => e.stopPropagation());
@@ -300,12 +301,11 @@ function onClick(e) {
     const t = e.target;
     const d = t.closest('[data-step]');
     if (d) { step = +d.dataset.step; render(); return; }
-    const pr = t.closest('[data-preset]');
+    const pr = t.closest('[data-look]');
     if (pr) {
         const th = mod('discord-theme');
-        // the 2.11 Looks bring their font, background and emulator font along
-        if (th.looks && th.looks()[pr.dataset.preset] && ['crt', 'strike', 'tokyo'].includes(pr.dataset.preset)) th.applyLook(pr.dataset.preset);
-        else th.setTheme({ preset: pr.dataset.preset, enabled: true });
+        // a Look brings its colours, accent, font, background and emulator font along
+        th.applyLook(pr.dataset.look);
         render(); return;
     }
     const ac = t.closest('[data-accent]');
@@ -318,7 +318,7 @@ function onClick(e) {
             render();
             if (was !== pf.dataset.profile) {
                 const note = screen.querySelector('[data-note="profile"]');
-                note.textContent = T('Saved — it takes effect the next time Fightcade starts.');
+                note.textContent = T('Saved. It takes effect the next time Fightcade starts.');
                 note.classList.add('ok');
             }
         }
@@ -467,14 +467,14 @@ function closeTour() {
 
 const CSS = `
 #wlcScreen { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: var(--fc-z-modal); display: flex; align-items: center; justify-content: center;
-    background: radial-gradient(ellipse at 30% 0%, rgba(79,99,240,.35), transparent 60%), radial-gradient(ellipse at 90% 100%, rgba(139,92,246,.3), transparent 55%), rgba(8,9,20,.88);
+    background: rgba(6,8,12,.86);
     font: var(--fc-fs-md)/1.45 var(--fc-font); color: var(--fc-text); animation: fcIn var(--fc-med) var(--fc-ease) both; }
 #wlcScreen .wlcCard { width: 720px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); display: flex; flex-direction: column;
     border-radius: var(--fc-r4); background: var(--fc-s0); box-shadow: 0 0 0 1px var(--fc-divider), var(--fc-sh3), 0 0 80px rgba(79,99,240,.25);
     animation: fcPop var(--fc-slow) var(--fc-ease) both; }
 #wlcScreen .wlcHead { display: flex; align-items: center; padding: 20px 20px 12px 24px; }
 #wlcScreen .wlcLogo { width: 44px; height: 44px; border-radius: 14px; display: flex; align-items: center; justify-content: center; margin-right: 14px; flex: none;
-    background: linear-gradient(135deg, var(--fc-blurple), var(--fc-violet)); color: #fff; box-shadow: 0 0 24px rgba(34,227,242,.25); }
+    background: var(--fc-accent); color: var(--fc-on-accent, #fff); }
 #wlcScreen .wlcLogo .fc-ic { width: 24px; height: 24px; }
 #wlcScreen .wlcTitle { flex: 1; min-width: 0; }
 #wlcScreen .wlcTitle b { display: block; font-size: var(--fc-fs-xl); color: var(--fc-head); }
@@ -487,10 +487,10 @@ const CSS = `
 #wlcScreen .wlcBody { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 24px; }
 #wlcScreen .wlcStep { animation: fcRise var(--fc-med) var(--fc-ease) both; }
 #wlcScreen h2 { margin: 0 0 4px; font-size: var(--fc-fs-h3); color: var(--fc-head); }
-#wlcScreen h3 { margin: 18px 0 8px; font-size: var(--fc-fs-sm); text-transform: uppercase; letter-spacing: .04em; color: var(--fc-muted); }
+#wlcScreen h3 { margin: 18px 0 8px; font-size: var(--fc-fs-sm); color: var(--fc-muted); }
 #wlcScreen .lead { margin: 0 0 16px; color: var(--fc-muted); }
 #wlcScreen .wlcGrid { display: flex; flex-wrap: wrap; margin: 0 -6px; }
-#wlcScreen .wlcPick { width: calc(25% - 12px); margin: 0 6px 12px; padding: 8px; border-radius: var(--fc-r3); background: var(--fc-s1); cursor: pointer;
+#wlcScreen .wlcPick { width: calc(20% - 12px); box-sizing: border-box; margin: 0 6px 12px; padding: 8px; border-radius: var(--fc-r3); background: var(--fc-s1); cursor: pointer;
     box-shadow: var(--fc-edge); transition: box-shadow var(--fc-fast), transform var(--fc-fast); box-sizing: border-box; }
 #wlcScreen .wlcGrid.three .wlcPick { width: calc(33.33% - 12px); }
 #wlcScreen .wlcPick:hover { transform: translateY(-2px); }
@@ -567,7 +567,7 @@ function start(f) {
     fc.settings.block({
         id: 'welcome', section: 'about', title: 'Welcome & tour', store, order: 10,
         fields: [
-            { type: 'button', label: 'The welcome screen', hint: 'Look, features, music and friends — the first-start setup', button: 'Open', act: 'welcome',
+            { type: 'button', label: 'The welcome screen', hint: 'Look, features, music and friends: the first-start setup', button: 'Open', act: 'welcome',
                 onClick: () => { const s = mod('fightcord'); if (s && s.close) s.close(); openWelcome(0); } },
             { type: 'button', label: 'Tour', hint: 'Spotlights the parts of Fightcade that Fightcord changes', button: 'Start', act: 'tour',
                 onClick: () => { const s = mod('fightcord'); if (s && s.close) s.close(); setTimeout(startTour, 200); } },

@@ -235,7 +235,7 @@ function insertAtCaret(el, text) {
 
 function toast(msg) {
     const lines = String(msg).split('\n').filter(Boolean);
-    fc.ui.toast(lines[0], { icon: 'chat', sub: lines.slice(1).join(' · '), ms: 6000 });
+    fc.ui.toast(lines[0], { icon: 'chat', sub: lines.slice(1).join(', '), ms: 6000 });
 }
 
 function handleEmojiCommand(arg) {
@@ -317,7 +317,7 @@ function renderPopup() {
                 ${h.custom ? '<span style="flex:none;margin-left:6px;font-size:10px;opacity:.45;">' + escapeHtml(T('custom')) + '</span>' : ''}
             </div>`;
         }).join('') +
-        `<div style="padding:5px 8px 2px;font-size:10px;opacity:.4;">${escapeHtml(T('↑↓ select · Tab / Enter pick · Esc close'))}</div>`;
+        `<div style="padding:5px 8px 2px;font-size:10px;opacity:.4;">${escapeHtml(T('↑↓ select, Tab / Enter pick, Esc close'))}</div>`;
 }
 
 function updatePopup(input) {
@@ -431,8 +431,8 @@ function pickerCell(name, emo) {
 }
 
 function pickerBody(q) {
-    const head = (t) => `<div style="padding:8px 4px 2px;font-size:10px;letter-spacing:.06em;opacity:.5;
-        text-transform:uppercase;">${escapeHtml(T(t))}</div>`;
+    const head = (t) => `<div style="padding:8px 4px 2px;font-size:10px;opacity:.5;
+        ">${escapeHtml(T(t))}</div>`;
     if (q) {
         const hits = search(q.replace(/\s+/g, '_'), 64);
         return hits.length ? hits.map(h => pickerCell(h.name, h.emoji)).join('')
@@ -469,7 +469,7 @@ function openPicker(anchor, onPick) {
             background:rgba(0,0,0,.35);border:1px solid var(--mainColor-light,rgba(255,255,255,.25));">
         <div class="emjGrid" style="height:260px;overflow-y:auto;margin-top:6px;"></div>
         <div class="emjFoot" style="height:18px;padding-top:6px;font-size:12px;opacity:.6;white-space:nowrap;
-            overflow:hidden;text-overflow:ellipsis;">${escapeHtml(T('Click to insert · shift-click keeps it open'))}</div>`;
+            overflow:hidden;text-overflow:ellipsis;">${escapeHtml(T('Click to insert, shift-click keeps it open'))}</div>`;
 
     const grid = box.querySelector('.emjGrid');
     const foot = box.querySelector('.emjFoot');
@@ -564,7 +564,7 @@ function start(f) {
         fields: [
             { key: 'enabled', type: 'switch', label: 'Convert :sob: → 😭', hint: 'When you send' },
             { key: 'autocomplete', type: 'switch', label: 'Suggestions', hint: 'A popup while typing :so…', show: (d) => d.enabled, onChange: (v) => { if (!v) closePopup(); } },
-            { type: 'note', label: '🙂 button by the chat box · /emoji add salt 🧂 for your own · :flag_jp: for flags' }
+            { type: 'note', label: '🙂 button by the chat box, /emoji add salt 🧂 for your own, :flag_jp: for flags' }
         ]
     });
     ensureChatButton();

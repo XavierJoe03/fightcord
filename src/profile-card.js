@@ -136,11 +136,11 @@ function cardHtml() {
     const banner = d.main && d.main.rom ? fc.ui.cardBanner(d.main.rom, 'var(--fc-brand)') : 'linear-gradient(120deg,var(--fc-accent),#8b5cf6 60%,#22e3f2)';
     const streak = d.tStreak.n >= 2 ? (d.tStreak.kind === 'won' ? T('{n} win streak', { n: d.tStreak.n }) : T('{n} losses in a row', { n: d.tStreak.n })) : '';
     const stats = fc.ui.stats([
-        { label: 'Tonight', value: d.tonight ? E(d.tRec.w + '–' + d.tRec.l) : '—',
+        { label: 'Tonight', value: d.tonight ? E(d.tRec.w + '–' + d.tRec.l) : '–',
             sub: (d.tStreak.n >= 2 && d.tStreak.kind === 'won' ? fc.ui.ic('flame', 'fill') : '') + E(streak || (d.tonight ? T.plural(d.tonight, '{n} set', '{n} sets') : T('no sets yet'))) },
-        { label: 'All time', value: t ? E(t.w + '–' + t.l) : '—', sub: E(t && t.rate != null ? Math.round(t.rate * 100) + '% · ' + T.plural(t.n, '{n} set', '{n} sets') : T('play a set first')) },
-        { label: 'Best streak', value: d.st && d.st.bestW ? E(d.st.bestW + 'W') : '—', sub: E(T('longest run of wins')) },
-        { label: 'Main game', value: E(d.main ? d.main.name : '—'), sub: d.main ? E(T.plural(d.main.n, '{n} set', '{n} sets')) : '', title: d.main ? d.main.name : '' }
+        { label: 'All time', value: t ? E(t.w + '–' + t.l) : '–', sub: E(t && t.rate != null ? Math.round(t.rate * 100) + '%, ' + T.plural(t.n, '{n} set', '{n} sets') : T('play a set first')) },
+        { label: 'Best streak', value: d.st && d.st.bestW ? E(d.st.bestW + 'W') : '–', sub: E(T('longest run of wins')) },
+        { label: 'Main game', value: E(d.main ? d.main.name : '–'), sub: d.main ? E(T.plural(d.main.n, '{n} set', '{n} sets')) : '', title: d.main ? d.main.name : '' }
     ]);
     const g = mod('goals');
     const pr = mod('presence');
@@ -713,7 +713,7 @@ html.fcpc-on .buttonBar .userButton .userStateMenu { opacity: 0 !important; poin
 .pcEdFrames { display: flex; flex-wrap: wrap; margin-right: -8px; }
 .pcEdMnGame { max-width: 100%; }
 .pcEdMains { display: grid; grid-template-columns: repeat(auto-fill, 36px); grid-gap: 4px; margin: 8px 0 4px; }
-.pcEdMains button { display: block; width: 36px; height: 36px; padding: 1px; border: 0; border-radius: 10px; background: none; cursor: pointer; opacity: .55;
+.pcEdMains button { display: block; width: 36px; height: 36px; padding: 1px; border: 0; border-radius: 8px; background: none; cursor: pointer; opacity: .55;
     transition: opacity var(--fc-fast), box-shadow var(--fc-fast); }
 .pcEdMains button:hover, html.fc-keys .pcEdMains button:focus { opacity: .9; }
 .pcEdMains button.sug { opacity: .85; box-shadow: inset 0 0 0 1.5px var(--fc-tint-4); }
@@ -736,7 +736,7 @@ html.fcpc-on .buttonBar .userButton .userStateMenu { opacity: 0 !important; poin
 .pcEdNsWarn { display: none; align-items: center; font-size: var(--fc-fs-sm); color: var(--fc-warning); }
 .pcEdNsWarn .fc-ic { margin-right: 6px; }
 .pcEdNsCol.dark .pcEdNsWarn { display: flex; }
-.pcPrev { position: relative; overflow: hidden; border-radius: 10px; background: var(--fc-s0); box-shadow: 0 0 0 1px var(--fc-divider), var(--fc-sh2, 0 4px 14px rgba(0,0,0,.3)); }
+.pcPrev { position: relative; overflow: hidden; border-radius: 8px; background: var(--fc-s0); box-shadow: 0 0 0 1px var(--fc-divider), var(--fc-sh2, 0 4px 14px rgba(0,0,0,.3)); }
 .pcPrevB { padding: 0 16px 16px; }
 .pcPrevB .fc-cmsg { margin-top: 12px; pointer-events: none; }
 .pcEdHint { margin-top: 8px; }

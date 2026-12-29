@@ -63,7 +63,10 @@ Desinstalar: `./install.sh --uninstall`. El Flatpak todavía no acepta mods, y l
 ## Qué obtienes
 
 **El look**
-- **Nuevo en 4.7: sesiones en grupo (Windows, juegos de FBNeo).** Mira una partida o una repetición junto con una sala
+- **Nuevo en 4.8: un aspecto más tranquilo.** La página del canal muestra cada cosa una sola vez, los lobbies y los mensajes
+  directos combinan con el resto, Descubrir y la página del juego llenan la ventana, y los ajustes de apariencia están en
+  tres pestañas.
+- **Sesiones en grupo (Windows, juegos de FBNeo).** Mira una partida o una repetición junto con una sala
   privada, un grupo o un amigo: la repetición empieza para todos en el mismo momento, con su chat al lado y la voz abierta.
 - **Clips y repeticiones en una sala (Windows, juegos de FBNeo).** Pulsa Clip mientras miras y los últimos
   30 segundos se convierten en un video con el sonido del propio juego: recórtalo, guárdalo o envíalo. Las repeticiones

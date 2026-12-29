@@ -20,6 +20,7 @@ const T = (s, v) => fc.t(s, v);
 const ET = (s, v) => E(fc.t(s, v));
 const N_ = (s) => s;
 const mod = (id) => fc.modules.get(id);
+const num = (n) => Number(n).toLocaleString(fc.t.locale());
 const lc = (s) => String(s || '').toLowerCase();
 const shortName = (full) => String(full || '').replace(/\s*\([^)]*\)\s*$/, '');
 
@@ -74,6 +75,15 @@ function rankRow(r, i, rom) {
     };
 }
 
+// a chart's scale on round numbers: { min, max, steps }, three to five steps that hold every value
+function niceAxis(lo, hi) {
+    for (const by of [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000]) {
+        const min = Math.floor(lo / by) * by, steps = Math.max(3, Math.ceil((hi - min) / by));
+        if (steps <= 5) return { min, max: min + by * steps, steps };
+    }
+    return { min: lo, max: hi, steps: 4 };
+}
+
 /* -------------------------------------------------------------------- state */
 
 // what you click on here waits out a slow-down pause (up to 2 minutes) instead of failing
@@ -118,7 +128,7 @@ function noteShape(kind, row) { if (shapes[kind] || !row) return; shapes[kind] =
 const view = { tab: 'rankings', channel: '', rom: '', links: {}, who: '' };
 const rk = { rows: [], done: false, busy: false, err: '', q: '', rom: '' };
 const rp = { rows: [], done: false, busy: false, err: '', filter: 'all', rom: '' };
-const pf = { name: '', user: null, busy: false, err: '' };
+const pf = { name: '', user: null, busy: false, err: '', q: '' };       // q: what you're typing in the player search
 const mu = { q: '', as: null };                     // the character search, and who you play (null = your most-played)
 let page = null;
 
@@ -181,7 +191,7 @@ async function loadProfile(name) {
 
 const flag = (cc) => cc ? fc.ui.flag(cc) : '';
 const onlineDot = (name) => { const s = fc.app.status(name); return s === 'on' || s === 'playing' ? `<i class="ghDot ${s}"></i>` : ''; };
-const waitNote = () => fc.api.blockedFor() > 0 ? `<div class="ghWait">${fc.ui.ic('clock')}<span>${ET('Fightcade asked to slow down — loading in {s}s', { s: Math.ceil(fc.api.blockedFor() / 1000) })}</span></div>` : '';
+const waitNote = () => fc.api.blockedFor() > 0 ? `<div class="ghWait">${fc.ui.ic('clock')}<span>${ET('Fightcade asked to slow down, loading in {s}s', { s: Math.ceil(fc.api.blockedFor() / 1000) })}</span></div>` : '';
 const shimmer = (n) => waitNote() + fc.ui.skeleton(n || 6, 40);
 const failed = (msg, act) => `<div class="ghErr">${fc.ui.icon('warn')}<span>${ET('Fightcade didn’t answer')} (${E(msg)})</span>${fc.ui.btn('Try again', { kind: 'sec', size: 'sm', act })}</div>`;
 const siteLink = (key) => view.links[key] ? `<span class="ghSite" data-site="${E(key)}">${fc.ui.ic('link')}${ET('Open on fightcade.com')}</span>` : '';
@@ -197,7 +207,7 @@ function rankingsHtml() {
         `<span class="pos${r.pos <= 3 ? ' top' + r.pos : ''}">${r.pos}</span>` +
         `<span class="who">${ava(r.name, 28, r.gravatar)}${onlineDot(r.name)}${flag(r.cc)}<b data-scout="${E(r.name)}">${E(r.name)}</b></span>` +
         `<span class="rk">${r.rank ? fc.ui.tag(r.rank) : ''}</span>` +
-        `<span class="num">${r.matches.toLocaleString(fc.t.locale())}</span><span class="num">${r.hours ? r.hours.toLocaleString(fc.t.locale()) + ' h' : '—'}</span></div>`).join('');
+        `<span class="num">${num(r.matches)}</span><span class="num">${r.hours ? num(r.hours) + ' h' : ''}</span></div>`).join('');
     const none = rk.q && !rows.length ? `<div class="ghEmpty">${ET('No one called “{q}” in the loaded ranks.', { q: rk.q })} ${fc.ui.btn(T('Look up {name}', { name: rk.q }), { kind: 'sec', size: 'sm', act: 'lookup' })}</div>` : '';
     return head + `<div class="ghCols"><span>#</span><span>${ET('Player')}</span><span>${ET('Rank')}</span><span>${ET('Matches')}</span><span>${ET('Played')}</span></div>` +
         `<div class="ghList">${list}</div>${none}` +
@@ -222,7 +232,7 @@ function savedHtml() {
         const known = x.sa != null && x.sb != null;
         return `<div class="ghRep">${pl(x.a, known && x.sa > x.sb)}<span class="sc">${known ? `${x.sa} – ${x.sb}` : 'vs'}</span>${pl(x.b, known && x.sb > x.sa, true)}` +
             `<span class="meta">${x.ft ? 'FT' + x.ft : ''}</span><span class="when">${x.at ? E(fc.fmt.ago(x.at)) : ''}</span>` +
-            fc.ui.btn('Watch', { size: 'sm', icon: 'play', cls: 'ghWatch', attrs: `data-replay="${E(x.u)}" data-p1="${E(x.a)}" data-p2="${E(x.b)}"`, title: 'Watch the replay in Fightcade' }) + starHtml(x.q, true) +
+            fc.ui.btn('Watch', { kind: 'watch', size: 'sm', icon: 'eye', cls: 'ghWatch', attrs: `data-replay="${E(x.u)}" data-p1="${E(x.a)}" data-p2="${E(x.b)}"`, title: 'Watch the replay in Fightcade' }) + starHtml(x.q, true) +
             `<div class="ghSub"><button type="button" class="ghNote${x.note ? '' : ' none'}" data-sv-note="${E(x.q)}" title="${ET('Edit the note')}">${fc.ui.ic('note')}<span>${x.note ? E(x.note) : ET('Add a note')}</span></button>${sv.all ? `<span class="g">${E(shortName(x.game) || x.rom)}</span>` : ''}</div></div>`;
     }).join('')}</div>`;
 }
@@ -254,11 +264,11 @@ function replaysHtml() {
         const [a, b] = r.players;
         if (!a || !b) return '';
         const sc = a.score != null && b.score != null ? `${a.score} – ${b.score}` : 'vs';
-        const when = r.live ? `<span class="live">● ${ET('LIVE')}</span>` : r.at ? E(fc.fmt.ago(r.at)) : '';
-        const meta = [r.ft ? 'FT' + r.ft : '', r.dur ? Math.round(r.dur / 60) + ' min' : ''].filter(Boolean).join(' · ');
+        const when = r.live ? `<span class="live">● ${ET('Live')}</span>` : r.at ? E(fc.fmt.ago(r.at)) : '';
+        const meta = [r.ft ? 'FT' + r.ft : '', r.dur ? Math.round(r.dur / 60) + ' min' : ''].filter(Boolean).map(x => `<span>${E(x)}</span>`).join('');
         return `<div class="ghRep">${side(a, r.winner === 0)}<span class="sc">${sc}</span>${side(b, r.winner === 1, true)}` +
-            `<span class="meta">${E(meta)}</span><span class="when">${when}</span>` +
-            (r.replay ? fc.ui.btn('Watch', { size: 'sm', icon: 'play', cls: 'ghWatch', attrs: `data-replay="${E(r.replay)}"`, title: 'Watch the replay in Fightcade' }) : '<span class="ghWatch none"></span>') +
+            `<span class="meta">${meta}</span><span class="when">${when}</span>` +
+            (r.replay ? fc.ui.btn('Watch', { kind: 'watch', size: 'sm', icon: 'eye', cls: 'ghWatch', attrs: `data-replay="${E(r.replay)}"`, title: 'Watch the replay in Fightcade' }) : '<span class="ghWatch none"></span>') +
             (r.replay && keep ? starHtml(r.quark, keep.has(r.quark)) : '<span></span>') + '</div>';
     }).join('');
     return bar + `<div class="ghList">${list}</div>` + (!rp.done ? `<div class="ghMore">${rp.busy ? shimmer(2) : fc.ui.btn('Load more', { kind: 'sec', size: 'sm', act: 'rp-more' })}</div>` : '');
@@ -276,9 +286,9 @@ function eventsHtml() {
         return `<div class="ghEv${e.why ? ' on' : ''}${live ? ' live' : ''}" data-ev="${E(e.key)}">` +
             `<div class="dt"><b>${E(d.toLocaleDateString(fc.t.locale(), { weekday: 'short' }))}</b><span>${d.getDate()}</span></div>` +
             (e.image ? `<div class="art" style="background-image:url('${E(e.image)}')"></div>` : '<div class="art none"></div>') +
-            `<div class="tx"><b>${E(e.name)}</b><span>${E(d.toLocaleTimeString(fc.t.locale(), { hour: '2-digit', minute: '2-digit' }))}${e.region ? ' · ' + E(e.region) : ''}${e.channel && e.channel !== view.channel ? ' · ' + E(shortName(e.channel)) : ''}</span>` +
+            `<div class="tx"><b>${E(e.name)}</b><span class="m"><i>${E(d.toLocaleTimeString(fc.t.locale(), { hour: '2-digit', minute: '2-digit' }))}</i>${e.region ? `<i>${E(e.region)}</i>` : ''}${e.channel && e.channel !== view.channel ? `<i>${E(shortName(e.channel))}</i>` : ''}</span>` +
             `<em>${E(left)}</em></div>` +
-            `<span class="bell${e.why ? ' on' : ''}" data-bell="${E(e.key)}" title="${ET(e.why ? 'Reminder on — click to turn it off' : 'Remind me')}">${fc.ui.ic('bell', e.why ? 'fill' : '')}</span>` +
+            `<span class="bell${e.why ? ' on' : ''}" data-bell="${E(e.key)}" title="${ET(e.why ? 'Reminder on. Click to turn it off' : 'Remind me')}">${fc.ui.ic('bell', e.why ? 'fill' : '')}</span>` +
             (e.channel && e.channel !== view.channel ? fc.ui.btn('Open channel', { kind: 'sec', size: 'sm', attrs: `data-open="${E(e.channel)}"` }) : '') +
             (e.link ? fc.ui.btn('Info', { kind: 'ghost', size: 'sm', attrs: `data-info="${E(e.link)}"` }) : '') + '</div>';
     };
@@ -296,11 +306,22 @@ function countdown(ms) {
     return Math.round(h / 24) + 'd';
 }
 
+// the last sets here (yours, or yours against them), from what Fightcord keeps on this PC
+function setRow(s, isMe) {
+    const k = s.result === 'won' ? ['w', 'W', 'Won'] : s.result === 'lost' ? ['l', 'L', 'Lost'] : s.result === 'draw' ? ['d', 'D', ''] : ['d', '?', ''];
+    const chars = s.myChar || s.oppChar ? (s.myChar || '?') + ' vs ' + (s.oppChar || '?') : '';
+    return `<div class="ghSet"><b class="${k[0]}"${k[2] ? ` title="${ET(k[2])}"` : ''}>${k[1]}</b>` +
+        `<span class="tx">${isMe ? `<b data-scout="${E(s.opp || '')}">${E(s.opp || '?')}</b>` : ''}${chars ? `<span>${E(chars)}</span>` : ''}</span>` +
+        `<span class="sc">${s.mine != null && s.theirs != null ? s.mine + '–' + s.theirs : ''}</span><span class="when">${s.at ? E(fc.fmt.ago(s.at)) : ''}</span></div>`;
+}
+
 function profileHtml() {
     const name = pf.name || fc.app.me() || '';
     const isMe = lc(name) === lc(fc.app.me());
-    if (!pf.user && pf.busy) return shimmer(6);
-    if (!pf.user && pf.err) return failed(pf.err, 'pf-retry');
+    const bar = `<div class="ghBar"><input class="fc-input ghWho" placeholder="${ET('Look up another player…')}" value="${E(pf.q)}">${fc.ui.btn('Show', { kind: 'sec', size: 'sm', act: 'who' })}` +
+        `<span class="fc-grow"></span>${isMe ? siteLink('profile') : `<span class="ghSite" data-url="${E('https://www.fightcade.com/id/' + encodeURIComponent(name))}">${fc.ui.ic('link')}${ET('Open on fightcade.com')}</span>`}</div>`;
+    if (!pf.user && pf.busy) return bar + shimmer(6);
+    if (!pf.user && pf.err) return bar + failed(pf.err, 'pf-retry');
     const u = pf.user || {};
     const gi = (u.gameinfo && u.gameinfo[view.rom]) || {};
     const board = fc.api.cachedBoard(view.rom);
@@ -315,26 +336,37 @@ function profileHtml() {
     const pr = isMe ? mod('progress') : null;
     const sum = pr && pr.summary ? pr.summary(view.rom) : null;
     const elo = sum ? sum.ps.filter(p => p.elo).map(p => [p.at, p.elo]) : [];
+    // only the numbers there are
     const tiles = [
-        [gi.rank ? fc.ui.tag(gi.rank, '', 30) : '—', ET('Fightcade rank')],
-        [E((gi.num_matches || 0).toLocaleString(fc.t.locale())), ET('matches')],
-        [gi.time_played ? E(Math.round(gi.time_played / 3600).toLocaleString(fc.t.locale())) + ' h' : '—', ET('played')],
-        [spot ? '#' + spot.pos : '—', ET('leaderboard')],
-        [rec.w || rec.l ? E(fc.fmt.wl(rec)) : '—', isMe ? ET('your sets here') : ET('you vs them')]
-    ];
-    const nt = mod('notes');
-    return `<div class="ghProf">
-        <div class="hd">${ava(name, 84, u.gravatar || (u.user && u.user.gravatar))}
+        gi.rank && [fc.ui.tag(gi.rank, '', 30), ET('Fightcade rank')],
+        gi.num_matches && [E(num(gi.num_matches)), ET('matches')],
+        gi.time_played >= 1800 && [E(num(Math.round(gi.time_played / 3600))) + ' h', ET('played')],
+        spot && ['#' + spot.pos, ET('leaderboard')],
+        (rec.w || rec.l) && [E(fc.fmt.wl(rec)), isMe ? ET('your sets here') : ET('you vs them')]
+    ].filter(Boolean);
+    const nt = mod('notes'), chips = !isMe && nt && nt.chips ? nt.chips(name) : '';
+    const day = (t) => new Date(t).toLocaleDateString(fc.t.locale(), { month: 'short', day: 'numeric' });
+    const line = (text) => `<div class="ghNone">${text}</div>`;
+    let chart = '';
+    if (elo.length > 1) {
+        const ys = elo.map(p => p[1]), ax = niceAxis(Math.min(...ys), Math.max(...ys)), last = elo[elo.length - 1][0];
+        chart = fc.ui.chart.line([{ points: elo, color: 'var(--fc-accent)', area: true }], { h: 336, yMin: ax.min, yMax: ax.max, grid: ax.steps, yLabel: num, xLabels: [[elo[0][0], day(elo[0][0])], [last, day(last)]] });
+    }
+    const latest = sets.slice(-8).reverse();
+    const mine = isMe ? `<div class="fc-card ghElo"><h4>${ET('Your ELO in this game')}</h4>${chart ||
+        line(ET('Fightcord checks your rank and ELO once a day and after each set, for every game you play ranked. Come back after a few sessions.'))}</div>` : '';
+    return bar + `<div class="ghProf">
+        <div class="hd">${ava(name, 72, u.gravatar || (u.user && u.user.gravatar))}
             <div class="who"><div class="nm">${flag(cc)}${E(name)}</div>
-                <div class="sub">${E(shortName(view.channel))}${topChars.length ? ' · ' + E((isMe ? T('you play') : T('plays vs you')) + ' ' + topChars.join(', ')) : ''}</div>
-                ${!isMe && nt && nt.chips ? nt.chips(name) : ''}</div>
-            <div class="acts">${!isMe ? fc.ui.btn('Challenge', { kind: 'success', size: 'sm', icon: 'sword', act: 'challenge' }) : ''}
-                ${fc.ui.btn(isMe ? 'Your stats' : 'Head-to-head', { kind: 'sec', size: 'sm', icon: 'chart', act: 'h2h' })}
-                ${!isMe && nt ? fc.ui.btn('Notes', { kind: 'sec', size: 'sm', icon: 'note', act: 'notes' }) : ''}
-                ${isMe ? siteLink('profile') : `<span class="ghSite" data-url="${E('https://www.fightcade.com/id/' + encodeURIComponent(name))}">${fc.ui.ic('link')}${ET('Open on fightcade.com')}</span>`}</div></div>
-        <div class="tiles">${tiles.map(([v, k]) => `<div class="fc-tile"><div class="v">${v}</div><div class="k">${k}</div></div>`).join('')}</div>
-        ${elo.length > 1 ? `<div class="fc-card ghElo"><h4>${ET('Your ELO in this game')}</h4>${fc.ui.chart.line([{ points: elo, color: 'var(--fc-accent)', area: true }], { h: 170, yLabel: (v) => Math.round(v) })}</div>` : ''}
-        <div class="ghFind"><input class="fc-input ghWho" placeholder="${ET('Look up another player…')}">${fc.ui.btn('Show', { kind: 'sec', size: 'sm', act: 'who' })}</div>
+                ${topChars.length && !/ntMain/.test(chips) ? `<div class="sub">${E((isMe ? T('You play') : T('plays vs you')) + ' ' + topChars.join(', '))}</div>` : ''}
+                ${chips}</div>
+            <div class="acts">${!isMe ? fc.ui.btn('Challenge', { icon: 'sword', act: 'challenge' }) : ''}
+                ${fc.ui.btn(isMe ? 'Your stats' : 'Head-to-head', { kind: 'sec', icon: 'chart', act: 'h2h' })}
+                ${!isMe && nt ? fc.ui.btn('Notes', { kind: 'sec', icon: 'note', act: 'notes' }) : ''}</div></div>
+        ${tiles.length ? `<div class="tiles">${tiles.map(([v, k]) => `<div class="fc-tile"><div class="v">${v}</div><div class="k">${k}</div></div>`).join('')}</div>` : ''}
+        <div class="two${isMe ? '' : ' one'}">${mine}
+            <div class="fc-card ghSets"><h4>${ET('Recent sets')}</h4>${latest.length ? latest.map(s => setRow(s, isMe)).join('') :
+                line(isMe ? ET('No sets here yet. Play one in this channel and it shows up here.') : ET('No sets against {name} yet', { name }))}</div></div>
     </div>`;
 }
 
@@ -405,13 +437,13 @@ function render() {
         inner = fc.ui.empty({ icon: 'warn', title: 'This tab couldn’t load', sub: e.message });
     }
     // keep typing in the search box when the list redraws
-    const s = page.body.querySelector('.ghSearch');
+    const s = page.body.querySelector('.ghSearch, .ghWho');
     const had = s && document.activeElement === s ? s.selectionStart : null;
     page.body.innerHTML = `<div class="ghTab ${view.tab}">${inner}</div>`;
     // (3.3) a different tab, or the profile now loaded: rises in, numbers count up
     const key = view.tab + '|' + (view.tab === 'profile' ? (pf.name || '') + (pf.user ? 1 : 0) : '');
     if (key !== shownKey) { shownKey = key; const t = page.body.firstElementChild; fc.ui.enter(t); if (view.tab === 'profile') fc.ui.countUp(t); }
-    if (had != null) { const n = page.body.querySelector('.ghSearch'); if (n) { n.focus(); n.setSelectionRange(had, had); } }
+    if (had != null) { const n = page.body.querySelector('.ghSearch, .ghWho'); if (n) { n.focus(); n.setSelectionRange(had, had); } }
 }
 
 function showTab(tab) {
@@ -435,6 +467,13 @@ async function jumpToMe() {
     const el = page && page.body.querySelector('.ghRow.me');
     if (el) el.scrollIntoView({ block: 'center' });
     else fc.ui.toast(T('You’re not in the top {n} of this game yet', { n: rk.rows.length }), { icon: 'trophy' });
+}
+
+function lookUp(text) {
+    const v = String(text || '').trim();
+    if (!v) return;
+    view.who = v; pf.name = ''; pf.q = '';
+    showTab('profile');
 }
 
 function onClick(e) {
@@ -489,7 +528,7 @@ function onClick(e) {
     else if (act === 'jumpme') jumpToMe();
     else if (act === 'mu-add') { const nt = mod('notes'); if (nt && nt.editMatchup) nt.editMatchup(view.rom, mu.q.trim(), a.getBoundingClientRect()); }
     else if (act === 'lookup') { view.who = rk.q.trim(); showTab('profile'); }
-    else if (act === 'who') { const v = page.body.querySelector('.ghWho').value.trim(); if (v) { view.who = v; pf.name = ''; showTab('profile'); } }
+    else if (act === 'who') lookUp(page.body.querySelector('.ghWho').value);
     else if (act === 'challenge') { const ms = mod('match-screens'); if (ms && ms.challenge) ms.challenge(pf.name); }
     else if (act === 'h2h') { const st = mod('stats'); close(); if (st && st.open) st.open(lc(pf.name) === lc(fc.app.me()) ? { game: shortName(view.channel) } : { opp: pf.name }); }
     else if (act === 'notes') { const nt = mod('notes'); if (nt && nt.edit) nt.edit(pf.name, a.getBoundingClientRect()); }
@@ -500,6 +539,7 @@ function onInput(e) {
     if (tc && tc.hubInput && tc.hubInput(e, render)) return;
     if (e.target.classList.contains('ghSvSearch')) { sv.q = e.target.value; render(); }
     else if (e.target.classList.contains('ghMuSearch')) { mu.q = e.target.value; render(); }
+    else if (e.target.classList.contains('ghWho')) pf.q = e.target.value;
     else if (e.target.classList.contains('ghSearch')) { rk.q = e.target.value; render(); }
 }
 function onChange(e) {
@@ -507,7 +547,7 @@ function onChange(e) {
 }
 function onKey(e) {
     e.stopPropagation();                       // Fightcade's chat shortcuts stay out of the page
-    if (e.key === 'Enter' && e.target.classList.contains('ghWho')) { const v = e.target.value.trim(); if (v) { view.who = v; pf.name = ''; showTab('profile'); } }
+    if (e.key === 'Enter' && e.target.classList.contains('ghWho')) lookUp(e.target.value);
 }
 
 // opts: { tab, channel, rom, links, who }
@@ -516,7 +556,7 @@ function open(opts) {
     view.channel = o.channel || view.channel;
     view.rom = o.rom || view.rom;
     view.links = o.links || view.links || {};
-    view.who = o.who || '';
+    view.who = o.who || ''; pf.q = '';
     if (o.who) pf.name = '';
     resetFor(view.rom);
     if (!page) {
@@ -554,12 +594,13 @@ html.gh-on .channelToolbar .channelInfo .ghNative { display: none !important; }
 #ghHub .ghTabs [data-tab] { white-space: nowrap; }
 #ghHub .fc-page-h .t { min-width: 0; }
 #ghHub .fc-page-h .t .tt { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#ghHub .ghTabBtn { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; margin-left: 4px; border-radius: 6px; cursor: pointer;
+#ghHub .ghTabBtn { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; margin-left: 4px; border-radius: var(--fc-r2); cursor: pointer;
     font: 600 var(--fc-fs-ui)/30px var(--fc-font); color: var(--fc-text); }
 #ghHub .ghTabBtn .fc-ic { width: 15px; height: 15px; margin-right: 6px; }
 #ghHub .ghTabBtn:hover { background: var(--fc-hover); }
 #ghHub .ghTabBtn.on { background: var(--fc-accent); color: var(--fc-on-accent, #fff); }
-#ghHub .ghTab { max-width: 980px; margin: 0 auto; }
+/* (4.8) every tab the same width, so going from one to the next moves nothing */
+#ghHub .ghTab { max-width: 1200px; margin: 0 auto; }
 /* 4.0: the game's art behind a taller header, the tabs as plates (the open one cut, in the accent),
    the top three as skewed plates, rows square */
 html.l4 #ghHub .fc-page-h { height: 84px; }
@@ -570,7 +611,6 @@ html.l4 #ghHub .fc-page-h > * { z-index: 1; }
 html.l4 #ghHub .fc-page-h .tt { font-size: 30px; text-shadow: 0 2px 0 rgba(0,0,0,.5); }
 html.l4 #ghHub .ghTabBtn { border-radius: 3px; }
 html.l4 #ghHub .ghTabBtn.on { border-radius: 0; clip-path: var(--l4-cut-sm); color: var(--dc-on-accent, #14100a); }
-html.l4 #ghHub .ghCols { font: 700 12px/1 var(--fc-font); letter-spacing: .01em; text-transform: none; }
 html.l4 #ghHub .ghRow { border-radius: 3px; }
 html.l4 #ghHub .ghRow .pos { font: 400 18px/1 var(--l4-display); letter-spacing: .02em; }
 html.l4 #ghHub .ghRow .pos.top1, html.l4 #ghHub .ghRow .pos.top2, html.l4 #ghHub .ghRow .pos.top3 { border-radius: 0; transform: skewX(-10deg); width: 30px; font: 400 18px/26px var(--l4-display); }
@@ -578,15 +618,16 @@ html.l4 #ghHub .ghSeg { border-radius: 4px; }
 html.l4 #ghHub .ghSeg span.on { color: var(--dc-on-accent, #14100a); }
 #ghHub .ghBar { display: flex; align-items: center; margin-bottom: 12px; }
 #ghHub .ghBar > * + * { margin-left: 8px; }
-#ghHub .ghSearch { width: 240px; height: 32px; }
+#ghHub .ghSearch, #ghHub .ghWho { width: 260px; height: 32px; }
+#ghHub .ghBar .fc-btn { height: 32px; }
 #ghHub .ghSite { display: inline-flex; align-items: center; font-size: var(--fc-fs-ui); color: var(--fc-muted); cursor: pointer; }
 #ghHub .ghSite:hover { color: var(--fc-text); text-decoration: underline; }
 #ghHub .ghSite .fc-ic { width: 13px; height: 13px; margin-right: 5px; }
 #ghHub .ghSeg { display: inline-flex; border-radius: var(--fc-r2); overflow: hidden; background: var(--fc-btn); }
-#ghHub .ghSeg span { padding: 0 12px; line-height: 30px; font-size: var(--fc-fs-ui); font-weight: 600; cursor: pointer; color: var(--fc-text); }
+#ghHub .ghSeg span { padding: 0 12px; line-height: 32px; font-size: var(--fc-fs-ui); font-weight: 600; cursor: pointer; color: var(--fc-text); }
 #ghHub .ghSeg span.on { background: var(--fc-accent); color: var(--fc-on-accent, #fff); }
 #ghHub .ghCols, #ghHub .ghRow { display: grid; grid-template-columns: 56px 1fr 70px 100px 90px; align-items: center; }
-#ghHub .ghCols { padding: 0 10px 6px; font-size: var(--fc-fs-xs); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--fc-muted); }
+#ghHub .ghCols { padding: 0 10px 6px; font-size: var(--fc-fs-sm); font-weight: 700; color: var(--fc-muted); }
 #ghHub .ghRow { min-height: 44px; padding: 0 10px; border-radius: var(--fc-r2); cursor: pointer; }
 #ghHub .ghRow:hover { background: var(--fc-hover); }
 #ghHub .ghRow .pos { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--fc-muted); }
@@ -644,35 +685,58 @@ html.l4 #ghHub .ghSeg span.on { color: var(--dc-on-accent, #14100a); }
 #ghHub .ghRep .pl.win b { font-weight: 800; color: var(--fc-head); }
 #ghHub .ghRep .sc { text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; }
 #ghHub .ghRep .meta, #ghHub .ghRep .when { font-size: var(--fc-fs-ui); color: var(--fc-muted); text-align: right; }
+#ghHub .ghRep .meta span + span { margin-left: 10px; }
 #ghHub .ghRep .live { color: var(--fc-danger); font-weight: 700; }
 #ghHub .ghWatch { justify-self: end; }
-#ghHub .ghH { margin: 18px 0 8px; font-size: var(--fc-fs-sm); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--fc-muted); }
-#ghHub .ghEv { display: flex; align-items: center; padding: 10px; margin-bottom: 8px; border-radius: 10px; background: var(--fc-s2, rgba(255,255,255,.04)); }
+#ghHub .ghH { margin: 18px 0 8px; }
+#ghHub .ghH, #ghHub .ghProf h4 { position: relative; padding-left: 11px; font: 700 var(--fc-fs-chat)/20px var(--fc-font); color: var(--fc-head); }
+#ghHub .ghH::before, #ghHub .ghProf h4::before { content: ''; position: absolute; left: 0; top: 3px; bottom: 3px; width: 3px; background: var(--fc-accent); transform: skewX(-12deg); }
+#ghHub .ghEv { display: flex; align-items: center; padding: 10px; margin-bottom: 8px; border-radius: var(--fc-r2); background: var(--fc-s2, rgba(255,255,255,.04)); }
 #ghHub .ghEv.on { box-shadow: inset 0 0 0 1px rgba(240,178,50,.45); }
 #ghHub .ghEv .dt { flex: none; width: 52px; text-align: center; }
-#ghHub .ghEv .dt b { display: block; font-size: var(--fc-fs-xs); text-transform: uppercase; color: var(--fc-warning); }
+#ghHub .ghEv .dt b { display: block; font-size: var(--fc-fs-sm); color: var(--fc-warning); }
 #ghHub .ghEv .dt span { font-size: var(--fc-fs-2xl); font-weight: 800; color: var(--fc-head); }
-#ghHub .ghEv .art { flex: none; width: 96px; height: 54px; margin: 0 12px 0 6px; border-radius: 6px; background: center / cover; background-color: var(--fc-scrim-2); }
+#ghHub .ghEv .art { flex: none; width: 96px; height: 54px; margin: 0 12px 0 6px; border-radius: var(--fc-r1); background: center / cover; background-color: var(--fc-scrim-2); }
 #ghHub .ghEv .tx { flex: 1; min-width: 0; }
 #ghHub .ghEv .tx b { display: block; font-size: var(--fc-fs-chat); color: var(--fc-head); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #ghHub .ghEv .tx span { display: block; font-size: var(--fc-fs-ui); color: var(--fc-muted); }
+#ghHub .ghEv .tx .m i { margin-right: 14px; font-style: normal; }
 #ghHub .ghEv .tx em { font-style: normal; font-size: var(--fc-fs-ui); font-weight: 700; color: var(--fc-warning); }
 #ghHub .ghEv.live .tx em { color: var(--fc-danger); }
 #ghHub .ghEv .bell { flex: none; width: 32px; height: 32px; margin: 0 8px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
     cursor: pointer; color: var(--fc-muted); background: var(--fc-tint-2); }
 #ghHub .ghEv .bell.on { color: #1a1300; background: var(--fc-warning); }
 #ghHub .ghEv .fc-btn { margin-left: 6px; }
-#ghHub .ghProf .hd { display: flex; align-items: center; padding: 6px 0 16px; }
+#ghHub .ghProf .hd { display: flex; align-items: center; padding: 8px 0 16px; }
 #ghHub .ghProf .who { flex: 1; min-width: 0; margin-left: 16px; }
-#ghHub .ghProf .nm { display: flex; align-items: center; font-size: var(--fc-fs-2xl); font-weight: 800; color: var(--fc-head); }
+#ghHub .ghProf .nm { display: flex; align-items: center; font-size: var(--fc-fs-2xl); font-weight: 800; line-height: 30px; color: var(--fc-head); }
 #ghHub .ghProf .nm .fc-flag { margin-right: 10px; }
-#ghHub .ghProf .sub { margin-top: 2px; color: var(--fc-muted); }
+#ghHub .ghProf .sub { margin-top: 2px; font-size: var(--fc-fs-md); line-height: 20px; color: var(--fc-muted); }
+#ghHub .ghProf .sub::first-letter { text-transform: uppercase; }
 #ghHub .ghProf .acts { display: flex; align-items: center; }
 #ghHub .ghProf .acts > * { margin-left: 8px; }
-#ghHub .ghProf .tiles { display: grid; grid-template-columns: repeat(5, 1fr); grid-gap: 10px; }
-#ghHub .ghElo { margin-top: 14px; }
-#ghHub .ghFind { display: flex; margin-top: 16px; }
-#ghHub .ghFind .ghWho { width: 260px; height: 32px; margin-right: 8px; }
+#ghHub .ghProf .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); grid-gap: 12px; margin-bottom: 12px; }
+#ghHub .ghProf .tiles .v { display: flex; align-items: center; height: 30px; }
+#ghHub .ghProf .two { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-gap: 12px; align-items: stretch; }
+#ghHub .ghProf .two.one { grid-template-columns: minmax(0, 1fr); }
+#ghHub .ghProf .fc-card { margin: 0; padding: 14px 16px; }
+#ghHub .ghProf h4 { margin: 0 0 10px; }
+#ghHub .ghNone { max-width: 560px; font-size: var(--fc-fs-md); line-height: 20px; color: var(--fc-muted); }
+#ghHub .ghSet { display: flex; align-items: center; min-height: 42px; }
+#ghHub .ghSet + .ghSet { box-shadow: inset 0 1px 0 var(--fc-tint-1); }
+#ghHub .ghSet > b { flex: none; width: 22px; height: 22px; margin-right: 12px; border-radius: var(--fc-r1); text-align: center; font: 700 var(--fc-fs-sm)/22px var(--fc-font); color: var(--fc-muted); background: var(--fc-tint-2); }
+#ghHub .ghSet > b.w { color: #5fdc8f; } #ghHub .ghSet > b.l { color: #ff8d8f; }
+#ghHub .ghSet .tx { flex: 1; min-width: 0; }
+#ghHub .ghSet .tx > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#ghHub .ghSet .tx b { font-size: var(--fc-fs-md); line-height: 18px; font-weight: 600; color: var(--fc-head); cursor: pointer; }
+#ghHub .ghSet .tx b:hover { text-decoration: underline; }
+#ghHub .ghSet .tx span { font-size: var(--fc-fs-sm); line-height: 16px; color: var(--fc-muted); }
+#ghHub .two.one .ghSet .tx { flex: 0 1 320px; }
+#ghHub .two.one .ghSet .when { margin-left: auto; }
+#ghHub .two.one .ghSet .tx span { font-size: var(--fc-fs-md); color: var(--fc-text); }
+#ghHub .ghSet .sc { flex: none; margin-left: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--fc-head); }
+#ghHub .ghSet .when { flex: none; width: 84px; text-align: right; font-size: var(--fc-fs-ui); color: var(--fc-muted); }
+@media (max-width: 1100px) { #ghHub .ghProf .two { grid-template-columns: minmax(0, 1fr); } }
 #ghHub .ghWait { display: flex; align-items: center; padding: 10px 14px; margin-bottom: 10px; border-radius: var(--fc-r2); background: rgba(240,178,50,.1); color: var(--fc-warning); font-size: var(--fc-fs-ui); font-weight: 600; }
 #ghHub .ghWait .fc-ic { width: 15px; height: 15px; margin-right: 8px; }
 #ghHub .ghErr { display: flex; align-items: center; padding: 16px; border-radius: var(--fc-r2); background: rgba(242,63,67,.08); color: var(--fc-text); }
@@ -684,7 +748,7 @@ html.l4 #ghHub .ghSeg span.on { color: var(--dc-on-accent, #14100a); }
 #ghHub .ghAsSel { height: 32px; width: auto; min-width: 130px; padding: 0 8px; }
 #ghHub .ghMuHint { font-size: var(--fc-fs-ui); color: var(--fc-muted); }
 #ghHub .ghMuGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); grid-gap: 8px; }
-#ghHub .ghMu { display: flex; align-items: center; min-width: 0; padding: 10px; border-radius: 10px; cursor: pointer;
+#ghHub .ghMu { display: flex; align-items: center; min-width: 0; padding: 10px; border-radius: var(--fc-r2); cursor: pointer;
     background: var(--fc-s2, rgba(255,255,255,.04)); box-shadow: inset 0 0 0 1px var(--fc-tint-1); }
 #ghHub .ghMu:hover { background: var(--fc-hover); }
 #ghHub .ghMu.noted { box-shadow: inset 3px 0 0 var(--fc-accent), inset 0 0 0 1px var(--fc-tint-1); }
@@ -730,7 +794,7 @@ function start(f) {
     // while something waits out a pause: count down in place (no redraw, the list keeps its scroll)
     fc.tick(() => {
         if (!page) return;
-        page.body.querySelectorAll('.ghWait span').forEach(s => { const t = Math.ceil(fc.api.blockedFor() / 1000); s.textContent = t > 0 ? T('Fightcade asked to slow down — loading in {s}s', { s: t }) : T('Loading…'); });
+        page.body.querySelectorAll('.ghWait span').forEach(s => { const t = Math.ceil(fc.api.blockedFor() / 1000); s.textContent = t > 0 ? T('Fightcade asked to slow down, loading in {s}s', { s: t }) : T('Loading…'); });
     }, 1000, { whileHidden: true });
     fc.own(() => { fc.ui.style('ghStyle', null); close(); document.documentElement.classList.remove('gh-on'); });
     // Fightcade's own REPLAYS / RANKINGS / EVENTS / PROFILE links next to the channel name: the header's trophy
@@ -746,5 +810,5 @@ const api = {
     _view: () => Object.assign({}, view, { ranks: rk.rows.length, replays: rp.rows.length, profile: pf.name })
 };
 
-module.exports = { id: 'game-hub', name: 'Game hub', start, noteAvatars, replayRow, filterReplays, searchRanks, rankRow };
+module.exports = { id: 'game-hub', name: 'Game hub', start, noteAvatars, replayRow, filterReplays, searchRanks, rankRow, niceAxis };
 Object.keys(api).forEach(k => Object.defineProperty(module.exports, k, Object.getOwnPropertyDescriptor(api, k)));

@@ -204,10 +204,10 @@ function picksOf(sets, key) {
 function tapeOf(o, data) {
     const d = data || fc.data;
     const rows = [];
-    const L = (r) => d.rankLetter(r) || '—';
+    const L = (r) => d.rankLetter(r) || '–';
     if (o.myRank || o.oppRank) rows.push([N_('Rank'), L(o.myRank), L(o.oppRank), Math.sign((o.myRank || 0) - (o.oppRank || 0))]);
     if (o.myElo || o.oppElo) {
-        rows.push([N_('ELO'), o.myElo ? d.fmtElo(o.myElo) : '—', o.oppElo ? d.fmtElo(o.oppElo) : '—',
+        rows.push([N_('ELO'), o.myElo ? d.fmtElo(o.myElo) : '–', o.oppElo ? d.fmtElo(o.oppElo) : '–',
             o.myElo && o.oppElo ? Math.sign(o.myElo.elo - o.oppElo.elo) : 0]);
     }
     const vs = o.vs || {};
@@ -300,7 +300,7 @@ let vsShown = 0;                          // for tests: how many VS screens were
 function bannerHtml(m) {
     const parts = [];
     if (m.mm) parts.push(['mm', T('MATCHMAKING')]);
-    if (m.mode === 'ranked') parts.push(['ranked', T('RANKED · FT{n}', { n: m.ft })]);
+    if (m.mode === 'ranked') parts.push(['ranked', T('RANKED FT{n}', { n: m.ft })]);
     else if (m.mode === 'casual') parts.push(['casual', T('CASUAL')]);
     return parts.length ? `<div class="banner">${parts.map(([k, s]) => `<span class="bn ${k}"><i>${E(s)}</i></span>`).join('')}</div>` : '';
 }
@@ -410,7 +410,7 @@ function gamesHtml(games) {
         const pair = g.m || g.t ? (g.m || '?') + ' vs ' + (g.t || '?') : '';
         const show = pair && pair !== last;
         last = pair || last;
-        return `<span class="g ${g.w ? 'w' : 'l'}" style="--i:${i}" title="${E(T('Game {n}', { n: i + 1 }) + (pair ? ' · ' + pair : ''))}"><b>${g.w ? 'W' : 'L'}</b>` +
+        return `<span class="g ${g.w ? 'w' : 'l'}" style="--i:${i}" title="${E(T('Game {n}', { n: i + 1 }) + (pair ? ', ' + pair : ''))}"><b>${g.w ? 'W' : 'L'}</b>` +
             `${show ? `<small>${E(pair)}</small>` : ''}</span>`;
     }).join('')}</div>`;
 }
@@ -523,7 +523,7 @@ function showResult(kind, mine, theirs, oppName, game, extras) {
         ${ep.html}
         <div class="sub"><div class="row">
             ${ex.streak ? `<span class="streak ${kind === 'won' ? 'hot' : 'cold'}">${ex.hot ? fc.ui.ic('flame', 'fill') : ''}${E(ex.streak)}</span>` : ''}
-            ${(ex.lines || []).length ? `<span class="extra">${ex.lines.map(E).join('  ·  ')}</span>` : ''}</div>
+            ${(ex.lines || []).length ? `<span class="extra">${ex.lines.map(E).join(', ')}</span>` : ''}</div>
             ${rematchHtml(ex.rematch)}
         </div></div>`, ms);
     wireRematch(ex.rematch);
@@ -726,22 +726,22 @@ function toggleSessionCard(anchor) {
     const rows = sets.map(s => {
         const mark = s.result === 'won' ? '<b class="w">W</b>' : s.result === 'lost' ? '<b class="l">L</b>'
             : s.result === 'draw' ? '<b>D</b>' : '<b class="u">?</b>';
-        const score = (s.mine != null && s.theirs != null) ? s.mine + '–' + s.theirs : '—';
+        const score = (s.mine != null && s.theirs != null) ? s.mine + '–' + s.theirs : '–';
         // their rank at the time (older sets: what Fightcade shows for them in that game now)
         const u = s.opp && !s.oppRank ? fc.app.users()[s.opp] : null;
         const rank = s.oppRank || +((u && u.channelRank && u.channelRank[s.channel]) || 0);
-        const tip = rank ? [T('Rank {rank}', { rank: fc.data.rankLetter(rank) }), s.oppElo ? fc.fmt.num(s.oppElo) + ' ELO' : ''].filter(Boolean).join(' · ') : '';
+        const tip = rank ? [T('Rank {rank}', { rank: fc.data.rankLetter(rank) }), s.oppElo ? fc.fmt.num(s.oppElo) + ' ELO' : ''].filter(Boolean).join(', ') : '';
         return `<tr><td>${mark}</td><td class="o">${rank ? fc.ui.tag(rank, tip, 16) : ''}${E(s.opp || '?')}</td><td class="s">${score}</td><td class="t">${fmtClock(s.at)}</td></tr>`;
     }).join('');
     const streak = st.n >= 2 ? `<span class="st ${st.kind === 'won' ? 'hot' : 'cold'}">${st.kind === 'won' ? fc.ui.ic('flame', 'fill') + E(T('{n} win streak', { n: st.n })) : E(T('{n} losses in a row', { n: st.n }))}</span>` : '';
     const nightly = nightHtml(sessionSets());
     box.innerHTML = fc.ui.popHead({ icon: 'trophy', title: T('Tonight'), extra: streak,
-        sub: E(r.w + 'W · ' + r.l + 'L' + (r.d ? ' · ' + r.d + 'D' : '') + (r.unknown ? ' · ' + T('{n} unknown', { n: r.unknown }) : '')) }) +
+        sub: E(r.w + 'W, ' + r.l + 'L' + (r.d ? ', ' + r.d + 'D' : '') + (r.unknown ? ', ' + T('{n} unknown', { n: r.unknown }) : '')) }) +
         `<div class="fc-pb">${nightly}<table>${rows}</table></div>` +
         fc.ui.popFoot('',
             fc.ui.btn('Clear', { kind: 'ghost', size: 'sm', act: 'clear', title: 'Start a fresh session (the history is kept)' }) +
             (sets.length ? fc.ui.btn('Share', { kind: 'ghost', size: 'sm', icon: 'share', act: 'share' }) : '') +
-            fc.ui.btn('All stats', { kind: 'sec', size: 'sm', icon: 'chart', act: 'all', title: T('History kept · {n} sets', { n: fc.fmt.num(H().all().length) }) }));
+            fc.ui.btn('All stats', { kind: 'sec', size: 'sm', icon: 'chart', act: 'all', title: T('History kept, {n} sets', { n: fc.fmt.num(H().all().length) }) }));
     box.addEventListener('click', (e) => {
         const a = e.target.closest('[data-act]');
         if (!a) return;
@@ -784,7 +784,7 @@ function nightHtml(sets) {
     const chart = fc.ui.chart.line([{ points: ns.points, area: true, color: last >= 0 ? 'var(--fc-success)' : 'var(--fc-danger)' }], { h: 64, grid: 2, yMin: -span, yMax: span, dots: ns.n <= 20 });
     const items = [];
     if (ns.best) {
-        const sub = [ns.best.oppRank ? T('Rank {rank}', { rank: fc.data.rankLetter(ns.best.oppRank) }) : '', ns.best.oppElo ? fc.fmt.num(ns.best.oppElo) + ' ELO' : ''].filter(Boolean).join(' · ');
+        const sub = [ns.best.oppRank ? T('Rank {rank}', { rank: fc.data.rankLetter(ns.best.oppRank) }) : '', ns.best.oppElo ? fc.fmt.num(ns.best.oppElo) + ' ELO' : ''].filter(Boolean).join(', ');
         items.push({ label: T('Best win'), value: E(ns.best.opp), sub: E(sub), tone: 'up' });
     }
     if (ns.toughest) items.push({ label: T('Toughest'), value: E(ns.toughest.opp), sub: E(ns.toughest.w + '–' + ns.toughest.l), tone: 'down' });
@@ -1462,7 +1462,7 @@ html.fc-subtle #fcmsOverlay .rays { animation: none !important; }
 .fcmsPill .fcmsHot { display: inline-flex; align-items: center; margin-left: 8px; color: #ff8a3d; font-weight: 800; }
 .fcmsPill .fcmsHot .fc-ic { width: 14px; height: 14px; margin-right: 2px; }
 .fc-pop.fcmsPop { max-height: 70vh; }
-#fcmsSession .st { display: inline-flex; align-items: center; margin-right: 4px; padding: 2px 8px; border-radius: 10px; font-size: var(--fc-fs-sm); font-weight: 700; white-space: nowrap; }
+#fcmsSession .st { display: inline-flex; align-items: center; margin-right: 4px; padding: 2px 8px; border-radius: var(--fc-pill); font-size: var(--fc-fs-sm); font-weight: 700; white-space: nowrap; }
 #fcmsSession .st .fc-ic { margin-right: 3px; }
 #fcmsSession .fcmsNight { margin: 2px 0 0; padding: 6px 4px 2px; border-radius: var(--fc-r2); background: var(--fc-s1); line-height: 0; }
 #fcmsSession .fcmsNight .fc-chart { width: 100%; }
@@ -1537,11 +1537,11 @@ function start(f) {
             lines: [T("You're {record} vs {name}", { record: '4–3', name: opp }), T('Tonight {record}', { record: '7–4' })] });
         else if (a === 'draw') showResult('draw', 2, 2, opp, game);
         else fc.ui.toast(T(cfg.enabled ? 'Match screens: on' : 'Match screens: off'), { icon: 'sword', ms: 9000,
-            sub: T('/vs test · /vs win · /vs lose · /vs draw (previews). Sounds: vs / win / lose / draw .wav in {dir}', { dir: SOUND_DIR }) });
+            sub: T('/vs test, /vs win, /vs lose, /vs draw (previews). Sounds: vs / win / lose / draw .wav in {dir}', { dir: SOUND_DIR }) });
     }, { args: 'test|win|lose|draw' });
 
     fc.settings.block({
-        id: 'match-screens', section: 'match', title: 'Match screens', hint: '— only you see these · /vs test to preview',
+        id: 'match-screens', section: 'match', title: 'Match screens', hint: '— only you see these, /vs test to preview',
         store, order: 10,
         fields: [
             { key: 'enabled', type: 'switch', label: 'Match screens', hint: 'Off hides them; your sets, ELO and goals still count', onChange: refreshSessionPill },

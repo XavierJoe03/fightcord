@@ -113,7 +113,7 @@ function welcomeHtml() {
     const s = lastSession(fc.history.all());
     const when = s ? fc.fmt.ago(s.at) : '';
     const line = s && (s.w || s.l)
-        ? T('Last session: {w}–{l} · {game} · {when}', { w: s.w, l: s.l, game: s.game, when })
+        ? T('Last session: {w}–{l}, {game}, {when}', { w: s.w, l: s.l, game: s.game, when })
         : T('Good to see you again.');
     return `<div id="fclHello"><img class="ava" src="${E(fc.data.avatarUrl(u.name, u.gravatar, 96))}" alt="">
         <div class="tx"><b>${E(T('Welcome back, {name}', { name: u.name }))}</b><span>${E(line)}</span></div>

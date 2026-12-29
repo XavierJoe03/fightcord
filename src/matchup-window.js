@@ -53,7 +53,7 @@ main::-webkit-scrollbar { width: 8px; }
 main::-webkit-scrollbar-thumb { background: var(--fc-tint-3, rgba(255,255,255,.1)); border-radius: 4px; }
 .empty { color: var(--fc-muted, #949ba4); }
 .mine { flex: none; padding: 10px 14px 12px; border-top: 1px solid var(--fc-tint-2, rgba(255,255,255,.06)); background: var(--fc-s0, #1e1f22); }
-.mine small { display: block; margin-bottom: 4px; color: var(--fc-muted, #949ba4); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
+.mine small { display: block; margin-bottom: 4px; color: var(--fc-muted, #949ba4); font-size: 11px; font-weight: 700; }
 textarea { display: block; width: 100%; height: 64px; padding: 7px 9px; resize: none; border: 0; border-radius: var(--fc-r2, 6px); background: var(--fc-s2, #313338);
     color: var(--fc-text, #dbdee1); font: 13px/1.4 var(--fc-font, 'Segoe UI', sans-serif); outline: none; }
 textarea:focus { box-shadow: 0 0 0 2px var(--fc-accent, #f0b232); }

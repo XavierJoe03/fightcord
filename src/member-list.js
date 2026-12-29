@@ -222,7 +222,7 @@ function renderRow(item, info, where) {
             if (info.country) bits.push(E(info.country));
             if (info.ping != null && !isNaN(info.ping)) bits.push(`<span class="fcm-ms ${pingLevel(info.ping)}">${info.ping} ms</span>`);
             if (info.net) bits.push(`<span class="fcm-net">${info.net === 'VPN' ? fc.ui.ic('shield') + 'VPN' : fc.ui.ic('wifi') + 'Wi-Fi'}</span>`);
-            sub.innerHTML = (info.flagCss ? `<span class="fcm-flag" style="background-image:${E(info.flagCss)}"></span>` : '') + bits.join(' · ');
+            sub.innerHTML = (info.flagCss ? `<span class="fcm-flag" style="background-image:${E(info.flagCss)}"></span>` : '') + bits.join(', ');
         }
 
         // in a match: "⚔ vs X · 12m · Watch" (activity sections)
@@ -276,7 +276,7 @@ function renderRow(item, info, where) {
             // unscored sets only: "played", not a misleading 0–0
             tag.innerHTML = fc.ui.ic('swords') + ((vs.w || vs.l) ? vs.w + '–' + vs.l : '');
             tag.title = T("You've played {name}: {w}–{l}", { name: info.name, w: vs.w, l: vs.l }) +
-                (vs.sets > vs.w + vs.l ? ' (' + T.plural(vs.sets, '{n} set', '{n} sets') + ')' : '') + (vs.last ? ' · ' + T('last {when}', { when: fc.fmt.day(vs.last) }) : '') + '\n' + T('(from your most recent sets)');
+                (vs.sets > vs.w + vs.l ? ' (' + T.plural(vs.sets, '{n} set', '{n} sets') + ')' : '') + (vs.last ? ', ' + T('last {when}', { when: fc.fmt.day(vs.last) }) : '') + '\n' + T('(from your most recent sets)');
         } else { const t = nag.querySelector(':scope > .fcm-vs'); if (t) t.remove(); }
     }
 
@@ -303,7 +303,7 @@ function renderRow(item, info, where) {
     if (cfg.bars) {
         if (!bars) { bars = document.createElement('span'); bars.className = 'fcm-bars'; bars.innerHTML = '<i></i><i></i><i></i>'; item.appendChild(bars); }
         bars.className = 'fcm-bars ' + pingLevel(info.ping);
-        bars.title = (info.ping != null && !isNaN(info.ping) ? info.ping + ' ms' : T('ping unknown')) + (info.net ? ' · ' + info.net : '');
+        bars.title = (info.ping != null && !isNaN(info.ping) ? info.ping + ' ms' : T('ping unknown')) + (info.net ? ', ' + info.net : '');
     } else if (bars) bars.remove();
 }
 
@@ -343,7 +343,7 @@ function liveLine(info) {
     const c = fc.app.channel(p.channelId);
     const watch = c && c.spectators !== false && !fc.app.isMe(info.name)
         ? fc.data.watchUrl({ emu: c.emulator, rom: p.gameId, quark: p.quarkId, port: p.port }) : '';
-    return `<span class="dot"></span>${opp ? 'vs <b>' + E(opp) + '</b>' : E(T('in a match'))}${mins != null ? ' · ' + (mins < 1 ? E(T('just started')) : mins + 'm') : ''}` +
+    return `<span class="dot"></span>${opp ? 'vs <b>' + E(opp) + '</b>' : E(T('in a match'))}${mins ? `<em>${mins}m</em>` : ''}` +
         (watch ? `<span class="w" data-watch="${E(watch)}" title="${E(T('Watch this match'))}">${fc.ui.ic('eye')}${E(T('Watch'))}</span>` : '');
 }
 
@@ -434,7 +434,7 @@ function processList(list, grouped, away) {
                 }
                 // 4.0: the label and its count apart, and the group's colour for the bar in front
                 const html = four ? `<span>${E(label)}</span><em>${count}</em><i>${fc.ui.ic('chevronDown')}</i>`
-                    : `<i>${fc.ui.ic('chevronDown')}</i><span>${E(label)} — ${count}</span>`;
+                    : `<i>${fc.ui.ic('chevronDown')}</i><span>${E(label)} ${count}</span>`;
                 if (gh.__html !== html) { gh.__html = html; gh.innerHTML = html; }
                 const bar = gi === -3 ? 'var(--fc-danger)' : gi === -2 ? 'var(--fc-warning)' : gi === -1 ? 'var(--dc-muted)' : fc.data.rankColor(RANKS[gi]);
                 if (gh.style.getPropertyValue('--fcm-bar') !== bar) gh.style.setProperty('--fcm-bar', bar);
@@ -618,6 +618,7 @@ html.dc-oe-own body .usersListWrapper .userItem:hover .nameAndGame > .fcm-live .
 ${P} .userItem .nameAndGame > .fcm-live { display: flex !important; align-items: center !important; margin-top: 1px !important; font-size: var(--fc-fs-sm) !important;
     color: var(--fc-muted) !important; white-space: nowrap !important; overflow: hidden !important; }
 ${P} .userItem .nameAndGame > .fcm-live .dot { width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: var(--fc-danger); flex: none; }
+${P} .userItem .nameAndGame > .fcm-live em { margin-left: 8px; font-style: normal; }
 ${P} .userItem .nameAndGame > .fcm-live b { color: var(--fc-text); font-weight: 600; margin-left: 3px; }
 ${P} .userItem .nameAndGame > .fcm-live .w { display: inline-flex; align-items: center; margin-left: 6px; padding: 0 6px; border-radius: var(--fc-r1); font-size: var(--fc-fs-xs);
     font-weight: 600; line-height: 16px; color: var(--fc-muted); background: transparent; box-shadow: inset 0 0 0 1px var(--fc-tint-4); cursor: pointer; flex: none; transition: background var(--fc-fast) ease, color var(--fc-fast) ease, box-shadow var(--fc-fast) ease; }
@@ -699,12 +700,13 @@ html.l4 body .usersListWrapper .userItem.fcm-playing .nameAndGame > .fcm-live { 
 html.l4 body .usersListWrapper .userItem .nameAndGame > .fcm-live .dot { border-radius: 1px; transform: skewX(-12deg); }
 html.l4 body .usersListWrapper .userItem .nameAndGame > .fcm-live .w { border-radius: 2px; font-size: 0; padding: 0 5px; }
 html.l4 body .usersListWrapper .userItem .nameAndGame > .fcm-live .w .fc-ic { width: 13px; height: 13px; margin: 0; }
+html.l4 body .usersListWrapper .userItem .nameAndGame > .fcm-live .w:not(:hover) { color: var(--dc-red); box-shadow: none; }
 html.l4 body .usersListWrapper .userItem .nameAndGame > .fcm-vs, html.l4 body .usersListWrapper .userItem .nameAndGame > .fcm-top { border-radius: 2px !important; }
 html.l4 body .usersListWrapper .fcm-search { border-radius: 4px; box-shadow: inset 0 0 0 1px var(--dc-divider); }
 html.l4 body .usersListWrapper .fcm-search:focus { box-shadow: inset 0 0 0 1px var(--dc-input-edge, var(--dc-divider)), inset 0 -2px 0 var(--fc-accent); }
 html.l4 body .usersListWrapper .fcm-fbtn { border-radius: 3px; }
 html.l4 body .usersListWrapper .fcm-sort { border-radius: 3px; }
-.fcm-filters .fcm-popt { margin: 2px 2px 6px; font: 700 var(--fc-fs-xs)/14px var(--fc-font); letter-spacing: .04em; text-transform: uppercase; color: var(--fc-muted); }
+.fcm-filters .fcm-popt { margin: 2px 2px 6px; font: 700 var(--fc-fs-xs)/14px var(--fc-font); color: var(--fc-muted); }
 .fcm-filters .fcm-poprow { display: flex; flex-wrap: wrap; margin-bottom: 8px; }
 .fcm-filters .fcm-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; margin: 0 4px 4px 0; border-radius: var(--fc-r3);
     font: 500 var(--fc-fs-sm)/24px var(--fc-font); cursor: pointer; user-select: none; background: var(--fc-btn); color: var(--fc-text); }
@@ -712,12 +714,12 @@ html.l4 body .usersListWrapper .fcm-sort { border-radius: 3px; }
 .fcm-filters .fcm-chip.on { background: var(--fc-accent); color: var(--fc-on-accent, #fff); }
 .fcm-filters .fcm-chip[data-chip="clear"] { background: transparent; color: var(--fc-muted); padding: 0 4px; }
 ${P} .fcm-chip, ${P} .fcm-seg { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; margin: 0 4px 4px 0;
-    border-radius: 11px; font: 500 var(--fc-fs-sm)/22px var(--fc-font); cursor: pointer; user-select: none;
+    border-radius: var(--fc-pill); font: 500 var(--fc-fs-sm)/22px var(--fc-font); cursor: pointer; user-select: none;
     background: var(--fc-btn); color: var(--fc-text); }
 ${P} .fcm-chip:hover { background: var(--fc-btn-h); }
 ${P} .fcm-chip.on { background: var(--fc-accent); color: var(--fc-on-accent, #fff); }
 ${P} .fcm-chip[data-chip="clear"] { background: transparent; color: var(--fc-muted); padding: 0 6px; }
-${P} .fcm-sort { display: inline-flex; margin: 0 0 4px auto; border-radius: 11px; overflow: hidden; }
+${P} .fcm-sort { display: inline-flex; margin: 0 0 4px auto; border-radius: var(--fc-pill); overflow: hidden; }
 ${P} .fcm-seg { margin: 0; border-radius: 0; padding: 0 7px; }
 ${P} .fcm-seg.on { background: var(--fc-accent); color: var(--fc-on-accent, #fff); }
 ` + Object.keys(fc.data.RANK_COLOR).map(r =>

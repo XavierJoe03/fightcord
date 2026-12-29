@@ -251,14 +251,14 @@ function sectionsHtml(name, data) {
     const odds = o
         // (shown 1-99%: a set is never certain)
         ? { label: 'Your odds', value: fc.fmt.pct(Math.min(.99, Math.max(.01, o.set))), tone: o.set >= .5 ? 'up' : 'down', sub: E(T('to win an FT{ft}', { ft: o.ft })),
-            title: T('{pct} per game', { pct: fc.fmt.pct(o.game) }) + ' · ' + T('You {mine} vs {theirs}', { mine: fc.data.fmtElo(data.myElo), theirs: fc.data.fmtElo(data.elo) }) }
-        : { label: 'Your odds', value: '—', sub: E(T('not enough to go on')) };
+            title: T('{pct} per game', { pct: fc.fmt.pct(o.game) }) + ', ' + T('You {mine} vs {theirs}', { mine: fc.data.fmtElo(data.myElo), theirs: fc.data.fmtElo(data.elo) }) }
+        : { label: 'Your odds', value: '–', sub: E(T('not enough to go on')) };
     const vs = (h.w || h.l)
         ? { label: 'Vs you', value: h.w + '–' + h.l, tone: h.w > h.l ? 'up' : h.w < h.l ? 'down' : '', sub: h.last ? E(T('last {when}', { when: fc.fmt.day(h.last) })) : '' }
-        : { label: 'Vs you', value: missing ? '—' : E(T('first time')) };
+        : { label: 'Vs you', value: missing ? '–' : E(T('first time')) };
     const form = data.scored
         ? { label: 'Form', value: E(T('{w}W – {l}L', { w: f.w, l: f.l })), tone: f.w > f.l ? 'up' : f.w < f.l ? 'down' : '', sub: E(T('in the last {n} sets', { n: data.scored })) }
-        : { label: 'Form', value: '—', sub: missing ? '' : E(T('No recent sets')) };
+        : { label: 'Form', value: '–', sub: missing ? '' : E(T('No recent sets')) };
     const rows = data.recent.slice(0, 3).map(r => {
         const known = r.mine != null && r.theirs != null;
         const mark = known && r.mine > r.theirs ? '<b class="up">W</b>' : known && r.mine < r.theirs ? '<b class="down">L</b>' : '<span class="fc-muted">·</span>';
@@ -286,7 +286,7 @@ function renderCard(card, name, data) {
     const marks = (isFriend ? `<span class="fcsc-star" title="${E(T('Friend'))}">${fc.ui.ic('star', 'fill')}</span>` : '') + (pr && pr.mark ? pr.mark(name) : '');
     // one meta line: flag · state · ping
     const meta = (info && info.country ? fc.ui.flag(info.country, info.countryName || '') : '') +
-        `<span><i class="fcsc-dot ${st.k}"></i>${E(st.t)}${fc.fmt.conn(info) ? ' · ' + fc.fmt.connHtml(info) : ''}</span>`;
+        `<span><i class="fcsc-dot ${st.k}"></i>${E(st.t)}${fc.fmt.conn(info) ? ', ' + fc.fmt.connHtml(info) : ''}</span>`;
     // 3.2: the game they're in (or this one) as the banner, their status in a bubble, one inner panel
     const playing = info && info.playing && info.playing.gameId;
     // (3.11: their main's trial banner from your own 3rd Strike art, when they have no banner of their own)
@@ -456,7 +456,7 @@ function oddsPill(name) {
         const o = d.odds;
         const pill = document.createElement('span');
         pill.className = 'fcScoutOdds ' + (o.set >= .5 ? 'up' : 'down');
-        pill.textContent = fc.fmt.pct(o.set) + ' · FT' + o.ft;
+        pill.textContent = fc.fmt.pct(o.set) + ', FT' + o.ft;
         pill.title = T('Your odds: ~{game} per game, {set} to win the FT{ft}', { game: fc.fmt.pct(o.game), set: fc.fmt.pct(o.set), ft: o.ft }) +
             '\n' + T('You {mine} vs {theirs}', { mine: fc.data.fmtElo(d.myElo), theirs: fc.data.fmtElo(d.elo) }) + ((d.elo.est || d.myElo.est) ? ' ' + T('(estimated)') : '');
         row.appendChild(pill);

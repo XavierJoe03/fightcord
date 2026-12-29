@@ -26,12 +26,14 @@ const BEHIND = 2, AHEAD = 10;           // cases kept on the page either side of
 const SPARE = 2;                        // and built, unseen, past the last one you see: ready before you get to them
 
 // where the case `d` places from the front one stands: { x, y, s, o, z, dim }
-// w / h: the front case. The first one behind it stands clear, the others overlap like a shelf seen from the side
+// w / h: the front case. The next three stand clear of each other (4.8: their titles can be read), the ones after
+// that overlap like a shelf seen from the side
+const CLEAR = 3;
 function place(d, w, h) {
     if (d < 0) return { x: Math.round(-w * 1.25), y: 0, s: 1.06, o: 0, z: 60, dim: 0 };
     if (d === 0) return { x: 0, y: 0, s: 1, o: 1, z: 50, dim: 0 };
     let x = w + Math.max(14, w * .07), s = .8;
-    for (let i = 1; i < d; i++) { x += w * s * .7; s *= .885; }
+    for (let i = 1; i < d; i++) { x += w * s * (i < CLEAR ? 1.05 : .7); s *= .885; }
     return { x: Math.round(x), y: Math.round(-(1 - s) * h * .1), s: +s.toFixed(4), o: 1, z: 50 - d, dim: +Math.min(.62, .16 + (d - 1) * .075).toFixed(3) };
 }
 
@@ -40,6 +42,27 @@ function fits(room, w) {
     let n = 0;
     while (n < AHEAD && place(n + 1, w, w).x < room) n++;
     return n;
+}
+
+// is the title on the case `d` places back large enough to read? No: it's left off (its picture says it). u: as --gl-u
+const TITLE_PX = 20, READ_PX = 11.4;
+const titled = (d, u) => d <= CLEAR && Math.max(18, TITLE_PX * u) * .8 * Math.pow(.885, Math.max(0, d - 1)) >= READ_PX;
+
+// how the page is laid out in the room under the names (w x h) for a row of n cases, `wide` ones or not:
+//   under: the line over the whole width, what you're on and its buttons right under it
+//   side:  few cases and a wide page: larger cases, and all of that next to them
+// -> { side, w, h: the front case, floor: how far off the bottom it stands, foot: the height kept under the line, x: where the text beside it starts, two: names get two lines }
+const FLOOR = .1, INFO_W = 460, INFO_GAP = 48, CASE_MAX = 660;
+function layout(w, h, n, wide, list) {
+    const ratio = wide ? .92 : .7, two = w < 1000, foot = two ? 148 : 126;
+    const top = (room) => Math.max(150, Math.min(CASE_MAX, Math.floor(room * (1 - FLOOR) - 4)));
+    const ch = top(h - foot), last = place(Math.max(0, n - 1), 1000, 1000), all = (last.x + 1000 * last.s) / 1000;
+    const beside = Math.floor(Math.min(top(h), (w - INFO_W - INFO_GAP) / all / ratio));
+    if (!list && n > 0 && w >= 900 && beside >= 340 && beside >= ch) {
+        const cw = Math.round(beside * ratio);
+        return { side: true, w: cw, h: beside, floor: Math.round(Math.max(h * FLOOR, (h - beside) * .55)), foot: 0, x: Math.round(cw * all) + INFO_GAP, two };
+    }
+    return { side: false, w: Math.round(ch * ratio), h: ch, floor: Math.round((h - foot) * FLOOR), foot, x: 0, two };
 }
 
 const clampAt = (i, n) => (n > 0 ? Math.max(0, Math.min(n - 1, i)) : 0);
@@ -285,6 +308,7 @@ function endLoad() {
     S.el.classList.remove('loading');
     S.el.classList.add('shown');
     S.stale = true;
+    S.size = null;              // (the row may have grown while it loaded)
     D.tick();
 }
 
@@ -357,7 +381,7 @@ function caseHtml(it) {
     }
     if (it.kind === 'live') {
         const [a, b] = it.m.players;
-        return shell('<span class="lv"><i></i>' + ET('LIVE') + '</span><span class="tm">' + (it.m.timed ? D.durText(it.m.since) : '') + '</span>', '#c8283f',
+        return shell('<span class="lv"><i></i>' + ET('Live') + '</span><span class="tm">' + (it.m.timed ? D.durText(it.m.since) : '') + '</span>', '#c8283f',
             art + '<div class="mid vs">' + plate(a, it.name) + (b ? '<em>VS</em>' + plate(b, it.name) : '<em class="s">' + ET('in a match') + '</em>') + '</div><div class="nm s">' + esc(D.bareName(it.name)) + '</div>');
     }
     if (it.kind === 'friend' || it.kind === 'rival') {
@@ -415,7 +439,7 @@ function mirror(el, soft) {
     x.fillStyle = '#1b2029';
     x.fillRect(0, 0, w, h);
     if (soft) {
-        const from = Math.round(soft.height * .72);
+        const from = Math.round(soft.height * .87);
         x.save();
         x.translate(0, h); x.scale(1, -1);
         x.drawImage(soft, 0, from, soft.width, soft.height - from, 1, 0, w - 2, h - 1);
@@ -454,7 +478,8 @@ function footHtml(it) {
     let sub = '';
     if (it.kind === 'game') {
         const c = it.ch, joined = D.isJoined(c.name), fav = D.isFav(c.name), m = it.mine;
-        const n = D.playing(c);
+        const n = D.playing(c), ver = versionOf(it);
+        if (ver) meta.push('<span>' + esc(ver) + '</span>');
         if (n != null) meta.push('<span class="on"><i></i>' + ET('{n} online', { n: fc.fmt.num(n) }) + '</span>');
         if (m && m.played) { const rk = D.tileRank(m); if (rk) meta.push(rk); }
         const live = joined ? D.liveMatches().filter(x => x.channel === c.name || (m && m.chan && x.channel === m.chan.id)).length : 0;
@@ -510,7 +535,7 @@ function footHtml(it) {
         sub = it.b.hint || '';
         b.push(btn('browse', 'a', ET('Open'), '', { main: true }));
     }
-    return '<h2' + (/^(live|friend|rival)$/.test(it.kind) ? ' class="ppl"' : '') + ' title="' + esc(it.name || it.title) + '">' + esc(it.title) + '</h2><div class="meta">' + (sub ? '<span>' + esc(sub) + '</span>' : meta.join('')) + '</div><div class="glBtns">' + b.join('') + '</div>';
+    return '<h2' + (/^(live|friend|rival)$/.test(it.kind) ? ' class="ppl"' : '') + ' title="' + esc(it.name || it.title) + '">' + esc(headOf(it)) + '</h2><div class="meta">' + (sub ? '<span>' + esc(sub) + '</span>' : meta.join('')) + '</div><div class="glBtns">' + b.join('') + '</div>';
 }
 
 // next to it, for a game you're in: the sets going on there, or else your friends and rivals who are on
@@ -518,7 +543,7 @@ function nowHtml(it) {
     if (it.kind !== 'game' || !it.mine || !it.mine.chan) return '';
     const h = D.hubOf(it.mine);
     if (!h) return '';
-    const max = S.size && S.size.h < 300 ? 2 : 3;
+    const max = S.size && S.size.few ? 2 : 3;
     if (h.live.length) return '<h4>' + ET('Live now') + '<span class="n live">' + h.live.length + '</span></h4>' + h.live.slice(0, max).map(D.hubMatchHtml).join('');
     if (h.friends.length) return '<h4>' + ET('Friends here') + '<span class="n">' + h.friends.length + '</span></h4>' + h.friends.slice(0, max).map(D.hubFriendHtml).join('');
     if (h.rivals.length) return '<h4>' + ET('Rivals free') + '<span class="n">' + h.rivals.length + '</span></h4>' + h.rivals.slice(0, max).map(D.hubRivalHtml).join('');
@@ -533,9 +558,9 @@ function ensureEl(content) {
         el.id = 'fcdLib';
         el.className = 'fc-quiet';
         el.setAttribute('aria-label', T('Game library'));
-        el.innerHTML = '<div class="glLoad" role="status"><div class="t"></div><div class="b"><i></i></div></div><div class="glShelves"></div><div class="glStage"><div class="glLine"></div><div class="glFloor"></div></div>' +
-            '<div class="glPos"><span class="glArr" data-gl="prev" role="button" tabindex="0" title="' + ET('Back') + '">‹</span><div class="glTrack"><i></i></div><span class="glArr" data-gl="next" role="button" tabindex="0" title="' + ET('More') + '">›</span><span class="glN"></span></div>' +
-            '<div class="glFoot"><div class="glInfo"></div><div class="glNow"></div></div>';
+        el.innerHTML = '<div class="glLoad" role="status"><div class="t"></div><div class="b"><i></i></div></div><div class="glHead"><div class="glShelves"></div>' +
+            '<div class="glPos"><span class="glArr" data-gl="prev" role="button" tabindex="0" title="' + ET('Back') + '">‹</span><div class="glTrack"><i></i></div><span class="glArr" data-gl="next" role="button" tabindex="0" title="' + ET('More') + '">›</span><span class="glN"></span></div></div>' +
+            '<div class="glBody"><div class="glStage"><div class="glLine"></div><div class="glFloor"></div></div><div class="glFoot"><div class="glInfo"></div><div class="glNow"></div></div></div>';
         el.addEventListener('click', onClick);
         el.addEventListener('wheel', onWheel, { passive: false });
         S.el = el;
@@ -543,26 +568,35 @@ function ensureEl(content) {
     content.appendChild(el);
     S.pool.forEach(x => x.remove());
     S.pool.clear();
-    S.size = null;
+    S.size = S.room = null;
     return el;
 }
 
-// the front case's size, from the room there is. again: same room, another row (asking the page for it right after
-// changing the page is what takes long)
+// the front case's size and where the rest goes, from the room there is. again: same room, another row (asking the page
+// for it right after changing the page is what takes long). Worked out once per row and window size: a match that starts
+// or ends while you look moves nothing
 function measure(again) {
-    const line = S.el.querySelector('.glLine');
-    if (!again || !S.room) S.room = { w: line.clientWidth, h: line.clientHeight };
-    const { w, h } = S.room;
+    const body = S.el.querySelector('.glBody');
+    if (!again || !S.room) S.room = { w: body.clientWidth, h: body.clientHeight };
+    const { w, h } = S.room, s = cur();
     if (!w || !h) { S.room = null; return false; }
-    const ch = Math.max(150, Math.min(440, Math.floor(h * .8)));
-    const wide = cur() && !/^(yours|fc|list|browse)/.test(cur().id);
-    const cw = Math.round(ch * (wide ? .92 : .7));
-    const key = cw + 'x' + ch + ':' + w;
+    const key = w + 'x' + h;
     if (S.size && S.size.key === key) return false;
-    S.size = { key, w: cw, h: ch, room: w, show: fits(w, cw) };
-    S.el.style.setProperty('--gl-w', cw + 'px');
-    S.el.style.setProperty('--gl-h', ch + 'px');
-    S.el.style.setProperty('--gl-u', (ch / 400).toFixed(3));
+    const wide = !!s && !/^(yours|fc|list|browse)/.test(s.id);
+    const pad = w < 860 ? 24 : 32, L = layout(w - pad * 2, h, s ? s.items.length : 0, wide, S.view !== 'home');
+    const room = L.side ? L.x - INFO_GAP / 2 : w - pad;
+    S.size = { key, w: L.w, h: L.h, u: L.h / 400, room, show: fits(room, L.w), side: L.side, few: L.side ? L.h < 430 : false };
+    const st = S.el.style;
+    st.setProperty('--gl-w', L.w + 'px');
+    st.setProperty('--gl-h', L.h + 'px');
+    st.setProperty('--gl-u', S.size.u.toFixed(3));
+    st.setProperty('--gl-floor', L.floor + 'px');
+    st.setProperty('--gl-foot', L.foot + 'px');
+    st.setProperty('--gl-x', (L.side ? L.x + pad : pad) + 'px');
+    st.setProperty('--gl-pad', pad + 'px');
+    S.el.classList.toggle('side', L.side);
+    S.el.classList.toggle('two', L.two);
+    document.documentElement.classList.toggle('fcd-lib-side', L.side);
     return true;
 }
 
@@ -613,6 +647,7 @@ function drawLine() {
         if (fresh) add.appendChild(el);          // (in place already; one step at a time that's a spare, so nothing pops in)
         el.classList.toggle('on', d === 0);
         el.classList.toggle('gone', d < 0 || d > z.show);
+        el.classList.toggle('far', d > 0 && !titled(it.kind === 'game' || it.kind === 'browse' ? d : d + 1, z.u));
     });
     if (add.firstChild) line.appendChild(add);
 }
@@ -628,10 +663,14 @@ function drawShelves() {
     fc.ui.setHtml(S.el.querySelector('.glShelves'), html);
 }
 
+// "Street Fighter III 3rd Strike (Japan 990512, NO CD)": the version goes to the line under the name
+const versionOf = (it) => (it.kind === 'game' && (/\s*\(([^()]*)\)\s*$/.exec(it.title) || [])[1]) || '';
+const headOf = (it) => (versionOf(it) ? it.title.replace(/\s*\([^()]*\)\s*$/, '') : it.title);
+
 // the name and where you are, at every step; the rest of the foot once you stop for a moment
 function drawFootSoon() {
     const it = item(), h = S.el.querySelector('.glInfo h2');
-    if (h && it) { h.textContent = it.title; h.title = it.name || it.title; h.classList.toggle('ppl', /^(live|friend|rival)$/.test(it.kind)); }
+    if (h && it) { h.textContent = headOf(it); h.title = it.name || it.title; h.classList.toggle('ppl', /^(live|friend|rival)$/.test(it.kind)); }
     drawPos();
     clearTimeout(S.footT);
     S.footT = setTimeout(footNow, 130);
@@ -652,6 +691,7 @@ function drawFoot() {
     const box = S.el.querySelector('.glNow');
     fc.ui.setHtml(box, now);
     box.classList.toggle('has', !!now);
+    S.el.classList.toggle('now', !!now);
     drawPos();
 }
 
@@ -734,6 +774,7 @@ function hide() {
     S.pool.forEach(x => x.remove());
     S.pool.clear();
     if (S.el) S.el.remove();
+    document.documentElement.classList.remove('fcd-lib-side');
 }
 
 /* ---------------------------------------------------------------- moving */
@@ -842,9 +883,11 @@ function onKey(e) {
     if (!S.on || e.ctrlKey || e.altKey || e.metaKey || e.isComposing || typing() || covered() || D.gameOpen()) return;
     const k = e.key;
     const a = document.activeElement;
-    const onButton = a && a !== document.body && a.getAttribute && (a.getAttribute('data-fc-key') === '1' || a.getAttribute('role') === 'button');
+    const onButton = a && a !== document.body && a.getAttribute && (a.getAttribute('data-fc-key') === '1' || a.getAttribute('role') === 'button' || a.tagName === 'BUTTON');
     let did = true;
-    if (k === 'ArrowLeft') step(-1);
+    // (4.8) Enter or Space on a button you tabbed to presses it: ours are spans, so the browser doesn't
+    if ((k === 'Enter' || k === ' ') && onButton && !e.repeat && a.tagName !== 'BUTTON' && a.getAttribute('role') === 'button' && S.el.contains(a)) a.click();
+    else if (k === 'ArrowLeft') step(-1);
     else if (k === 'ArrowRight') step(1);
     else if (k === 'ArrowUp') shelfStep(1);
     else if (k === 'ArrowDown') shelfStep(-1);
@@ -913,45 +956,47 @@ html.fcd-lib-list #fcdResults { padding: 0; }
 html.fcd-lib-list.fcd-lib-art .searchWrapper > .contentWrapper > header { background: none; box-shadow: none; }
 html.fcd-lib-list #fcdResults .fcdResGrid, html.fcd-lib-list #fcdResSentinel { display: none; }
 html.fcd-lib-list #fcdResults.empty .fcdResGrid { display: grid; }
-#fcdLib { flex: 1 1 0 !important; min-height: 430px; position: relative; display: flex; flex-direction: column; padding: 14px 0 20px; box-sizing: border-box; overflow: hidden;
+#fcdLib { flex: 1 1 0 !important; min-height: 460px; position: relative; display: flex; flex-direction: column; padding: 14px 0 20px; box-sizing: border-box; overflow: hidden;
     user-select: none; font-family: var(--dc-font, sans-serif); color: var(--dc-text, #dbdee1); }
 #fcdLib.none { display: none; }
 
 /* while it loads: everything is there, drawn, and can't be seen */
-#fcdLib.loading > .glShelves, #fcdLib.loading > .glPos, #fcdLib.loading > .glFoot { opacity: 0; pointer-events: none; }
-#fcdLib.loading > .glStage { opacity: .01; pointer-events: none; }        /* at 0 nothing would be drawn ahead */
-#fcdLib.shown > .glShelves, #fcdLib.shown > .glStage, #fcdLib.shown > .glPos, #fcdLib.shown > .glFoot { transition: opacity .28s ease; }
+#fcdLib.loading .glHead, #fcdLib.loading .glFoot { opacity: 0; pointer-events: none; }
+#fcdLib.loading .glStage { opacity: .01; pointer-events: none; }        /* at 0 nothing would be drawn ahead */
+#fcdLib.shown .glHead, #fcdLib.shown .glStage, #fcdLib.shown .glFoot { transition: opacity .28s ease; }
 .glLoad { display: none; position: absolute; left: 0; right: 0; top: 40%; z-index: 3; flex-direction: column; align-items: center; pointer-events: none; }
 #fcdLib.loading > .glLoad { display: flex; }
 .glLoad .t { font-size: 17px; line-height: 24px; font-weight: 600; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.65); }
 .glLoad .b { width: 260px; height: 4px; margin-top: 14px; border-radius: 2px; overflow: hidden; background: rgba(255,255,255,.18); }
 .glLoad .b > i { display: block; height: 100%; background: #fff; transform-origin: 0 50%; transition: transform .2s ease; }
 
-/* the names over the line */
-.glShelves { flex: none; padding: 0 32px; }
-.glS { display: block; width: -webkit-fit-content; width: fit-content; max-width: 100%; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-radius: 3px;
-    color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.65); cursor: pointer; transition: opacity .15s ease; }
-.glS.s3 { margin-bottom: 7px; font-size: 12px; line-height: 17px; font-weight: 600; opacity: .5; }
-.glS.s2 { margin-bottom: 9px; font-size: 14px; line-height: 20px; font-weight: 600; opacity: .64; }
-.glS.s1 { margin-bottom: 16px; font-size: 17px; line-height: 24px; font-weight: 600; opacity: .8; }
-.glS.s1:hover, .glS.s2:hover, .glS.s3:hover { opacity: 1; }
-.glS.s0 { font-size: 30px; line-height: 38px; font-weight: 700; cursor: default; }
+/* the names over the line, and where you are in it at the other end */
+.glHead { flex: none; display: flex; align-items: flex-end; padding: 0 var(--gl-pad, 32px); }
+.glShelves { flex: 1 1 0; min-width: 0; }
+.glS { display: block; width: -webkit-fit-content; width: fit-content; max-width: 100%; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-radius: var(--fc-r1);
+    color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.65); cursor: pointer; }
+.glS.s3 { margin-bottom: 9px; font-size: var(--fc-fs-md); line-height: 20px; font-weight: 600; color: rgba(255,255,255,.72); }
+.glS.s2 { margin-bottom: 9px; font-size: var(--fc-fs-lg); line-height: 22px; font-weight: 600; color: rgba(255,255,255,.8); }
+.glS.s1 { margin-bottom: 14px; font-size: var(--fc-fs-h3); line-height: 24px; font-weight: 600; color: rgba(255,255,255,.88); }
+.glS.s1:hover, .glS.s2:hover, .glS.s3:hover { color: #fff; }
+.glS.s0 { font-size: 30px; line-height: 42px; font-weight: 700; cursor: default; }
 html.l4 .glS.s0 { font: 400 34px/42px var(--l4-display); letter-spacing: .02em; }
 
-/* the line of cases */
-.glStage { flex: 1 1 0; min-height: 0; position: relative; margin-top: 22px; }
-.glLine { position: absolute; top: 0; bottom: 0; left: 32px; right: 0; }
-.glFloor { position: absolute; left: 0; right: 0; bottom: 0; height: 20%; pointer-events: none; z-index: 0;
+/* the line of cases. What the front one is stands under it (.glFoot), or beside it when there's room (.side) */
+.glBody { flex: 1 1 0; min-height: 0; position: relative; margin-top: 16px; }
+.glStage { position: absolute; top: 0; left: 0; right: 0; bottom: var(--gl-foot, 126px); }
+.glLine { position: absolute; top: 0; bottom: 0; left: var(--gl-pad, 32px); right: 0; }
+.glFloor { position: absolute; left: 0; right: 0; bottom: 0; height: var(--gl-floor, 10%); pointer-events: none; z-index: 0;
     background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,0) 70%); }
-.glCase { position: absolute; left: 0; bottom: 20%; width: var(--gl-w); height: var(--gl-h); transform-origin: 0 100%; cursor: pointer; will-change: transform, opacity;
+.glCase { position: absolute; left: 0; bottom: var(--gl-floor, 10%); width: var(--gl-w); height: var(--gl-h); transform-origin: 0 100%; cursor: pointer; will-change: transform, opacity;
     transition: transform .3s cubic-bezier(.2,.75,.25,1), opacity .22s ease; }
-.glCase .rf { position: absolute; left: 0; top: 100%; width: 100%; height: 27%; margin-top: 3px; pointer-events: none; }
+.glCase .rf { position: absolute; left: 0; top: 100%; width: 100%; height: 11%; margin-top: 3px; pointer-events: none; }
 .glCase.gone { pointer-events: none; }
 .glCase .box { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 5px 8px 8px 5px;
     padding: 0 5px 5px 9px; background: linear-gradient(90deg, #0d0f13 0, #3a3f49 5px, #1d2027 9px, #262a32 100%); box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 14px 30px rgba(0,0,0,.5); }
 .glCase.on .box { box-shadow: 0 0 0 2px #fff, 0 18px 44px rgba(0,0,0,.6); }
 .glCase .band { flex: none; display: flex; align-items: center; justify-content: center; height: calc(38px * var(--gl-u)); min-height: 20px; margin: 0 -5px 5px -9px; padding: 0 12px 0 14px;
-    background: var(--c, #3b414d); color: #fff; font-size: calc(15px * var(--gl-u)); font-weight: 700; white-space: nowrap; overflow: hidden; box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -8px 12px rgba(0,0,0,.18); }
+    background: var(--c, #3b414d); color: #fff; font-size: calc(16px * var(--gl-u)); font-weight: 700; white-space: nowrap; overflow: hidden; box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 0 0 40px rgba(0,0,0,.32); }        /* (darker, so the white name can be read on any system's colour) */
 .glCase .band .logo { display: block; width: calc(52px * var(--gl-u) + 12px); max-width: 74%; height: calc(26px * var(--gl-u)); padding: 1px 6px; box-sizing: border-box; border-radius: 3px; object-fit: contain; background: #f2f3f5; }
 .glCase .band .tm { margin-left: auto; font-variant-numeric: tabular-nums; }
 .glCase .band .lv { display: inline-flex; align-items: center; }
@@ -964,10 +1009,10 @@ html.l4 .glS.s0 { font: 400 34px/42px var(--l4-display); letter-spacing: .02em; 
 .glCase .ini { position: absolute; left: 0; right: 0; top: 13%; height: calc(var(--gl-w) * .56); display: flex; align-items: center; justify-content: center;
     font-size: calc(58px * var(--gl-u)); font-weight: 800; color: rgba(255,255,255,.3); }
 .glCase.art .ini { display: none; }
-.glCase .nm { position: relative; margin: auto 12px 0 14px; max-height: calc(75px * var(--gl-u)); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
-    font-size: calc(20px * var(--gl-u)); line-height: 1.22; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
-.glCase .nm.s { margin-bottom: calc(14px * var(--gl-u)); font-size: calc(15px * var(--gl-u)); font-weight: 600; -webkit-line-clamp: 2; color: rgba(255,255,255,.86); text-align: center; }
-.glCase .ft { position: relative; flex: none; display: flex; align-items: center; justify-content: space-between; height: calc(38px * var(--gl-u)); padding: 0 12px 0 14px; font-size: calc(15px * var(--gl-u)); font-weight: 600; color: rgba(255,255,255,.9); }
+.glCase .nm { position: relative; margin: auto 12px 0 14px; max-height: max(66px, calc(75px * var(--gl-u))); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+    font-size: max(18px, calc(20px * var(--gl-u))); line-height: 1.22; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+.glCase .nm.s { margin-bottom: calc(14px * var(--gl-u)); font-size: max(16px, calc(17px * var(--gl-u))); font-weight: 600; -webkit-line-clamp: 2; color: rgba(255,255,255,.86); text-align: center; }
+.glCase .ft { position: relative; flex: none; display: flex; align-items: center; justify-content: space-between; height: calc(38px * var(--gl-u)); padding: 0 12px 0 14px; font-size: max(16px, calc(17px * var(--gl-u))); font-weight: 600; color: rgba(255,255,255,.9); }
 .glCase .ft .on { display: inline-flex; align-items: center; }
 .glCase .ft .on i { width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--dc-green, #23a55a); }
 .glCase .ft .mk { display: inline-flex; }
@@ -994,23 +1039,33 @@ html.l4 .glS.s0 { font: 400 34px/42px var(--l4-display); letter-spacing: .02em; 
 .glCase .br strong { font-size: calc(64px * var(--gl-u)); line-height: 1; }
 .glCase.browse .nm { margin-bottom: calc(20px * var(--gl-u)); text-align: center; }
 
+/* too small to read back there: only its picture */
+.glCase.far .nm, .glCase.far .ft, .glCase.far .band > *, .glCase.far .mid b, .glCase.far .mid em, .glCase.far .mid .u, .glCase.far .pl .fcdRank { visibility: hidden; }
+
 /* where you are in the line */
-.glPos { flex: none; display: flex; align-items: center; height: 28px; margin: 0 32px; }
+.glPos { flex: none; display: flex; align-items: center; height: 28px; margin: 0 0 7px 32px; }
 .glPos.one { visibility: hidden; }
 .glArr { flex: none; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 4px; font-size: 20px; line-height: 1; cursor: pointer; color: #fff; background: rgba(255,255,255,.1); }
 .glArr:hover { background: rgba(255,255,255,.22); }
 .glArr.off { opacity: .35; pointer-events: none; }
-.glTrack { position: relative; flex: 0 1 300px; height: 28px; margin: 0 10px; cursor: pointer; }
+.glTrack { position: relative; flex: none; width: 200px; height: 28px; margin: 0 10px; cursor: pointer; }
 .glTrack::before { content: ''; position: absolute; left: 0; right: 0; top: 12px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.16); }
 .glTrack > i { position: absolute; left: 0; top: 12px; height: 4px; border-radius: 2px; background: #fff; transition: transform .25s ease; }
-.glN { margin-left: 4px; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.82); font-variant-numeric: tabular-nums; white-space: nowrap; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.glN { min-width: 64px; margin-left: 10px; text-align: right; font-size: var(--fc-fs-ui); font-weight: 600; color: rgba(255,255,255,.82); font-variant-numeric: tabular-nums; white-space: nowrap; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
 
 /* what the front one is, and what you can do with it */
-.glFoot { flex: none; display: flex; align-items: flex-start; min-height: 194px; margin: 10px 32px 0; }
-.glInfo { flex: 1 1 0; min-width: 0; }
-.glInfo h2 { margin: 0; max-width: 720px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 28px; line-height: 34px; font-weight: 700; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
-html.l4 .glInfo h2 { font: 400 34px/40px var(--l4-display); letter-spacing: .02em; }
-.glInfo .meta { display: flex; flex-wrap: wrap; align-items: center; min-height: 24px; margin-top: 8px; font-size: 14px; line-height: 20px; color: rgba(255,255,255,.88); text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.glFoot { position: absolute; left: var(--gl-pad, 32px); right: var(--gl-pad, 32px); bottom: 0; height: var(--gl-foot, 126px); }
+#fcdLib.now:not(.side) .glInfo { margin-right: 444px; }
+#fcdLib.side .glFoot { left: var(--gl-x); bottom: var(--gl-floor); height: var(--gl-h); display: flex; flex-direction: column; }
+.glInfo h2 { margin: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; font-size: 28px; line-height: 38px; font-weight: 700; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+html.l4 .glInfo h2 { font: 400 32px/40px var(--l4-display); letter-spacing: .02em; }
+#fcdLib.now:not(.side):not(.two) .glInfo h2 { font-size: 28px; }        /* (same line height: nothing moves) */
+#fcdLib.two .glInfo h2 { -webkit-line-clamp: 2; font-size: 24px; line-height: 30px; }
+#fcdLib.side .glInfo h2 { -webkit-line-clamp: 3; font-size: 34px; line-height: 42px; }
+#fcdLib.side.two .glInfo h2 { font-size: 28px; line-height: 34px; }
+.glInfo .meta { display: flex; flex-wrap: wrap; align-items: center; margin-top: 6px; font-size: var(--fc-fs-md); line-height: 20px; color: rgba(255,255,255,.88); text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+#fcdLib:not(.side) .glInfo .meta { height: 24px; overflow: hidden; }
+#fcdLib.side .glInfo .meta { margin-top: 12px; }
 .glInfo .meta > span { display: inline-flex; align-items: center; margin: 0 20px 4px 0; }
 .glInfo .meta > span > .fc-ic { width: 16px; height: 16px; margin: 0 6px 0 0; opacity: .8; }
 .glInfo .meta .on > i { width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--dc-green, #23a55a); }
@@ -1019,11 +1074,16 @@ html.l4 .glInfo h2 { font: 400 34px/40px var(--l4-display); letter-spacing: .02e
 .glInfo .meta > .fcdTileRank .elo { margin: 0 0 0 6px; font-size: 14px; color: #fff; }
 .glInfo .meta > .fcdTileRank .bar { width: 48px; margin: 0 0 0 8px; }
 .glBtns { display: flex; flex-wrap: wrap; align-items: center; margin-top: 12px; }
-.glB { display: inline-flex; align-items: center; height: 40px; padding: 0 16px; margin: 0 8px 8px 0; box-sizing: border-box; border-radius: 4px; cursor: pointer; white-space: nowrap; outline: none;
-    font-size: 15px; font-weight: 600; color: #fff; background: rgba(255,255,255,.13); transition: background-color .15s ease, filter .15s ease; }
+#fcdLib.side .glBtns { margin-top: 18px; }
+.glB { display: inline-flex; align-items: center; height: 40px; padding: 0 16px; margin: 0 8px 8px 0; box-sizing: border-box; border-radius: var(--fc-r1); cursor: pointer; white-space: nowrap; outline: none;
+    font-size: var(--fc-fs-chat); font-weight: 600; color: #fff; background: rgba(255,255,255,.13); transition: background-color .15s ease, filter .15s ease; }
 .glB:hover { background: rgba(255,255,255,.24); }
 .glB.main { background: var(--fc-accent, #5865f2); color: var(--dc-on-accent, #fff); font-weight: 700; }
 .glB.main:hover { background: var(--fc-accent, #5865f2); filter: brightness(1.1); }
+/* the cut corner is on the plate behind the text, not on the button: text inside a clip-path was sometimes not drawn right after a step */
+html.l4 .glB.main, html.l4 .glB.main:hover { position: relative; z-index: 0; border-radius: 0; background: none; filter: none; }
+html.l4 .glB.main::before { content: ''; position: absolute; z-index: -1; top: 0; left: 0; right: 0; bottom: 0; background: var(--fc-accent); clip-path: var(--l4-cut-sm); }
+html.l4 .glB.main:hover::before { background: var(--fc-accent-h); }
 .glB.dis { opacity: .5; cursor: default; }
 .glB.on:not(.main) { color: var(--dc-yellow, #f0b232); }
 .glB .fc-ic { width: 17px; height: 17px; margin: 0 7px 0 0; }
@@ -1031,13 +1091,19 @@ html.l4 .glInfo h2 { font: 400 34px/40px var(--l4-display); letter-spacing: .02e
 .glB.ic .fc-ic { margin: 0; }
 .glB kbd { display: none; width: 21px; height: 21px; margin: 0 9px 0 -5px; border-radius: 50%; font: 700 12px/21px var(--dc-font, sans-serif); text-align: center; color: #fff; background: rgba(0,0,0,.55); box-shadow: inset 0 0 0 1px rgba(255,255,255,.4); }
 html.fcd-pad .glB kbd { display: inline-block; }
-html.fc-keys #fcdLib [role="button"]:focus { box-shadow: 0 0 0 2px #fff; }
-.glNow { display: none; flex: 0 1 460px; min-width: 0; margin-left: 24px; padding: 10px 16px 6px; box-sizing: border-box; border-radius: 6px; background: rgba(8,9,10,.55); box-shadow: 0 0 0 1px rgba(255,255,255,.07); }
+html.fc-keys #fcdLib [role="button"]:focus { outline: none; box-shadow: 0 0 0 2px #fff; }
+html.l4.fc-keys #fcdLib .glB.main:focus { box-shadow: none; outline: 2px solid var(--dc-on-accent, #14100a); outline-offset: -5px; }      /* (inside, like the other cut buttons) */
+.glNow { display: none; position: absolute; right: 0; bottom: 0; width: 420px; padding: 10px 16px 6px; box-sizing: border-box; border-radius: var(--fc-r2); background: rgba(8,9,10,.72); box-shadow: 0 0 0 1px rgba(255,255,255,.07); }
 .glNow.has { display: block; }
-.glNow h4 { display: flex; align-items: center; margin: 0 0 4px; font-size: 14px; line-height: 20px; font-weight: 700; color: #fff; }
-.glNow h4 .n { margin-left: 8px; padding: 0 6px; border-radius: 3px; font-size: 12px; line-height: 16px; background: rgba(255,255,255,.14); }
+#fcdLib.side .glNow { position: static; width: auto; margin-top: auto; }
+.glNow h4 { display: flex; align-items: center; margin: 0 0 4px; font-size: var(--fc-fs-chat); line-height: 20px; font-weight: 700; color: #fff; }
+.glNow h4 .n { margin-left: 8px; padding: 0 6px; border-radius: 3px; font-size: var(--fc-fs-sm); line-height: 16px; background: rgba(255,255,255,.14); }
 .glNow h4 .n.live { background: var(--dc-red, #f23f43); }
 .glNow .fcdHubM, .glNow .fcdHubR { height: 40px; }
+.glNow .fcdHubM > .fcdLiveDot, .glNow .fcdHubP .fcdFlag { display: none; }
+.glNow .fcdHubP { max-width: 42%; }
+.glNow .fcdHubP .fcdAva { width: 20px; height: 20px; margin-right: 6px; }
+.glNow .fcdHubP b { font-size: var(--fc-fs-ui); }
 
 /* the front game's picture behind the page (Discover's glow, turned into a backdrop) */
 html.fcd-lib-art .fcdAmbient { display: block !important; height: 100%; -webkit-mask-image: none; }
@@ -1049,17 +1115,14 @@ html.fcd-lib-art .fcdAmbient::after { content: ''; position: absolute; top: 0; l
 
 html:not(.fcd-anim) .glCase, html:not(.fcd-anim) .glCase .dim, html:not(.fcd-anim) .glTrack > i, html.fc-still .glCase, html.fc-still .glCase .dim, html.fc-still .glTrack > i { transition: none !important; }
 
-@media (max-width: 1240px) { .glNow { flex-basis: 380px; } .glNow .fcdHubP .fcdFlag { display: none; } }
-html.fcd-libs .fc-toasts { bottom: 232px; }        /* clear of the buttons */
-@media (max-width: 1100px) { .glNow.has { display: none; } .glShelves { padding: 0 24px; } .glLine { left: 24px; } .glFoot, .glPos { margin-left: 24px; margin-right: 24px; } }
+html.fcd-libs:not(.fcd-lib-side) .fc-toasts { bottom: 196px; }        /* clear of the buttons */
+@media (max-width: 1100px) { #fcdLib:not(.side) .glNow.has { display: none; } #fcdLib.now:not(.side) .glInfo { margin-right: 0; } .glTrack { width: 120px; } }
+@media (max-height: 840px) { .glS.s3 { display: none; } }
 @media (max-height: 760px) {
-    #fcdLib { padding: 8px 0 12px; }
-    .glS.s3 { display: none; } .glS.s2 { margin-bottom: 5px; } .glS.s1 { margin-bottom: 9px; font-size: 15px; line-height: 21px; }
-    .glS.s0, html.l4 .glS.s0 { font-size: 26px; line-height: 32px; }
-    .glInfo h2, html.l4 .glInfo h2 { font-size: 26px; line-height: 31px; -webkit-line-clamp: 1; }
-    .glStage { margin-top: 12px; }
-    .glFoot { min-height: 124px; margin-top: 6px; }
-    .glNow h4 { margin: 0; }
+    #fcdLib { padding: 8px 0 10px; }
+    .glS.s2 { display: none; } .glS.s1 { margin-bottom: 6px; }
+    .glS.s0, html.l4 .glS.s0 { font-size: 28px; line-height: 36px; }
+    .glPos { margin-bottom: 4px; } .glBody { margin-top: 10px; }
 }
 `;
 
@@ -1092,5 +1155,5 @@ const api = {
     _state: () => S, _act: act, _pad: onPad, _goTo: goTo, _toShelf: toShelf, _pics: PICS
 };
 
-module.exports = { id: 'discover-library', name: 'Discover: game library', needs: ['discover'], start, place, fits, fillRow, clampAt, letterAt, readPad, padActions };
+module.exports = { id: 'discover-library', name: 'Discover: game library', needs: ['discover'], start, place, fits, titled, layout, fillRow, clampAt, letterAt, readPad, padActions };
 Object.keys(api).forEach(k => { if (!(k in module.exports)) Object.defineProperty(module.exports, k, Object.getOwnPropertyDescriptor(api, k)); });

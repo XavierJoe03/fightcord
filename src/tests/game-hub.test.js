@@ -61,3 +61,13 @@ test('player pictures: people online are never dropped, so a full list settles (
     assert.equal(Object.keys(seen).length, 8);
     assert.equal(H.noteAvatars(seen, users, 5), false);
 });
+
+test('hub: the ELO chart runs between round numbers, with even steps', () => {
+    assert.deepEqual(hub.niceAxis(1075, 1633), { min: 1000, max: 1800, steps: 4 });
+    [[1500, 1504], [999, 1012], [100, 2400], [1000, 1100], [1500, 1500]].forEach(([lo, hi]) => {
+        const a = hub.niceAxis(lo, hi);
+        assert.ok(a.min <= lo && a.max >= hi && a.max > a.min, lo + '-' + hi);
+        assert.equal(((a.max - a.min) / a.steps) % 1, 0);
+        assert.ok(a.steps >= 2 && a.steps <= 6);
+    });
+});

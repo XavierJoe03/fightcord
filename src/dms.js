@@ -628,7 +628,7 @@ function statusFor(pk, name) {
     const lb = L();
     const live = lb && lb.dmStatus ? lb.dmStatus(pk) : null;
     if (u && u.playing && u.playing.quarkId) return { st: 'playing', on: true, sub: T('In a match') + (u.playing.opp ? ' vs ' + u.playing.opp : '') };
-    if (u) return { st: u.away ? 'away' : 'on', on: true, sub: T(u.away ? 'Away' : 'Online') + (u.channels && u.channels[0] ? ' · ' + shortGame(u.channels[0]) : '') };
+    if (u) return { st: u.away ? 'away' : 'on', on: true, sub: T(u.away ? 'Away' : 'Online') + (u.channels && u.channels[0] ? ', ' + shortGame(u.channels[0]) : '') };
     if (live && live.on) return { st: live.st, on: true, sub: live.v ? T('In the call') : T(ST_TEXT[live.st] || 'Online') };
     return { st: 'off', on: false, sub: T('Offline') };
 }
@@ -662,8 +662,9 @@ const muteText = (d) => (d.mute === -1 ? T('Muted') : T('Muted until {time}', { 
 
 function homeTopHtml() {
     const tabs = [['online', N_('Online')], ['all', N_('All')], ['pending', N_('Pending'), cfg.in.length || null], ['blocked', N_('Blocked')]];
+    const empty = !cfg.friends.length && (homeTab === 'online' || homeTab === 'all');      // the empty page has its own Add friend
     return `<span class="ti">${fc.ui.icon('users')}<b>${E(T('Friends'))}</b></span><span class="fcdmTabs">${fc.ui.tabs(tabs, homeTab === 'reqs' || homeTab === 'add' ? '' : homeTab)}</span>` +
-        `<span class="tl">${fc.ui.btn('Add friend', { kind: homeTab === 'add' ? 'ghost' : 'success', size: 'sm', icon: 'userPlus', act: 'none', title: N_('Add friend'), attrs: 'data-dmx="add"' })}</span>`;
+        `<span class="tl">${fc.ui.btn('Add friend', { kind: homeTab === 'add' ? 'ghost' : empty ? 'sec' : '', cls: homeTab === 'add' ? '' : 'was-ok', size: 'sm', icon: 'userPlus', act: 'none', title: N_('Add friend'), attrs: 'data-dmx="add"' })}</span>`;
 }
 
 function friendRow(f) {
@@ -674,6 +675,9 @@ function friendRow(f) {
         `<i data-dmx="more" title="${E(T('More'))}">${fc.ui.icon('more')}</i></span></div>`;
 }
 
+// a section's heading with how many are in it
+const headHtml = (t, n) => `<div class="fcdmH">${E(t)}<em>${n}</em></div>`;
+
 function homeHtml() {
     if (homeTab === 'add') return addHtml();
     if (homeTab === 'pending') return pendingHtml();
@@ -681,9 +685,9 @@ function homeHtml() {
     if (homeTab === 'reqs') return reqsHtml();
     const all = cfg.friends.slice().sort((a, b) => lc(callName(a.pk, a.n)).localeCompare(lc(callName(b.pk, b.n))));
     const rows = homeTab === 'online' ? all.filter(f => statusFor(f.pk, f.n).on) : all;
-    const head = (t) => `<div class="fcdmH">${E(t)}</div>`;
+    const head = headHtml;
     let html = '';
-    if (rows.length) html += head(homeTab === 'online' ? T('Online — {n}', { n: rows.length }) : T('All friends — {n}', { n: rows.length })) + rows.map(friendRow).join('');
+    if (rows.length) html += head(homeTab === 'online' ? T('Online') : T('Friends'), rows.length) + rows.map(friendRow).join('');
     else if (homeTab === 'online' && all.length) html += fc.ui.empty({ icon: 'users', title: N_('No friends online right now'), sub: N_('They show up here when they come online.') });
     else if (!all.length) html += fc.ui.empty({ icon: 'userPlus', title: N_('No Fightcord friends yet'), sub: N_('Add someone with their Fightcade name: they need Fightcord too.'), action: N_('Add friend'), act: 'dm-add' });
     // your starred players (the old, one-sided list): send them a request when they have Fightcord
@@ -691,11 +695,11 @@ function homeHtml() {
         const fr = F();
         const stars = fr && fr.list ? fr.list().filter(n => !friendNamed(n)) : [];
         if (stars.length) {
-            html += head(T('Starred players — {n}', { n: stars.length })) + `<p class="fcdmNote">${E(T('Players you starred. Only you see this list: send a friend request to the ones with Fightcord.'))}</p>` +
+            html += head(T('Starred players'), stars.length) + `<p class="fcdmNote">${E(T('Players you starred. Only you see this list: send a friend request to the ones with Fightcord.'))}</p>` +
                 stars.map(n => {
                     const pk = idOf(n), out = pk && find(cfg.out, pk);
                     const u = fc.app.userInfo(n);
-                    return `<div class="fcdmF star" data-name="${E(n)}">${fc.ui.avatar(n, { size: 36, status: 'auto' })}<span class="tx"><b>${E(n)}</b><small>${E(u ? T('Online') : T('Offline'))}${pk ? ' · ' + E(T('has Fightcord')) : ''}</small></span><span class="ac">` +
+                    return `<div class="fcdmF star" data-name="${E(n)}">${fc.ui.avatar(n, { size: 36, status: 'auto' })}<span class="tx"><b>${E(n)}</b><small class="fclbBits"><span>${E(u ? T('Online') : T('Offline'))}</span>${pk ? `<span>${E(T('has Fightcord'))}</span>` : ''}</small></span><span class="ac">` +
                         (pk ? (out ? `<small class="pend">${E(T('Request sent'))}</small>` : fc.ui.btn('Send request', { kind: 'sec', size: 'sm', icon: 'userPlus', act: 'none', attrs: 'data-dmx="star-req"' })) : '') +
                         `<i data-dmx="scout" title="${E(T('Scout card'))}">${fc.ui.icon('search')}</i></span></div>`;
                 }).join('');
@@ -722,18 +726,18 @@ function trustLine(r) {
 function pendingHtml() {
     if (!cfg.in.length && !cfg.out.length) return fc.ui.empty({ icon: 'userPlus', title: N_('No pending requests'), sub: N_('Friend requests you send or get wait here.') });
     const rowIn = (r) => `<div class="fcdmF${r.was ? ' newpc' : ''}" data-pk="${E(r.pk)}">${avatarOf(r.n, r.g, 36)}<span class="tx"><b>${E(r.n)}</b>` +
-        (r.was ? `<small>${E(T('{name} on a new PC', { name: r.n }))} · ${E(fc.fmt.ago(r.at))}</small><small class="w">${fc.ui.icon('warn')}${E(T('Accepting moves {name} to this Fightcord; your old DMs stay here. If they didn’t get a new PC, it may be someone else: ask them first.', { name: r.n }))}</small>`
-            : `<small>${E(T('Incoming friend request'))} · ${E(fc.fmt.ago(r.at))}</small>${trustLine(r)}`) + '</span>' +
+        (r.was ? `<small class="fclbBits"><span>${E(T('{name} on a new PC', { name: r.n }))}</span><span>${E(fc.fmt.ago(r.at))}</span></small><small class="w">${fc.ui.icon('warn')}${E(T('Accepting moves {name} to this Fightcord; your old DMs stay here. If they didn’t get a new PC, it may be someone else: ask them first.', { name: r.n }))}</small>`
+            : `<small class="fclbBits"><span>${E(T('Incoming friend request'))}</span><span>${E(fc.fmt.ago(r.at))}</span></small>${trustLine(r)}`) + '</span>' +
         `<span class="ac"><i class="yes" data-dmx="accept" title="${E(T('Accept'))}">${fc.ui.icon('check')}</i><i class="no" data-dmx="decline" title="${E(T('Ignore'))}">${fc.ui.icon('close')}</i>` +
         `<i data-dmx="block" title="${E(T('Block'))}">${fc.ui.icon('ban')}</i></span></div>`;
-    const rowOut = (r) => `<div class="fcdmF" data-pk="${E(r.pk)}">${avatarOf(r.n, r.g, 36)}<span class="tx"><b>${E(r.n)}</b><small>${E(T('Outgoing friend request'))} · ${E(fc.fmt.ago(r.at))}</small></span>` +
+    const rowOut = (r) => `<div class="fcdmF" data-pk="${E(r.pk)}">${avatarOf(r.n, r.g, 36)}<span class="tx"><b>${E(r.n)}</b><small class="fclbBits"><span>${E(T('Outgoing friend request'))}</span><span>${E(fc.fmt.ago(r.at))}</span></small></span>` +
         `<span class="ac"><i class="no" data-dmx="cancel" title="${E(T('Take back'))}">${fc.ui.icon('close')}</i></span></div>`;
-    return (cfg.in.length ? `<div class="fcdmH">${E(T('Incoming — {n}', { n: cfg.in.length }))}</div>` + cfg.in.slice().sort((a, b) => b.at - a.at).map(rowIn).join('') : '') +
-        (cfg.out.length ? `<div class="fcdmH">${E(T('Outgoing — {n}', { n: cfg.out.length }))}</div>` + cfg.out.slice().sort((a, b) => b.at - a.at).map(rowOut).join('') : '');
+    return (cfg.in.length ? headHtml(T('Incoming'), cfg.in.length) + cfg.in.slice().sort((a, b) => b.at - a.at).map(rowIn).join('') : '') +
+        (cfg.out.length ? headHtml(T('Outgoing'), cfg.out.length) + cfg.out.slice().sort((a, b) => b.at - a.at).map(rowOut).join('') : '');
 }
 function reqsHtml() {
     if (!cfg.reqs.length) return fc.ui.empty({ icon: 'chat', title: N_('No message requests'), sub: N_('Messages from Fightcord players who aren’t your friends wait here.') });
-    return `<div class="fcdmH">${E(T('Message requests — {n}', { n: cfg.reqs.length }))}</div>` + cfg.reqs.slice().sort((a, b) => b.at - a.at).map(r => {
+    return headHtml(T('Message requests'), cfg.reqs.length) + cfg.reqs.slice().sort((a, b) => b.at - a.at).map(r => {
         const lb = L();
         const d = lb ? lb.dmList().find(x => x.pk === r.pk) : null;
         const last = d && d.last ? d.last.x : '';
@@ -744,7 +748,7 @@ function reqsHtml() {
 }
 function blockedHtml() {
     if (!cfg.blocked.length) return fc.ui.empty({ icon: 'ban', title: N_('Nobody blocked'), sub: N_('Blocked players can’t message or call you, and their requests don’t reach you.') });
-    return `<div class="fcdmH">${E(T('Blocked — {n}', { n: cfg.blocked.length }))}</div>` + cfg.blocked.map(b => `<div class="fcdmF" data-pk="${E(b.pk)}">${fc.ui.avatar(b.n, { size: 36 })}<span class="tx"><b>${E(b.n)}</b><small>${E(T('Blocked'))}</small></span>` +
+    return headHtml(T('Blocked'), cfg.blocked.length) + cfg.blocked.map(b => `<div class="fcdmF" data-pk="${E(b.pk)}">${fc.ui.avatar(b.n, { size: 36 })}<span class="tx"><b>${E(b.n)}</b><small>${E(T('Blocked'))}</small></span>` +
         `<span class="ac">${fc.ui.btn('Unblock', { kind: 'sec', size: 'sm', act: 'none', attrs: 'data-dmx="unblock"' })}</span></div>`).join('');
 }
 
@@ -771,10 +775,10 @@ function profileHtml(pk) {
     const rel = f ? T('Friends since {date}', { date: new Date(f.since).toLocaleDateString(fc.t.locale ? fc.t.locale() : undefined, { year: 'numeric', month: 'short', day: 'numeric' }) })
         : find(cfg.out, pk) ? T('Friend request sent') : T('Not friends');
     const nk = nickOf(pk);
-    return `<div class="fcdmProf">${fc.ui.cardHead({ name: nk || name, banner, avatar: avatarOf(name, g, 80, st.on ? st.st : 'off'), marks: '', meta: (nk ? `<span>${E(name)}</span> · ` : '') + `<span>${E(st.sub)}</span>` })}` +
+    return `<div class="fcdmProf">${fc.ui.cardHead({ name: nk || name, banner, avatar: avatarOf(name, g, 80, st.on ? st.st : 'off'), marks: '', meta: (nk ? `<span class="fcdmNk">${E(name)}</span>` : '') + `<span>${E(st.sub)}</span>` })}` +
         `<div class="fcdmProfB">${warn ? `<div class="fcdmWarn">${fc.ui.icon('warn')}<span>${E(warn)}</span></div>` : ''}${prof}` +
         `<div class="fcdmRel">${fc.ui.icon(f ? 'users' : 'user')}<span>${E(rel)}</span></div>` +
-        `<div class="fcdmProfA">${!f && !find(cfg.out, pk) && !isBlocked(pk) ? fc.ui.btn('Add friend', { kind: 'success', size: 'sm', icon: 'userPlus', act: 'none', attrs: 'data-dmx="add-pk"' }) : ''}` +
+        `<div class="fcdmProfA">${!f && !find(cfg.out, pk) && !isBlocked(pk) ? fc.ui.btn('Add friend', { kind: 'sec', cls: 'was-ok', size: 'sm', icon: 'userPlus', act: 'none', attrs: 'data-dmx="add-pk"' }) : ''}` +
         (f ? fc.ui.btn(nk ? 'Edit nickname' : 'Add nickname', { kind: 'sec', size: 'sm', icon: 'edit', act: 'none', attrs: 'data-dmx="nick-pk"' }) : '') +
         fc.ui.btn('Scout card', { kind: 'sec', size: 'sm', icon: 'search', act: 'none', attrs: 'data-dmx="scout-pk"' }) + '</div></div></div>';
 }
@@ -1058,8 +1062,8 @@ function start(f) {
             { key: 'desktop', type: 'switch', label: 'Windows notifications', hint: 'When Fightcade is behind a match or another app: a notification, the taskbar button flashes, and a red count on its icon', show: (d) => d.enabled,
                 onChange: () => renderRail() },
             { key: 'sound', type: 'switch', label: 'Play a sound with them', show: (d) => d.enabled && (d.popups || d.desktop) },
-            { type: 'html', show: (d) => d.enabled, html: () => `<div class="fc-note">${E(fc.fmt.plural(cfg.friends.length, 'friend'))} · ${E(fc.fmt.plural(cfg.blocked.length, 'blocked player'))}. ` +
-                `${E(T('Your Fightcord ID: {id}', { id: (L() && L().myId ? L().myId() : '').slice(0, 8) || '—' }))}</div>` },
+            { type: 'html', show: (d) => d.enabled, html: () => `<div class="fc-note">${E(fc.fmt.plural(cfg.friends.length, 'friend'))}, ${E(fc.fmt.plural(cfg.blocked.length, 'blocked player'))}. ` +
+                `${E(T('Your Fightcord ID: {id}', { id: (L() && L().myId ? L().myId() : '').slice(0, 8) || '?' }))}</div>` },
             { type: 'button', label: 'Friends and DMs', button: 'Open', act: 'open', show: (d) => d.enabled, onClick: () => { const s = mod('fightcord'); if (s && s.close) s.close(); openHome(); } },
             { type: 'button', label: 'Use Fightcord on another PC', hint: 'Shows a code for the other PC: it gets your Fightcord ID, friends, DMs and lobbies, so nobody has to add you again', button: 'Link a PC', act: 'link', show: (d) => d.enabled, onClick: () => linkShow() },
             { type: 'button', label: 'Use the Fightcord from my other PC', hint: 'Type the code your other PC shows', button: 'Enter a code', act: 'link-in', show: (d) => d.enabled, onClick: () => linkEnter() },
@@ -1116,6 +1120,8 @@ const CSS = `
 @media (max-width: 1300px) { .fclbDmPage .fclbTop .ti b { display: none; } .fclbDmPage .fclbTop .ti.dm b { display: inline; } .fcdmTabs .fc-tab { margin-left: 6px; } }
 .fclbDmPage .fclbPane { padding: 8px 20px 16px 30px; }
 .fcdmH { margin: 16px 0 8px; color: var(--fc-muted); font: 600 var(--fc-fs-sm)/1 var(--fc-font); letter-spacing: .02em; text-transform: uppercase; }
+.fcdmH em { margin-left: 6px; font-style: normal; font-variant-numeric: tabular-nums; }
+.fcdmNk { margin-right: 10px; }
 .fcdmNote { margin: 0 0 8px; color: var(--fc-muted); font: var(--fc-fs-ui)/1.45 var(--fc-font); }
 .fcdmF { display: flex; align-items: center; height: 62px; padding: 0 10px; margin: 0 -10px; border-top: 1px solid var(--fc-divider); border-radius: var(--fc-r2); cursor: pointer; }
 .fcdmF:hover { background: var(--fc-hover); border-top-color: transparent; }
@@ -1206,6 +1212,36 @@ const CSS = `
 .fcdmPick .r .ck .fc-ic { width: 14px; height: 14px; stroke-width: 3; }
 .fcdmPick .none { padding: 24px 12px; color: var(--fc-muted); font: var(--fc-fs-ui)/1.45 var(--fc-font); text-align: center; }
 .fcdmPick .go { width: 100%; justify-content: center; }
+
+/* ============ 4.8: the 4.0 look (the page's frame and headings: lobbies.js) ============ */
+html.l4 .fclbDmPage .fclbSide { padding-top: 14px; }
+html.l4 .fcdmFind { height: 32px; margin-bottom: 14px; line-height: 32px; border-radius: 4px; box-shadow: var(--fc-edge); }
+html.l4 .fcdmNav b, html.l4 .fcdmRow em { border-radius: 2px; }
+html.l4 .fcdmNav.on, html.l4 .fcdmRow.on { background: var(--fc-tint-2); box-shadow: inset 3px 0 0 var(--fc-accent); }
+html.l4 .fcdmNav.on > .fc-ic { color: var(--fc-accent); }
+html.l4 .fcdmCat, html.l4 .fcdmH, html.l4 .fcdmAct h3 { position: relative; display: flex; align-items: center; padding-left: 11px; color: var(--fc-head); letter-spacing: .01em; text-transform: none; }
+html.l4 .fcdmCat { height: 26px; margin: 14px 8px 4px 16px; font: 700 var(--fc-fs-md)/26px var(--fc-font); }
+html.l4 .fcdmCat i { color: var(--fc-muted); }
+html.l4 .fcdmH, html.l4 .fcdmAct h3 { font: 700 var(--fc-fs-chat)/20px var(--fc-font); }
+html.l4 .fcdmH { margin: 14px 0 10px; }
+html.l4 .fcdmAct h3 { margin: 4px 0 14px; }
+html.l4 .fcdmH em { font: 600 var(--fc-fs-ui)/20px var(--fc-font); color: var(--fc-muted); }
+html.l4 .fcdmCat::before, html.l4 .fcdmH::before, html.l4 .fcdmAct h3::before { content: ''; position: absolute; left: 0; top: 3px; height: 14px; width: 3px; background: var(--fc-accent); transform: skewX(-12deg); }
+html.l4 .fcdmCat::before { top: 6px; }
+html.l4 .fcdmF, html.l4 .fcdmCard, html.l4 .fcdmRel, html.l4 .fcdmWarn { border-radius: 4px; }
+html.l4 .fcdmF { height: auto; min-height: 62px; padding-top: 8px; padding-bottom: 8px; box-sizing: border-box; }
+html.l4 .fcdmF .ac > i { border-radius: 4px; background: var(--fc-tint-2); }
+html.l4 .fcdmF .ac > i:hover { background: var(--fc-tint-4); }
+html.l4 .fcdmF .ac > i.yes:hover { color: var(--fc-accent); }
+html.l4 .fcdmAdd h3 { font: 400 var(--fc-fs-2xl)/1.2 var(--l4-display); letter-spacing: .02em; }
+html.l4 .fcdmAddBox { border-radius: 4px; }
+html.l4 .fcdmAddBox:focus-within { box-shadow: var(--fc-edge), inset 0 -2px 0 var(--fc-accent); }
+html.l4 .fcdmQuiet { padding: 0 0 0 11px; text-align: left; }
+html.l4 .fcdmQuiet b { font-size: var(--fc-fs-md); }
+html.l4 .fcdmPick .r, html.l4 .fcdmPick .r .ck { border-radius: 4px; }
+/* (the title has no icon to stand in for it here, so it stays until the tabs need the room) */
+html.l4 .fclbDmPage .fclbTop .ti b { display: inline; }
+@media (max-width: 1240px) { html.l4 .fclbDmPage .fclbTop .ti:not(.dm) { display: none; } html.l4 .fcdmTabs { margin-left: 0; padding-left: 0; border-left: 0; } }
 `;
 
 const api = {

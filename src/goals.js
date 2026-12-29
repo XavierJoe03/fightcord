@@ -92,7 +92,7 @@ function evaluate(goal, allSets, at, clearedAt, fights) {
         value = k.length;
         done = k.length >= target && rate >= need;
         frac = Math.min(1, k.length / target) * (rate >= need ? 1 : Math.max(0, rate / need));
-        detail = T('{rate} over {n}/{target} sets', { rate: k.length ? Math.round(rate * 100) + '%' : '—', n: k.length, target });
+        detail = T('{rate} over {n}/{target} sets', { rate: k.length ? Math.round(rate * 100) + '%' : '–', n: k.length, target });
         return { value, target, frac: done ? 1 : Math.min(0.99, frac), done, text: TYPES.winrate.text(goal), detail };
     }
     done = value >= target;
@@ -155,7 +155,7 @@ function lastSessionSummary() {
     fc.ui.toast(T('Last session: {record} over {n} sets', { record: fc.fmt.wl(r), n: sets.length }), {
         icon: 'chart', ms: 15000,
         sub: day.toLocaleDateString(fc.t.locale(), { weekday: 'long', month: 'short', day: 'numeric' }) +
-            (cfg.goals.length ? ' · ' + T(goalsDone === 1 ? '{n} goal reached' : '{n} goals reached', { n: goalsDone }) : ''),
+            (cfg.goals.length ? ', ' + T(goalsDone === 1 ? '{n} goal reached' : '{n} goals reached', { n: goalsDone }) : ''),
         actions: [{ label: 'Share card', fn: () => { const st = fc.modules.get('stats'); if (st && st.share) st.share(key); } },
             { label: 'Stats', fn: () => { const st = fc.modules.get('stats'); if (st && st.open) st.open(); } }]
     });
@@ -196,7 +196,7 @@ function hudHtml() {
     const rs = results();
     const o = overall();
     return `<span class="fcglBars">${rs.slice(0, 3).map(({ g, r }) =>
-        `<i class="${r.done ? 'done' : ''}" data-g="${E(g.id)}" title="${E(r.text + ' · ' + r.detail)}"><u style="width:${Math.round(Math.min(1, r.frac) * 100)}%"></u></i>`).join('')}</span>` +
+        `<i class="${r.done ? 'done' : ''}" data-g="${E(g.id)}" title="${E(r.text + ', ' + r.detail)}"><u style="width:${Math.round(Math.min(1, r.frac) * 100)}%"></u></i>`).join('')}</span>` +
         `<span class="fcglNum">${o.done}/${o.total}</span>`;
 }
 
@@ -223,7 +223,7 @@ function listHtml(small, max) {
     const rs = max ? all.slice(0, max) : all;
     const more = all.length - rs.length;
     return rs.map(({ g, r }) => `<div class="fcglRow${r.done ? ' done' : ''}">${fc.ui.ring(r.frac, { size: small ? 30 : 36, stroke: 4, color: r.done ? 'var(--fc-success)' : 'var(--fc-accent)', label: r.done ? '✓' : Math.round(r.frac * 100) + '%' })}` +
-        `<div class="tx"><b>${E(r.text)}</b><span>${E(T(SCOPES[g.scope]))} · ${E(r.detail)}</span></div></div>`).join('') +
+        `<div class="tx"><b>${E(r.text)}</b><span>${E(T(SCOPES[g.scope]))}, ${E(r.detail)}</span></div></div>`).join('') +
         (more > 0 ? `<div class="fcglMore">${E(T('+{n} more', { n: more }))}</div>` : '');
 }
 
@@ -263,7 +263,7 @@ function blockHtml() {
     const scopes = Object.keys(SCOPES).map(k => `<option value="${k}">${E(T(SCOPES[k]))}</option>`).join('');
     return `<div class="fc-set-title">${E(T('Training goals'))} <small>${E(T('days and sessions run 5 AM to 5 AM'))}</small></div>
         ${rs.length ? `<div class="fcglList">${rs.map(({ g, r }) => `<div class="fcglRow${r.done ? ' done' : ''}">${fc.ui.ring(r.frac, { size: 36, stroke: 4, color: r.done ? 'var(--fc-success)' : 'var(--fc-accent)', label: r.done ? '✓' : Math.round(r.frac * 100) + '%' })}` +
-            `<div class="tx"><b>${E(r.text)}</b><span>${E(T(SCOPES[g.scope]))} · ${E(r.detail)}</span></div>${fc.ui.btn('', { kind: 'ghost', size: 'sm', icon: 'trash', title: 'Remove this goal', attrs: `data-del="${E(g.id)}"` })}</div>`).join('')}</div>`
+            `<div class="tx"><b>${E(r.text)}</b><span>${E(T(SCOPES[g.scope]))}, ${E(r.detail)}</span></div>${fc.ui.btn('', { kind: 'ghost', size: 'sm', icon: 'trash', title: 'Remove this goal', attrs: `data-del="${E(g.id)}"` })}</div>`).join('')}</div>`
             : `<div class="fc-note">${E(T('No goals yet. Pick one below or make your own.'))}</div>`}
         <div class="fcglSuggest">${SUGGEST.filter(s => !cfg.goals.some(g => g.type === s.type && g.scope === s.scope)).map((s, i) =>
             fc.ui.chip('+ ' + TYPES[s.type].text(s) + ' ' + T(SCOPES[s.scope]), { act: 'sug' + SUGGEST.indexOf(s) })).join('')}</div>

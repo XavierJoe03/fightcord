@@ -494,7 +494,7 @@ function lineLost(x, wait) {
     x.lineT = setTimeout(() => {
         if (sess !== x || (x.pc && x.pc.connectionState === 'connected')) return;
         x.tries = (x.tries || 0) + 1;
-        if (x.tries > TRIES) { dropLine(x); status(T('Couldn’t connect — your networks don’t allow a direct line'), 'bad'); return; }
+        if (x.tries > TRIES) { dropLine(x); status(T('Couldn’t connect: your networks don’t allow a direct line'), 'bad'); return; }
         status(T('Reconnecting…'));
         if (isCaller(x.s.me, x.s.opp)) call(); else { x.relays.send(x.s.againMsg()); lineLost(x, LINE_MS); }
     }, wait);

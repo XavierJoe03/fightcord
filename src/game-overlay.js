@@ -301,7 +301,7 @@ function start(f) {
     const some = (d) => PIECES.some(k => d[k]);
     const slider = (key, label, hint) => ({ key, type: 'slider', label, hint, min: LIMITS[key][0], max: LIMITS[key][1], unit: '%', live: render, onChange: render, show: some });
     fc.settings.block({
-        id: 'game-overlay', section: 'appearance', title: 'Overlay over the game', hint: 'Small things to glance at in FBNeo games',
+        id: 'game-overlay', section: 'appearance', tab: 'game', title: 'Overlay over the game', hint: 'Small things to glance at in FBNeo games',
         store, order: 67, onReset: changed,
         fields: SUPPORTED ? [
             { key: 'voice', type: 'switch', label: 'Voice chat', hint: 'Who is talking, and whether you’re muted', onChange: changed },

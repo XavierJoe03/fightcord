@@ -136,7 +136,7 @@ function fire(ev, stage) {
     const actions = [];
     if (ev.channel) actions.push({ label: 'Open channel', fn: () => openChannel(ev.channel) });
     if (ev.link) actions.push({ label: 'Info', kind: 'sec', fn: () => openLink(ev.link) });
-    fc.ui.toast(title, { sub: [clockOf(ev.date), ev.region].filter(Boolean).join(' · '), icon: 'bell', kind: 'warning', ms: 20000, actions });
+    fc.ui.toast(title, { sub: [clockOf(ev.date), ev.region].filter(Boolean).join(', '), icon: 'bell', kind: 'warning', ms: 20000, actions });
     fc.sound.play('ping');
     fc.emit('event:reminder', { event: ev, stage });
 }
@@ -162,7 +162,7 @@ function toggle(ev) {
 }
 
 function bellHtml(on) {
-    return `<span class="evBell${on ? ' on' : ''}" title="${E(T(on ? 'Reminder set — click to remove' : 'Remind me'))}">${fc.ui.icon('bell')}</span>`;
+    return `<span class="evBell${on ? ' on' : ''}" title="${E(T(on ? 'Reminder set. Click to remove' : 'Remind me'))}">${fc.ui.icon('bell')}</span>`;
 }
 
 // a bell on every event card (Discover) and event tile (channels)
@@ -180,7 +180,7 @@ function decorate() {
             b.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); const k = b.dataset.key; const cur = known.get(k) || cfg.picked[k]; if (cur) toggle(cur); });
         } else if (b.classList.contains('on') !== on) {
             b.classList.toggle('on', on);
-            b.title = T(on ? 'Reminder set — click to remove' : 'Remind me');
+            b.title = T(on ? 'Reminder set. Click to remove' : 'Remind me');
         }
         b.dataset.key = ev.key;
     };
@@ -206,8 +206,8 @@ function listHtml(max) {
     const list = upcoming().filter(e => e.why).slice(0, max || 20);
     if (!list.length) return fc.ui.empty({ icon: 'bell', title: 'No reminders yet', sub: 'Events for your games show up here; ring the bell on any other event to add it.' });
     return list.map(ev => `<div class="evRow" data-key="${E(ev.key)}">${fc.ui.icon('bell')}<div class="tx"><b>${E(ev.name)}</b>` +
-        `<span>${E(new Date(ev.date).toLocaleString(fc.t.locale(), { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}${ev.region ? ' · ' + E(ev.region) : ''}` +
-        `${ev.why === 'auto' ? ' · ' + E(T('your game')) : ''}</span></div>` +
+        `<span>${E(new Date(ev.date).toLocaleString(fc.t.locale(), { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}${ev.region ? ', ' + E(ev.region) : ''}` +
+        `${ev.why === 'auto' ? ', ' + E(T('your game')) : ''}</span></div>` +
         `${fc.ui.btn('', { kind: 'ghost', size: 'sm', icon: 'close', title: 'Remove this reminder', attrs: 'data-ev="off"' })}</div>`).join('');
 }
 
@@ -261,7 +261,7 @@ function start(f) {
         fc.ui.popover(r || document.body, box, { side: 'top', cls: 'fc-pop-card' });
     });
     fc.settings.block({
-        id: 'events', section: 'search', title: 'Event reminders', hint: '— Fightcade tournaments · /events', store, order: 30,
+        id: 'events', section: 'search', title: 'Event reminders', hint: '— Fightcade tournaments, /events', store, order: 30,
         fields: [
             { key: 'enabled', type: 'switch', label: 'Event reminders', hint: 'A pop-up before a tournament starts, with a button to open its channel' },
             { key: 'auto', type: 'switch', label: 'Remind me about events for my games', hint: 'Games you’ve joined or played in the last 30 days', show: (d) => d.enabled },

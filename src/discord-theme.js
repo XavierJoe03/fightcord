@@ -80,8 +80,8 @@ const LOOKS = {
 const FONTS = { '': 'Discord (gg sans)', "'Segoe UI', sans-serif": 'Segoe UI', "'Noto Sans', sans-serif": 'Noto Sans',
     "'Share Tech Mono', monospace": 'Share Tech Mono', "'Chakra Petch', sans-serif": 'Chakra Petch', "'Exo 2', sans-serif": 'Exo 2',
     'Arial, sans-serif': 'Arial', 'Verdana, sans-serif': 'Verdana', "'Trebuchet MS', sans-serif": 'Trebuchet MS' };
-// swatch names: N_('Blurple') N_('Green') N_('Red') N_('Pink') N_('Orange') N_('Teal')
-const SWATCHES = { Blurple: '#5865f2', Green: '#23a55a', Red: '#f23f43', Pink: '#eb459e', Orange: '#f0923a', Teal: '#1abc9c' };
+// swatch names: N_('Gold') N_('Blurple') N_('Green') N_('Red') N_('Pink') N_('Orange') N_('Teal')
+const SWATCHES = { Gold: '#f5b428', Blurple: '#5865f2', Green: '#23a55a', Red: '#f23f43', Pink: '#eb459e', Orange: '#f0923a', Teal: '#1abc9c' };
 const E = (s) => fc.fmt.esc(s);
 const T = (s, v) => fc.t(s, v);
 T.plural = (n, one, many, v) => fc.t.plural(n, one, many, v);
@@ -571,7 +571,7 @@ html.dc-layout .usersListWrapper .usersIgnoredTitle > span:first-of-type {
 }
 html.dc-layout .usersListWrapper .usersOnlineTitle > span:first-of-type::before,
 html.dc-layout .usersListWrapper .usersAwayTitle > span:first-of-type::before,
-html.dc-layout .usersListWrapper .usersIgnoredTitle > span:first-of-type::before { content: '— '; }
+html.dc-layout .usersListWrapper .usersIgnoredTitle > span:first-of-type::before { content: ' '; }
 html.dc-layout .usersListWrapper .userItem {
     display: flex; align-items: center; height: 42px; min-height: 42px; padding: 0 8px; margin: 0 8px 2px;
     border-radius: var(--fc-r1); background: none; border: 0; box-sizing: border-box;
@@ -958,11 +958,11 @@ const EDITOR_CSS = `
 .dcKeep { display: inline-flex; align-items: center; font-size: var(--fc-fs-ui); color: var(--fc-muted); cursor: pointer; }
 .dcKeep input { margin: 0 6px 0 0; }
 .dcLooks { display: flex; flex-wrap: wrap; margin: 4px -5px 14px; }
-.dcLook { width: calc(20% - 10px); min-width: 104px; margin: 5px; padding: 6px 6px 8px; border-radius: 10px; box-sizing: border-box; cursor: pointer;
+.dcLook { width: calc(20% - 10px); min-width: 104px; margin: 5px; padding: 6px 6px 8px; border-radius: 8px; box-sizing: border-box; cursor: pointer;
     background: var(--fc-s2, rgba(255,255,255,.04)); box-shadow: inset 0 0 0 1px var(--fc-tint-2); transition: box-shadow var(--fc-fast), transform var(--fc-fast); }
 .dcLook:hover { transform: translateY(-2px); }
 .dcLook.on { box-shadow: inset 0 0 0 2px var(--fc-accent), 0 0 14px rgba(88,101,242,.25); }
-.dcLook .pv { position: relative; height: 70px; border-radius: 7px; overflow: hidden; }
+.dcLook .pv { position: relative; height: 70px; border-radius: 6px; overflow: hidden; }
 .dcLook .pv > i { position: absolute; left: 0; top: 0; bottom: 0; width: 18px; }
 .dcLook .pv .msg { position: absolute; left: 26px; right: 6px; top: 16px; display: flex; align-items: flex-start; }
 .dcLook .pv .av { flex: none; width: 22px; height: 22px; margin-right: 7px; border-radius: 50%; }
@@ -1553,7 +1553,7 @@ function onThemeCmd(arg) {
         const hex = hexRgb(v) ? '#' + v.replace(/^#/, '').toLowerCase() : SWATCHES[v.charAt(0).toUpperCase() + v.slice(1).toLowerCase()];
         setOption('accent', hex, T('Accent colour {hex}', { hex }));
     } else fc.ui.toast(T(config.enabled ? 'Discord theme on' : 'Discord theme off') + (document.documentElement.classList.contains('dc-layout') ? '' : ' ' + T('(safe mode: colours only)')), {
-        icon: 'palette', ms: 9000, sub: '/theme on|off · art · icons · names · size 18 · preset amoled · accent pink · Ctrl+Shift+T' });
+        icon: 'palette', ms: 9000, sub: '/theme on|off, art, icons, names, size 18, preset amoled, accent pink, Ctrl+Shift+T' });
 }
 
 /* ------------------------------------------------------------- settings */
@@ -1564,7 +1564,7 @@ function blockHtml() {
     const sel = (key, label, opts, hint) => `<div class="fc-field"><span class="fc-field-text"><b>${E(T(label))}</b>${hint ? `<small>${E(T(hint))}</small>` : ''}</span>` +
         `<select class="fc-select" data-opt="${key}">${opts.map(([v, l]) => `<option value="${E(v)}"${String(v) === String(config[key]) ? ' selected' : ''}>${E(T(l))}</option>`).join('')}</select></div>`;
     const c = config.custom || {};
-    return `<div class="fc-set-title">${E(T('Discord theme'))} <small>${E(T('only you see it'))} · Ctrl+Shift+T</small></div>
+    return `<div class="fc-set-title">${E(T('Discord theme'))} <small>${E(T('only you see it'))}, Ctrl+Shift+T</small></div>
         ${sw('enabled', 'Discord theme')}
         <div class="dcRest"${config.enabled ? '' : ' hidden'}>
         <div class="fc-field dcLooksHead"><span class="fc-field-text"><b>${E(T('Looks'))}</b><small>${E(T('A whole look in one click'))}</small></span>
@@ -1654,7 +1654,7 @@ function wire(el) {
         if (act === 'export') {
             const code = exportCode();
             el.querySelector('.dcCode').value = code;
-            msg(T(fc.ui.copy(code) ? 'Theme code copied — send it to a friend.' : 'Copy the code from the box.'));
+            msg(T(fc.ui.copy(code) ? 'Theme code copied. Send it to a friend.' : 'Copy the code from the box.'));
         } else if (act === 'import') {
             const err = importCode(el.querySelector('.dcCode').value);
             msg(err || T('Theme imported.'), !!err);
@@ -1733,7 +1733,7 @@ function bgWire(el) {
             if (!f) return;
             const gif = /gif$/i.test(f.type), forRom = t.dataset.rom || '';
             if (!/^image\/(png|jpeg|webp|gif)$/i.test(f.type)) { msg(T('Pick a PNG, JPG, WebP or GIF.'), true); return; }
-            if (f.size > (gif ? GIF_MAX : BG_MAX)) { msg(gif ? T('That GIF is over {n} MB — pick a smaller one.', { n: GIF_MB }) : T('That picture is over {n} MB — pick a smaller one.', { n: BG_MB }), true); return; }
+            if (f.size > (gif ? GIF_MAX : BG_MAX)) { msg(gif ? T('That GIF is over {n} MB. Pick a smaller one.', { n: GIF_MB }) : T('That picture is over {n} MB. Pick a smaller one.', { n: BG_MB }), true); return; }
             const rd = new FileReader();
             rd.onload = () => {
                 const err = saveBackground(String(rd.result), forRom);

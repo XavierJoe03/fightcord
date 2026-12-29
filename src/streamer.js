@@ -101,7 +101,7 @@ function refreshPill() {
         if (pill) return;
         pill = document.createElement('div');
         pill.className = 'fcstPill';
-        pill.title = T('Streamer mode is on — click to switch it off (Ctrl+Shift+H)');
+        pill.title = T('Streamer mode is on. Click to switch it off (Ctrl+Shift+H)');
         pill.innerHTML = `<i></i>${E(T('LIVE'))}`;
         pill.addEventListener('mousedown', (e) => e.stopPropagation());
         pill.addEventListener('click', (e) => { e.stopPropagation(); setOn(false); });

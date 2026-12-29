@@ -73,6 +73,7 @@ function ensureParts() {
         bar = document.createElement('div');
         bar.id = 'l3Title';
         bar.innerHTML = `<div class="l3Where"><span class="l3Ic"></span><b></b></div>
+            <span class="l3Find" data-l3="find" role="button" tabindex="0">${fc.ui.icon('search')}<span>${E(T('Find a game or player'))}</span><kbd class="fc-kbd">Ctrl+K</kbd></span>
             <div class="l3Acts"><span class="l3Btn" data-l3="inbox"><span class="l3BI">${fc.ui.icon('bell')}</span><i class="l3Dot"></i></span>
             <span class="l3Btn" data-l3="help"><span class="l3BI">${fc.ui.icon('help')}</span></span></div>`;
         bar.addEventListener('mousedown', (e) => e.stopPropagation());
@@ -109,7 +110,8 @@ function onClick(e) {
     if (!b) return;
     e.stopPropagation();
     const a = b.dataset.l3;
-    if (a === 'inbox') { const n = fcButton('.notificationsButton'); if (n) n.click(); }
+    if (a === 'find') { const s = mod('switcher'); if (s && s.open) s.open(); }
+    else if (a === 'inbox') { const n = fcButton('.notificationsButton'); if (n) n.click(); }
     else if (a === 'help') helpMenu(b);
     else if (a === 'me') { const u = fcButton('.userButton .userAvatarWrapper') || fcButton('.userButton'); if (u) u.click(); }
     else if (a === 'voice') { const v = voiceOn(); if (v != null) setVoice(!v); }
@@ -173,6 +175,8 @@ function update() {
         const wh = bar.querySelector('.l3Where');
         wh.classList.remove('l3Chg'); void wh.offsetWidth; wh.classList.add('l3Chg');
     }
+    const find = bar.querySelector('.l3Find'), hasFind = !!mod('switcher');
+    if (find.hidden === hasFind) find.hidden = !hasFind;
     // Fightcade's own unread marker on its bell
     const ind = fcButton('.notificationsIndicator');
     bar.querySelector('[data-l3="inbox"]').classList.toggle('unread', !!(ind && ind.style.display !== 'none' && getComputedStyle(ind).display !== 'none'));
@@ -238,9 +242,18 @@ const CSS = `
 html.l3-tb #l3Title { position: fixed; top: 0; left: 0; right: 0; height: ${TOP}px; z-index: 45; display: flex; align-items: center; justify-content: center;
     background: var(--dc-bg3); color: var(--dc-muted); font: 600 13px/${TOP}px var(--fc-font); user-select: none; }
 #l3Title .l3Where { display: flex; align-items: center; min-width: 0; max-width: 50vw; }
+/* 4.8: every page says its own name, so the 4.0 title bar doesn't repeat it: it opens the quick switcher */
+#l3Title .l3Find { display: none; }
+html.l4 #l3Title .l3Where { display: none; }
+html.l4 #l3Title .l3Find:not([hidden]) { display: flex; align-items: center; width: 340px; max-width: 40vw; height: 22px; padding: 0 6px 0 9px; box-sizing: border-box; border-radius: 4px; cursor: pointer;
+    font: 500 var(--fc-fs-sm)/22px var(--fc-font); color: var(--dc-muted); background: var(--fc-tint-1); box-shadow: inset 0 0 0 1px var(--dc-divider); transition: background-color var(--fc-fast) ease, color var(--fc-fast) ease; }
+html.l4 #l3Title .l3Find:hover { background: var(--fc-tint-3); color: var(--dc-text); }
+#l3Title .l3Find > .fc-ic { flex: none; width: 13px; height: 13px; margin-right: 8px; }
+#l3Title .l3Find > span { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#l3Title .l3Find .fc-kbd { flex: none; padding: 0 4px; font-size: var(--fc-fs-2xs); line-height: 14px; background: transparent; color: inherit; }
 #l3Title .l3Where.l3Chg { animation: fcIn var(--fc-fast) ease both; }
 #l3Title .l3Where b { font-weight: 600; color: var(--dc-text); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#l3Title .l3Ic { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-right: 8px; border-radius: 5px;
+#l3Title .l3Ic { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-right: 8px; border-radius: 6px;
     background: center / cover no-repeat; color: var(--dc-icon); image-rendering: pixelated; }
 #l3Title .l3Ic .fc-ic { width: 16px; height: 16px; }
 #l3Title .l3Acts { position: absolute; right: 10px; top: 0; height: ${TOP}px; display: flex; align-items: center; }
@@ -267,7 +280,7 @@ html.l3-tb #l3Title { position: fixed; top: 0; left: 0; right: 0; height: ${TOP}
 #l3Panel { display: none; }
 html.l3-panel #l3Panel { position: fixed; bottom: 8px; left: 8px; height: 52px; z-index: 46; display: flex; align-items: center; padding: 0 8px 0 6px; box-sizing: border-box;
     --l3-panel-bg: var(--dc-input, #222327);
-    border-radius: 10px; background: var(--l3-panel-bg); box-shadow: var(--fc-elev-2); font-family: var(--fc-font);
+    border-radius: 8px; background: var(--l3-panel-bg); box-shadow: var(--fc-elev-2); font-family: var(--fc-font);
     animation: l3Up var(--fc-slow) var(--fc-ease) both; }
 @keyframes l3Up { from { opacity: 0; transform: translateY(calc(12px * var(--fc-move, 1))); } to { opacity: 1; transform: none; } }
 html.l3-panel.l3-covered #l3Panel { opacity: 0; transform: translateY(calc(12px * var(--fc-move, 1))); pointer-events: none; transition: opacity var(--fc-fast) ease, transform var(--fc-med) var(--fc-ease); }
@@ -319,7 +332,7 @@ html.dc-refresh body .cbnBanner { border-top-left-radius: 12px; }
 html.dc-refresh.fcm-left.dc-layout body .usersListToolbar .usersListWrapper { border-top-left-radius: 12px; border-right: 1px solid var(--dc-divider) !important; }
 
 /* ---- the message box: bigger, rounder, no border */
-html.dc-refresh body .chatInput input.input { height: 54px !important; border: 0 !important; border-radius: 10px !important; background: var(--dc-input) !important;
+html.dc-refresh body .chatInput input.input { height: 54px !important; border: 0 !important; border-radius: 8px !important; background: var(--dc-input) !important;
     box-shadow: 0 0 0 1px transparent !important; transition: box-shadow var(--fc-fast) ease !important; }
 html.dc-refresh body .chatInput input.input:focus { box-shadow: 0 0 0 1px var(--dc-input-edge) !important; }
 html.dc-refresh body .chatInput { padding: 0 16px 16px !important; }
@@ -364,7 +377,7 @@ function start(f) {
     document.addEventListener('click', soon, true);
     fc.own(() => document.removeEventListener('click', soon, true));
     fc.settings.block({
-        id: 'layout3', section: 'appearance', title: 'Layout', hint: '— how the window is laid out', store, order: 2,
+        id: 'layout3', section: 'appearance', tab: 'layout', title: 'Layout', hint: '— how the window is laid out', store, order: 2,
         fields: [
             { key: 'mode', type: 'select', label: 'Layout', hint: '4.0: a match panel beside the chat, in Fightcord’s own look. 3.0: like Discord since 2025. Classic: the 2.x look',
                 options: MODE_ORDER.map(k => [k, MODES[k]]),

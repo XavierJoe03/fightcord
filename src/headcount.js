@@ -199,7 +199,7 @@ function refresh(force) {
 
 // the three numbers, for the My Fightcord page
 function tilesHtml() {
-    const s = stats(), n = (x) => (x ? x.toLocaleString(fc.t.locale()) : s.busy ? '…' : '—');
+    const s = stats(), n = (x) => (x ? x.toLocaleString(fc.t.locale()) : s.busy ? '…' : '–');
     const when = s.busy ? T('Counting…') : s.at ? T('Updated {when}', { when: new Date(s.at).toLocaleTimeString(fc.t.locale(), { hour: '2-digit', minute: '2-digit' }) }) : T('Not counted yet');
     return `<div class="fchcTiles">${fc.ui.tile(n(s.total), 'Have Fightcord')}${fc.ui.tile(n(s.month), 'This month')}${fc.ui.tile(n(s.online), 'Online now')}</div>` +
         `<div class="fchcNote">${E(when)}${/…$/.test(when) ? "" : "."} ${E(T('Counted from anonymous marks on public relays'))}.</div>`;
@@ -221,7 +221,7 @@ function start(f) {
     fc.cmd('players', 'How many people have Fightcord', async () => {
         const s = await refresh(true);
         fc.ui.toast(fc.t.plural(s.total, '{n} person has Fightcord', '{n} people have Fightcord'),
-            { icon: 'users', sub: T('{month} this month · {online} online now', { month: s.month, online: s.online }) });
+            { icon: 'users', sub: T('{month} this month, {online} online now', { month: s.month, online: s.online }) });
     });
     // a little after start-up (the ID secret and presence are ready by then), then now and then
     const t = setTimeout(() => refresh(), 25000 + Math.random() * 20000);

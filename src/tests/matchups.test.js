@@ -58,7 +58,7 @@ test('matchups: the card when they pick a character shows once, and only with a 
     const api = notes.start(f.fc);
     f.handlers['match:character']({ quark: 'q1', rom: 'sfiii3nr1', char: 'Yang' });
     assert.equal(f.toasts.length, 1);                              // 3 sets vs Yang
-    assert.match(f.toasts[0].title, /vs Yang · 2–1/);
+    assert.match(f.toasts[0].title, /vs Yang, 2–1/);
     f.handlers['match:character']({ quark: 'q1', rom: 'sfiii3nr1', char: 'Yang' });
     assert.equal(f.toasts.length, 1);                              // same set: not again
     f.handlers['match:character']({ quark: 'q1', rom: 'sfiii3nr1', char: 'Ken' });

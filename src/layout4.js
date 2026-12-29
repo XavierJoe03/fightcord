@@ -106,11 +106,25 @@ function ensure() {
     document.body.appendChild(el);
     return el;
 }
+// "Send message to #<the whole rom title>" didn't fit the box: the game's name is enough
+function shortHint(on4) {
+    const inp = fc.app.chatInput && fc.app.chatInput();
+    if (!inp) return;
+    const c = fc.app.activeChannel(), name = c && c.name ? String(c.name).replace(/\s*\([^)]*\)\s*$/, '') : '';
+    if (on4 && name) {
+        const want = T('Message #{name}', { name });
+        if (inp.placeholder !== want) { if (inp.__fcPh == null) inp.__fcPh = inp.placeholder; inp.placeholder = want; }
+    } else if (inp.__fcPh != null) { inp.placeholder = inp.__fcPh; inp.__fcPh = null; }
+}
 function remove() { if (el) { el.remove(); el = null; } opened = false; }
 const sec = (s) => el && el.querySelector('.l4Body > .l4-' + s);
 
 // a section's plate: the title, an optional count / right-hand bit
 const head = (title, right) => `<div class="l4H"><b>${E(T(title))}</b>${right ? `<span class="r">${right}</span>` : ''}</div>`;
+// 4.8: a section you can fold; its title and number stay (live matches start folded: the member list has them too)
+const folded = (key) => !!(cfg && cfg.fold && cfg.fold[key]);
+const foldHead = (key, title, right) => `<div class="l4H fold${folded(key) ? ' shut' : ''}" data-l4="foldsec" data-sec="${key}" role="button" tabindex="0" aria-expanded="${!folded(key)}" title="${E(T(folded(key) ? 'Show' : 'Hide'))}">` +
+    `<b>${E(T(title))}</b>${right ? `<span class="r">${right}</span>` : ''}${fc.ui.icon('chevronDown')}</div>`;
 
 /* ---- after a set: the result, then what to do with it */
 let after = null;                        // { set, seen, dismissed, next }
@@ -134,7 +148,6 @@ function afterHtml() {
     if (nt && nt.edit && st.opp) acts.push(fc.ui.btn('', { kind: 'sec', icon: 'user', act: 'l4-pnote', title: T('Notes on {name}', { name: st.opp }) }));
     const sr = mod('set-review');
     if (sr && sr.has(st.quark)) acts.push(fc.ui.btn('', { kind: 'sec', icon: 'chart', act: 'l4-review', title: 'Set review' }));
-    if (mod('goals') && mod('goals').openPop) acts.push(fc.ui.btn('', { kind: 'sec', icon: 'target', act: 'goals', title: 'Your goals' }));
     return head('Your last set', `<span class="l4X" data-l4="after-x" title="${E(T('Dismiss'))}">${fc.ui.ic('close')}</span>`) +
         `<div class="l4After ${res}">
             <div class="top"><span class="res">${E(label)}</span>${known ? `<b class="score">${st.mine}<i>–</i>${st.theirs}</b>` : ''}${st.ft ? `<em>FT${st.ft}</em>` : ''}</div>
@@ -174,9 +187,8 @@ function youHtml() {
             <span class="l4Rk" style="--c:${fc.data.rankColor(rank)}" title="${E(letter === '?' ? T('Unknown rank') : T('Rank {rank}', { rank: letter }))}">${E(letter)}</span>
         </div>
         <div class="l4Meter" data-l4="session" title="${E(T("Tonight's sets"))}">
-            <div class="top"><span>${E(T('Tonight'))}</span><b>${sets.length ? E(fc.fmt.wl(rec)) : '–'}</b></div>
+            <div class="top"><span>${E(T(sets.length ? 'Tonight' : 'No sets yet tonight'))}</span>${streak}${sets.length ? `<b>${E(fc.fmt.wl(rec))}</b>` : ''}</div>
             <div class="segs">${segs}</div>
-            <div class="foot">${streak || `<span>${E(sets.length ? fc.t.plural(sets.length, '{n} set', '{n} sets') : T('No sets yet tonight'))}</span>`}</div>
         </div>`;
 }
 
@@ -200,8 +212,8 @@ function findHtml() {
         `<span class="sub">${c.ping != null ? c.ping + ' ms' : ''}</span>` +
         `<span class="l4Ic" data-l4="challenge" data-who="${E(c.name)}" title="${E(T('Challenge {name}', { name: c.name }))}">${fc.ui.icon('sword')}</span></div>`).join('');
     const free = fm && fm._list ? fm._list().length : 0;
-    return btn + head('Free right now', free ? String(free) : '') +
-        (rows ? `<div class="l4List">${rows}</div>` : `<div class="l4None">${E(T('Nobody free right now.'))}</div>`);
+    return btn + foldHead('find', 'Free right now', free ? String(free) : '') + (folded('find') ? '' :
+        rows ? `<div class="l4List">${rows}</div>` : `<div class="l4None">${E(T('Nobody free right now.'))}</div>`);
 }
 
 /* ---- goals */
@@ -210,8 +222,9 @@ function goalsHtml() {
     const rs = g && g.results ? g.results() : [];
     if (!rs.length) return '';
     const done = rs.filter(x => x.r.done).length;
-    return head('Goals', `<b>${done}</b>/${rs.length}`) + `<div class="l4Goals" data-l4="goals">` + rs.slice(0, 3).map(({ g: goal, r }) =>
-        `<div class="l4Goal${r.done ? ' done' : ''}" title="${E(r.text + ' · ' + r.detail)}"><div class="t"><span>${E(r.text)}</span><em>${r.done ? fc.ui.ic('check') : Math.round(Math.min(1, r.frac) * 100) + '%'}</em></div>` +
+    const hd = foldHead('goals', 'Goals', `<b>${done}</b>/${rs.length}`);
+    return folded('goals') ? hd : hd + `<div class="l4Goals" data-l4="goals">` + rs.slice(0, 3).map(({ g: goal, r }) =>
+        `<div class="l4Goal${r.done ? ' done' : ''}" title="${E(r.text + '\n' + r.detail)}"><div class="t"><span>${E(r.text)}</span><em>${r.done ? fc.ui.ic('check') : Math.round(Math.min(1, r.frac) * 100) + '%'}</em></div>` +
         `<div class="bar"><u style="transform:scaleX(${Math.min(1, Math.max(0, r.frac)).toFixed(3)})"></u></div></div>`).join('') + '</div>';
 }
 
@@ -221,6 +234,7 @@ function liveHtml() {
     const ch = fc.app.channel(id) || {};
     const all = liveOf(fc.app.users(), id);
     const me = fc.app.me();
+    if (all.length && folded('live')) return foldHead('live', 'Live now', `<i class="l4Live"></i>${all.length}`);
     if (!all.length) return head('Live now') + `<div class="l4None">${E(T('No matches on right now.'))}</div>`;
     const rows = all.slice(0, 5).map(m => {
         const [a, b] = m.players;
@@ -231,7 +245,7 @@ function liveHtml() {
             `<span class="v">${E(T('vs'))}</span>${b ? `<span class="p l4Name" data-l4="who" data-who="${E(b)}">${E(b)}</span>${rb ? fc.ui.tag(rb, '', 14) : ''}` : ''}` +
             (url ? `<span class="l4Ic live" data-l4="watch" data-url="${E(url)}" title="${E(T('Watch'))}">${fc.ui.icon('eye')}</span>` : '') + '</div>';
     }).join('');
-    return head('Live now', `<i class="l4Live"></i>${all.length}`) + `<div class="l4List">${rows}</div>` +
+    return foldHead('live', 'Live now', `<i class="l4Live"></i>${all.length}`) + `<div class="l4List">${rows}</div>` +
         (all.length > 5 ? `<div class="l4None">${E(T('+{n} more', { n: all.length - 5 }))}</div>` : '');
 }
 
@@ -273,7 +287,7 @@ function scoutHtml() {
     const chal = ms && ms.challengeState && !fc.app.isMe(name) ? ms.challengeState(name) : null;
     return head('Scout', scoutPick && lastOpponent() ? `<span class="l4Ic sm" data-l4="unpin" title="${E(T('Back to your last opponent'))}">${fc.ui.icon('close')}</span>` : '') +
         `<div class="l4Who" data-l4="card" data-who="${E(name)}">${fc.ui.avatar(name, { size: 36, status: info ? 'auto' : '' })}` +
-        `<div class="who"><b class="l4Name">${E(name)}</b><span>${info && info.country ? fc.ui.flag(info.country, info.countryName || '') : ''}${E(why)}${info && fc.fmt.conn(info) ? (why ? ' · ' : '') + fc.fmt.connHtml(info) : ''}</span></div></div>` +
+        `<div class="who"><b class="l4Name">${E(name)}</b><span>${info && info.country ? fc.ui.flag(info.country, info.countryName || '') : ''}${why ? `<em>${E(why)}</em>` : ''}${info && fc.fmt.conn(info) ? `<em>${fc.fmt.connHtml(info)}</em>` : ''}</span></div></div>` +
         `<div class="l4Scout">${sc.sectionsHtml(name, scoutData(name))}</div>` +
         (chal ? `<div class="l4Acts">${fc.ui.btn('Challenge', { icon: 'sword', act: 'l4-challenge', cls: 'fc-grow', disabled: !chal.ok, title: chal.ok ? '' : T(chal.why), attrs: 'data-who="' + E(name) + '"' })}` +
             fc.ui.btn('', { kind: 'sec', icon: 'user', act: 'l4-card', title: 'Profile', attrs: 'data-who="' + E(name) + '"' }) + '</div>' : '');
@@ -281,11 +295,25 @@ function scoutHtml() {
 
 const RENDER = { after: afterHtml, you: youHtml, find: findHtml, goals: goalsHtml, live: liveHtml, scout: scoutHtml };
 
+// is their challenge still waiting for your answer?
+let askedAt = 0;
+function challenging(name) {
+    const gone = Date.now() - askedAt;
+    if (!name || gone > 5 * 60e3) return false;
+    // (the challenge card goes when you answer or they take it back; without the card: a minute)
+    const cc = mod('challenge-card'), cards = cc && cc._cards;
+    const asks = !!cards && [...cards.values()].concat((cc._waiting || []).map(d => ({ d }))).some(c => c.d && c.d.name === name);
+    if (!asks && gone > (cards && cards.size === 0 && cc._config && cc._config.enabled !== false ? 1500 : 60e3)) return false;
+    const u = fc.app.userInfo(name);
+    return !!u && !u.playing && !(fc.app.userInfo(fc.app.me() || '') || {}).playing;
+}
+
 let lastSig = '';
 function render() {
     const html = document.documentElement;
     const show = showing();
     html.classList.toggle('l4-mp', show);
+    shortHint(show);
     if (!show) { if (el) remove(); return; }
     ensure();
     const state = panelState(window.innerWidth, cfg);
@@ -293,6 +321,10 @@ function render() {
     el.classList.toggle('open', state === 'strip' && opened);
     const sig = state + (opened ? 1 : 0);
     if (sig !== lastSig) { lastSig = sig; el.querySelector('.l4Fold').title = state === 'dock' ? T('Fold the match panel') : opened ? T('Close') : T('Keep it open'); }
+    // someone is challenging you: who they are goes on top, until you've answered
+    const top = scoutWhy === 'challenge' && challenging(scoutPick);
+    const sb0 = sec('scout'), body = sb0.parentNode;
+    if (top !== (body.firstElementChild === sb0)) { if (top) body.insertBefore(sb0, body.firstElementChild); else body.appendChild(sb0); }
     SECTIONS.forEach(s => {
         const box = sec(s);
         let h = '';
@@ -321,6 +353,7 @@ function onClick(e) {
         if (s) s.scrollIntoView({ block: 'nearest' });
         return;
     }
+    if (act === 'foldsec') { const k = a.dataset.sec; cfg.fold = Object.assign({}, cfg.fold, { [k]: !folded(k) }); store.save(); render(); return; }
     if (act === 'after-x') { if (after) after.dismissed = true; render(); return; }
     if (act === 'l4-rematch' && after && after.set) {
         const st = after.set, ms = mod('match-screens');
@@ -421,6 +454,16 @@ html.l4.l4-mp .fcHdr > [data-hdr="session"], html.l4.l4-mp .fcHdr > [data-hdr="g
 html.l4 body .chatContent .message.chat header .authorAndTime .author { font-weight: 700 !important; letter-spacing: .01em; }
 html.l4 body .chatInput input.input { border-radius: 6px !important; height: 50px !important; box-shadow: inset 0 0 0 1px var(--dc-divider) !important; }
 html.l4 body .chatInput input.input:focus { box-shadow: inset 0 0 0 1px var(--dc-input-edge), inset 0 -2px 0 var(--fc-accent) !important; }
+html.l4 body .chatInput input.input::placeholder { color: var(--dc-muted) !important; }
+html.l4 body .chatInput input.input:placeholder-shown { text-overflow: ellipsis; }
+/* 4.8: +, GIF, emoji and Aa are one row: the same size, the same quiet look, on the box's middle line */
+html.l4 body .chatInput .fcupBtn, html.l4 body .chatInput .fcupGifBtn, html.l4 body .chatInput .emojiBtn, html.l4 body .chatInput .fontStyleBtn {
+    top: 10px !important; width: 30px; height: 30px; margin: 0 !important; padding: 0 !important; box-sizing: border-box; transform: none !important;
+    display: flex; align-items: center; justify-content: center; border: 0 !important; border-radius: 4px; background: transparent !important; opacity: 1 !important;
+    color: var(--dc-icon) !important; font: 700 13px/30px var(--fc-font) !important; letter-spacing: 0; transition: background-color var(--fc-fast) ease, color var(--fc-fast) ease; }
+html.l4 body .chatInput .fcupBtn:hover, html.l4 body .chatInput .fcupGifBtn:hover, html.l4 body .chatInput .emojiBtn:hover, html.l4 body .chatInput .fontStyleBtn:hover { background: var(--fc-tint-2) !important; color: var(--dc-head) !important; }
+html.l4 body .chatInput .fcupBtn .fc-ic, html.l4 body .chatInput .emojiBtn .fc-ic { width: 20px; height: 20px; }
+html.l4 body .chatInput .fcupGifBtn { width: 34px; }
 /* the member list: rows as plates */
 html.l4 body .usersListWrapper .userItem.fcm-row, html.l4 body .usersListWrapper .userItem { border-radius: 4px !important; }
 html.l4 body .usersListWrapper .userItem .fcm-gh { font: 700 13px/26px var(--fc-font) !important; letter-spacing: .01em !important; }
@@ -447,30 +490,35 @@ html.l4.l4-strip #l4Match .l4Fold { right: 14px; transform: rotate(180deg); }
 html.l4.l4-strip #l4Match.open { width: ${WIDE + STRIP}px; box-shadow: inset 1px 0 0 var(--dc-divider), -16px 0 32px rgba(0,0,0,.45); }
 html.l4.l4-strip #l4Match.open .l4Body { display: block; order: 2; }
 html.l4.l4-strip #l4Match.open .l4Fold { transform: none; }
-#l4Match .l4SBtn { position: relative; width: 36px; height: 36px; margin-bottom: 6px; display: flex; align-items: center; justify-content: center; border-radius: 5px;
+#l4Match .l4SBtn { position: relative; width: 36px; height: 36px; margin-bottom: 6px; display: flex; align-items: center; justify-content: center; border-radius: 6px;
     color: var(--dc-icon); cursor: pointer; transition: background-color var(--fc-fast) ease, color var(--fc-fast) ease; }
 #l4Match .l4SBtn:hover { background: var(--fc-tint-2); color: var(--dc-head); }
 #l4Match .l4SBtn[hidden] { display: none; }
 #l4Match .l4SBtn.on { color: var(--fc-accent); }
 #l4Match .l4SBtn .fc-ic { width: 20px; height: 20px; }
 
-#l4Match .l4Sec { margin-bottom: 18px; animation: fcIn var(--fc-fast) ease both; }
+#l4Match .l4Sec { margin-bottom: 14px; animation: fcIn var(--fc-fast) ease both; }
 #l4Match .l4Sec[hidden] { display: none; }
-#l4Match .l4H { display: flex; align-items: center; height: 24px; margin: 0 0 8px; padding-left: 10px; position: relative; }
+#l4Match .l4H { display: flex; align-items: center; height: 24px; margin: 0 0 6px; padding-left: 10px; position: relative; }
 #l4Match .l4H::before { content: ''; position: absolute; left: 0; top: 5px; bottom: 5px; width: 3px; background: var(--fc-accent); transform: skewX(-12deg); }
 #l4Match .l4H b { flex: 1 1 auto; min-width: 0; font: 700 15px/24px var(--fc-font); letter-spacing: .01em; color: var(--dc-head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #l4Match .l4H .r { flex: none; display: inline-flex; align-items: center; font-size: var(--fc-fs-sm); color: var(--dc-muted); }
+#l4Match .l4H.fold { cursor: pointer; }
+#l4Match .l4H.fold > .fc-ic { flex: none; width: 14px; height: 14px; margin-left: 6px; color: var(--dc-muted); transition: transform var(--fc-fast) ease; }
+#l4Match .l4H.fold:hover > .fc-ic { color: var(--dc-head); }
+#l4Match .l4H.fold.shut { margin-bottom: 0; }
+#l4Match .l4H.fold.shut > .fc-ic { transform: rotate(-90deg); }
 #l4Match .l4H .r b { flex: none; font: inherit; color: var(--dc-head); }
 #l4Match .l4None { padding: 2px 0 0 10px; font-size: var(--fc-fs-sm); color: var(--dc-muted); }
 
 /* ---- you: the one loud thing (a plate with your rank and tonight's super-meter) */
-#l4Match .l4-you { margin: 0 -12px 18px; padding: 4px 12px 0; }
+#l4Match .l4-you { margin: 0 -12px 14px; padding: 4px 12px 0; }
 #l4Match .l4Me { display: flex; align-items: center; padding: 12px 12px 12px 12px; margin-right: 26px; cursor: pointer; border-radius: 0;
     background: linear-gradient(120deg, var(--fc-accent-soft), transparent 70%), var(--dc-bg3); clip-path: var(--l4-cut);
     box-shadow: inset 0 1px 0 var(--fc-tint-2); transition: transform var(--fc-fast) var(--fc-ease); }
 #l4Match .l4Me:hover { transform: translateY(-1px); }
 #l4Match .l4Me .fc-avatar { flex: none; margin-right: 10px; }
-#l4Match .l4Me .fc-avatar img { border-radius: 5px !important; }
+#l4Match .l4Me .fc-avatar img { border-radius: 6px !important; }
 #l4Match .who { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 #l4Match .l4Me .who > b { font: 400 20px/1.1 ${D}; letter-spacing: .02em; color: var(--dc-head); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #l4Match .who > span { display: flex; flex-wrap: wrap; align-items: center; margin-top: 3px; font-size: var(--fc-fs-sm); color: var(--dc-muted); }
@@ -478,9 +526,10 @@ html.l4.l4-strip #l4Match.open .l4Fold { transform: none; }
 #l4Match .l4Rk { flex: none; min-width: 34px; height: 40px; margin-left: 8px; padding: 0 6px; box-sizing: border-box; text-align: center;
     font: 400 32px/40px ${D}; color: #0d0f14; background: var(--c, var(--fc-accent)); transform: skewX(-10deg); box-shadow: 3px 3px 0 rgba(0,0,0,.35); }
 #l4Match .l4Meter { margin-top: 10px; padding: 0 2px; cursor: pointer; }
-#l4Match .l4Meter .top { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+#l4Match .l4Meter .top { display: flex; align-items: center; min-height: 22px; margin-bottom: 6px; }
 #l4Match .l4Meter .top span { font-size: var(--fc-fs-sm); color: var(--dc-muted); }
-#l4Match .l4Meter .top b { font: 400 22px/1 ${D}; letter-spacing: .03em; color: var(--dc-head); }
+#l4Match .l4Meter .top span + span { margin-left: 10px; }
+#l4Match .l4Meter .top b { margin-left: auto; font: 400 22px/1 ${D}; letter-spacing: .03em; color: var(--dc-head); }
 html.l4 .l4Meter .segs { display: flex; height: 12px; padding-left: 4px; }
 html.l4 .l4Meter .segs i { flex: 1 1 0; margin-right: 3px; transform: skewX(-20deg); background: var(--dc-select); box-shadow: inset 0 1px 0 var(--fc-tint-1); }
 html.l4 .l4Meter .segs i:last-child { margin-right: 0; }
@@ -488,9 +537,8 @@ html.l4 .l4Meter .segs i.w { background: var(--fc-accent); box-shadow: 0 0 8px v
 html.l4 .l4Meter .segs i.l { background: rgba(255,61,90,.45); }
 html.l4 .l4Meter .segs i.d { background: var(--dc-faint); }
 html.l4 .l4Meter .segs i.u { background: var(--dc-active); }
-#l4Match .l4Meter .foot { margin-top: 6px; font-size: var(--fc-fs-sm); color: var(--dc-muted); }
-#l4Match .l4Meter .foot .hot { color: var(--fc-accent); display: inline-flex; align-items: center; }
-#l4Match .l4Meter .foot .hot .fc-ic { width: 14px; height: 14px; margin-right: 4px; }
+#l4Match .l4Meter .top .hot { color: var(--fc-accent); display: inline-flex; align-items: center; }
+#l4Match .l4Meter .top .hot .fc-ic { width: 14px; height: 14px; margin-right: 4px; }
 
 /* ---- find a match: the panel's main button */
 #l4Match .l4Go { display: flex; align-items: center; justify-content: center; height: 42px; margin-bottom: 10px; cursor: pointer; user-select: none;
@@ -506,7 +554,7 @@ html.l4 .l4Meter .segs i.u { background: var(--dc-active); }
 #l4Match .l4Go.on b { font-weight: 400; margin-left: 8px; color: var(--fc-accent); }
 #l4Match .l4Go .dot { width: 8px; height: 8px; margin-right: 10px; background: var(--fc-accent); transform: rotate(45deg); }
 #l4Match .l4List { margin: 0 -4px; }
-#l4Match .l4Row { display: flex; align-items: center; height: 32px; padding: 0 4px; border-radius: 4px; transition: background-color var(--fc-fast) ease; }
+#l4Match .l4Row { display: flex; align-items: center; height: 30px; padding: 0 4px; border-radius: 4px; transition: background-color var(--fc-fast) ease; }
 #l4Match .l4Row:hover { background: var(--fc-tint-1); }
 #l4Match .l4Row[data-l4="who"] { cursor: pointer; }
 #l4Match .l4Row .fc-avatar { flex: none; margin-right: 8px; }
@@ -543,17 +591,19 @@ html.l4 .l4Meter .segs i.u { background: var(--dc-active); }
 #l4Match .l4Who { display: flex; align-items: center; margin-bottom: 10px; cursor: pointer; }
 #l4Match .l4Who .fc-avatar { flex: none; margin-right: 10px; }
 #l4Match .l4Who .who > b { font: 700 16px/1.2 var(--fc-font); color: var(--dc-head); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#l4Match .l4Who .who .fc-flag { width: 16px; margin-right: 6px; }
-#l4Match .l4Scout .fc-stats { margin: 0; }
+#l4Match .l4Who .who .fc-flag { width: 16px !important; margin-right: 6px; }
+#l4Match .l4Who .who em { font-style: normal; margin-right: 10px; white-space: nowrap; }
+#l4Match .l4Scout .fc-stats { margin: 0 -3px; }
+#l4Match .l4Scout .fc-stat { flex-basis: calc(50% - 6px); margin: 0 3px 6px; padding: 6px 10px; }
 #l4Match .l4Scout .fcsc-recent { margin-top: 8px; font-size: var(--fc-fs-sm); }
 #l4Match .l4Acts { display: flex; margin-top: 10px; }
 #l4Match .l4Acts .fc-btn + .fc-btn { margin-left: 8px; }
 #l4Match .l4Acts .fc-grow { flex: 1 1 auto; }
 
 /* ============ Fightcord's own pieces (fc.ui) in the 4.0 look ============ */
-html.l4 .fc-btn:not(.sec):not(.ghost):not(.icon):not(.danger):not(.success) { clip-path: var(--l4-cut-sm); border-radius: 0; }
+html.l4 .fc-btn:not(.sec):not(.ghost):not(.icon):not(.danger):not(.success):not(.watch) { clip-path: var(--l4-cut-sm); border-radius: 0; }
 /* (the cut corner cuts an outline off too: this one is drawn inside) */
-html.l4.fc-keys .fc-btn:not(.sec):not(.ghost):not(.icon):not(.danger):not(.success):focus { outline: 2px solid var(--fc-on-accent, #fff) !important; outline-offset: -5px; }
+html.l4.fc-keys .fc-btn:not(.sec):not(.ghost):not(.icon):not(.danger):not(.success):not(.watch):focus { outline: 2px solid var(--fc-on-accent, #fff) !important; outline-offset: -5px; }
 html.l4 .fc-btn { border-radius: 4px; }
 /* 4.2: the main button is the accent here (Invite, Accept... were still the old purple) */
 html.l4 .fc-btn.brand { background: var(--fc-accent); color: var(--dc-on-accent, #14100a); box-shadow: none; }
@@ -570,9 +620,12 @@ html.l4 .fc-page-h { height: 60px; padding: 0 20px; background: var(--dc-bg3, va
 html.l4 .fc-page-h .t { position: relative; padding-left: 14px; }
 html.l4 .fc-page-h .t::before { content: ''; position: absolute; left: 0; top: 4px; bottom: 4px; width: 4px; background: var(--fc-accent); transform: skewX(-12deg); }
 html.l4 .fc-page-h .t > .fc-ic { display: none; }
-html.l4 .fc-card { border-radius: 5px; box-shadow: inset 0 0 0 1px var(--dc-divider); }
+html.l4.dc-layout .mainToolbar .buttonItemWrapper .searchIcon path { fill: var(--dc-muted) !important; }
+html.l4.dc-layout .mainToolbar .buttonItemWrapper:hover .searchIcon, html.l4.dc-layout .mainToolbar .buttonItemWrapper.active .searchIcon, html.l4.dc-layout .mainToolbar .buttonItemWrapper.router-link-active .searchIcon { background: var(--fc-accent) !important; }
+html.l4.dc-layout .mainToolbar .buttonItemWrapper:hover .searchIcon path, html.l4.dc-layout .mainToolbar .buttonItemWrapper.active .searchIcon path, html.l4.dc-layout .mainToolbar .buttonItemWrapper.router-link-active .searchIcon path { fill: var(--fc-on-accent, #fff) !important; }
+html.l4 .fc-card { border-radius: 6px; box-shadow: inset 0 0 0 1px var(--dc-divider); }
 html.l4 .fc-card-h { font: 700 14px/1.2 var(--fc-font); letter-spacing: .01em; color: var(--dc-head); }
-html.l4 .fc-tile { border-radius: 5px; }
+html.l4 .fc-tile { border-radius: 6px; }
 html.l4 .fc-tabs { border-radius: 4px; }
 html.l4 .fc-tab { border-radius: 3px; }
 html.l4 .fc-tab.on { border-radius: 0; clip-path: var(--l4-cut-sm); }
@@ -587,8 +640,8 @@ html.l4 .fc-tile .v { font-family: ${D}; font-weight: 400; letter-spacing: .02em
 html.l4 .fc-ch-banner { height: 76px; clip-path: polygon(0 0, 100% 0, 100% 72%, 0 100%); }
 html.l4 .fc-ch-body { padding-top: 40px; }
 html.l4 .fc-ch.has-bub .fc-ch-body { padding-top: 44px; }
-html.l4 .fc-ch-av { top: -52px; padding: 4px; border-radius: 10px; }
-html.l4 .fc-ch-av .fc-avatar img { border-radius: 7px !important; }
+html.l4 .fc-ch-av { top: -52px; padding: 4px; border-radius: 8px; }
+html.l4 .fc-ch-av .fc-avatar img { border-radius: 6px !important; }
 html.l4 .fc-ch-name { font: 400 26px/30px ${D}; letter-spacing: .02em; padding-right: 48px; }
 html.l4 .fc-ch-rk { display: block; position: absolute; right: 16px; top: 6px; min-width: 30px; height: 36px; padding: 0 5px; box-sizing: border-box; text-align: center;
     font: 400 28px/36px ${D}; color: #0d0f14; background: var(--c, var(--fc-accent)); transform: skewX(-10deg); box-shadow: 3px 3px 0 rgba(0,0,0,.35); }
@@ -601,7 +654,7 @@ html.l4 #pcCard .pcMeter { margin: 10px 2px 0; }
 html:not(.l4) #pcCard .pcMeter { display: none; }
 html.l4 .fc-ch-bub > span, html.l4 .fc-ch-bub::before, html.l4 .fc-ch-bub::after { border-radius: 4px; }
 html.l4 .fc-ch-bub { right: 60px; }
-html.l4 .fc-ch-sec { border-radius: 5px; }
+html.l4 .fc-ch-sec { border-radius: 6px; }
 html.l4 .fc-stat { border-radius: 4px; }
 html.l4 .fc-stat > b { font-weight: 700; }
 html.l4 .fc-cmsg { border-radius: 4px; }
@@ -648,11 +701,11 @@ html.fc-still #l4Match .l4Sec, html.fc-still #l4Match .l4Goal .bar u, html.fc-st
 
 function start(f) {
     fc = f;
-    store = fc.config('layout4', { enabled: true, panel: 'auto' });
+    store = fc.config('layout4', { enabled: true, panel: 'auto', fold: { live: true } });
     cfg = store.data;
     fc.ui.style('l4Style', CSS);
     fc.own(() => {
-        remove();
+        remove(); shortHint(false);
         fc.ui.style('l4Style', null);
         document.documentElement.classList.remove('l4-mp', 'l4-strip');
     });
@@ -665,7 +718,7 @@ function start(f) {
     fc.on('match:start', () => { if (after) { after.next = true; setTimeout(render, 30); } });
     ['set:recorded', 'set:updated', 'goals:changed', 'elo:real', 'match:character', 'layout:changed', 'friends:changed'].forEach(ev => fc.on(ev, () => setTimeout(render, 30)));
     // whoever challenges you: the scout card shows them
-    fc.on('challenge:shown', (d) => { if (d && d.name) { scoutPick = d.name; scoutWhy = 'challenge'; render(); } });
+    fc.on('challenge:shown', (d) => { if (d && d.name) { scoutPick = d.name; scoutWhy = 'challenge'; askedAt = Date.now(); render(); if (el) el.querySelector('.l4Body').scrollTop = 0; } });
     // the queue's timer ticks every second while you're searching
     fc.tick(() => { const mm = mod('matchmaking'); if (el && mm && mm.queued && mm.queued()) render(); }, 1000);
     window.addEventListener('resize', render);
@@ -680,7 +733,7 @@ function start(f) {
     document.addEventListener('click', soon, true);
     fc.own(() => document.removeEventListener('click', soon, true));
     fc.settings.block({
-        id: 'layout4', section: 'appearance', title: 'Match panel', hint: '— the 4.0 layout’s panel beside the chat', store, order: 3,
+        id: 'layout4', section: 'appearance', tab: 'layout', title: 'Match panel', hint: '— the 4.0 layout’s panel beside the chat', store, order: 3,
         fields: [
             { key: 'enabled', type: 'switch', label: 'Show the match panel', hint: 'You, Find a match, your goals, live matches and a scout card, beside every game channel', onChange: () => render() },
             { key: 'panel', type: 'select', label: 'Panel', options: [['auto', N_('Beside the chat when there’s room')], ['strip', N_('Folded to icons')]],

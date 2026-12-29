@@ -485,7 +485,7 @@ function stripInner(ctx) {
         const n = mm.count();
         const what = q.mode === 'ranked' ? T('Ranked FT{n}', { n: q.ft }) : T('Casual');
         return `<div class="fcmmOn"><span class="fc-spin"></span><div class="tx"><b>${E(T('Searching… {t}', { t: clock(Date.now() - q.since) }))}</b>` +
-            `<span>${E(what)} · ${E(n === 1 ? T('1 other in the queue for this game') : T('{n} others in the queue for this game', { n }))}</span></div>` +
+            `<span>${E(what)}, ${E(n === 1 ? T('1 other in the queue for this game') : T('{n} others in the queue for this game', { n }))}</span></div>` +
             fc.ui.btn('Cancel', { kind: 'sec', size: 'sm', act: 'mm-cancel' }) + '</div>' + stuckHtml(q);
     }
     const why = blocker(ctx);
@@ -560,7 +560,7 @@ function modalBody(x) {
     return `<div class="fcmmFound">${fc.ui.avatar(name, { size: 72, status: 'auto' })}` +
         `<div class="fcmmVs"><b>${fc.ui.flag(lc((u.country && u.country.iso_code) || ''))}${E(name)}</b>` +
         `<span>${rk ? fc.ui.tag(rk) + ' ' : ''}${conn ? fc.fmt.connHtml({ ping: u.ping, wlan: u.wlan, proxy: u.proxy }) : ''}</span>` +
-        `<span>${E(x.mode === 'ranked' ? T('Ranked FT{n}', { n: x.ft }) : T('Casual'))} · ${E(shortName(c ? c.name : ''))}</span>` +
+        `<span>${E(x.mode === 'ranked' ? T('Ranked FT{n}', { n: x.ft }) : T('Casual'))}, ${E(shortName(c ? c.name : ''))}</span>` +
         `<span>${r && r.w + r.l ? E(T('You vs them: {w}–{l}', { w: r.w, l: r.l })) : E(T('You haven’t played them yet'))}</span></div>` +
         `<div class="fcmmTimer">${fc.ui.ring(frac, { size: 54, stroke: 5, color: x.meReady ? 'var(--fc-success)' : 'var(--fc-accent)', label: x.stage === 'found' ? String(Math.ceil(left / 1000)) : '✓' })}</div></div>` +
         `<div class="fcmmState${x.meReady ? ' ok' : ''}">${E(state)}</div>`;
@@ -660,7 +660,7 @@ function start(f) {
             const { name } = opponent(x);
             if (cfg.alert) {
                 fc.sound.play('chime');
-                fc.ui.attention(T('Match found'), { body: T('vs {name} · accept in Fightcade', { name }), tag: 'fcmm' });
+                fc.ui.attention(T('Match found'), { body: T('vs {name}. Accept in Fightcade', { name }), tag: 'fcmm' });
             }
         },
         update: () => paintModal(),

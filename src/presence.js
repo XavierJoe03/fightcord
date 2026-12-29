@@ -614,7 +614,7 @@ function bannerFor(name) {
 }
 function badgesHtml(p, mine) {
     if (!p || !(p.bd || []).length) return '';
-    const tip = mine ? '' : ' · ' + T('from their Fightcord');
+    const tip = mine ? '' : ', ' + T('from their Fightcord');
     return `<div class="fcBadges">${p.bd.map(id => `<span class="fcBadge ${BADGES[id].kind}" title="${E(T(BADGES[id].label) + tip)}">${fc.ui.ic(BADGES[id].icon, BADGES[id].kind === 'sets' ? '' : 'fill')}<span>${E(T(BADGES[id].label))}</span></span>`).join('')}</div>`;
 }
 // their first week with Fightcord: 1..7, else 0 (from their "I'm new", not their profile: older
@@ -629,7 +629,7 @@ function newDayOf(name) {
 const devHtml = (name) => (isDev(name) ? `<span class="fcBadge dev" title="${E(T('Makes Fightcord'))}">${fc.ui.ic('bolt', 'fill')}<span>${E(T('Fightcord developer'))}</span></span>` : '');
 function newbieHtml(name) {
     if (!newDayOf(name)) return '';
-    const tip = T('New to Fightcord') + (fc.app.isMe(name) ? '' : ' · ' + T('from their Fightcord'));
+    const tip = T('New to Fightcord') + (fc.app.isMe(name) ? '' : ', ' + T('from their Fightcord'));
     return `<span class="fcBadge new" title="${E(tip)}">${fc.ui.ic('rocket', 'fill')}<span>${E(T('New to Fightcord'))}</span></span>`;
 }
 // the status line, About me and badges for a card (opts.about / opts.status: false leaves them
@@ -689,13 +689,13 @@ function mark(name, big) {
     if (!i && !dev) return '';
     // (Dev takes the F's place: two marks would squeeze the name in the member list)
     if (dev) return `<span class="fcPres dev${big ? ' big' : ''}" title="${E(T('Makes Fightcord'))}"><b>${E(T('Dev'))}</b>${i && i.voice ? fc.ui.ic('mic') : ''}</span>`;
-    const tip = i.voice ? T('Uses Fightcord · voice chat on') : T('Uses Fightcord');
+    const tip = i.voice ? T('Uses Fightcord, voice chat on') : T('Uses Fightcord');
     return `<span class="fcPres${i.voice ? ' v' : ''}${big ? ' big' : ''}" title="${E(tip)}"><b>F</b>${i.voice ? fc.ui.ic('mic') : ''}</span>`;
 }
 function line(name) {
     const i = info(name);
     if (!i) return '';
-    return `<div class="fcPresLine">${mark(name)}<span>${E(i.voice ? T('Uses Fightcord · voice chat on') : T('Uses Fightcord'))}</span></div>`;
+    return `<div class="fcPresLine">${mark(name)}<span>${E(i.voice ? T('Uses Fightcord, voice chat on') : T('Uses Fightcord'))}</span></div>`;
 }
 
 const CSS = `
@@ -705,7 +705,7 @@ const CSS = `
 .fcPres > b + .fc-ic { margin-left: 2px; }
 .fcPres .fc-ic { width: 10px; height: 11px; stroke-width: 3; }
 .fcPres.v { background: var(--fc-success); }
-.fcPres.big { height: 18px; padding: 0 5px; font-size: var(--fc-fs-sm); border-radius: 5px; }
+.fcPres.big { height: 18px; padding: 0 5px; font-size: var(--fc-fs-sm); border-radius: 6px; }
 .fcPres.big .fc-ic { width: 12px; height: 13px; }
 .fcPres.dev { background: var(--fc-s4); color: var(--fc-head); box-shadow: inset 0 0 0 1px var(--fc-accent); }
 /* streamer mode blurs names: the mark would still say whose it is */
@@ -719,7 +719,7 @@ html.fc-st-names .fcPres.dev, html.fc-st-names .fcBadge.dev { display: none; }
 .fcProfA { margin-top: 8px; font: var(--fc-fs-ui)/1.45 var(--fc-font); color: var(--fc-text); word-wrap: break-word; }
 .fcProfA > b { display: block; margin-bottom: 2px; font: 600 var(--fc-fs-ui)/16px var(--fc-font); color: var(--fc-head); }
 .fcBadges { display: flex; flex-wrap: wrap; margin: 8px -4px 0 0; }
-.fcBadge { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; margin: 0 4px 4px 0; border-radius: 10px; background: var(--fc-s2);
+.fcBadge { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; margin: 0 4px 4px 0; border-radius: var(--fc-pill); background: var(--fc-s2);
     font: 600 var(--fc-fs-xs)/20px var(--fc-font); color: var(--fc-text); cursor: default; }
 .fcBadge .fc-ic { width: 12px; height: 12px; margin-right: 4px; }
 .fcBadge.sets .fc-ic { color: var(--fc-accent); }

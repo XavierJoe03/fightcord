@@ -63,6 +63,28 @@ const SECTION_HINTS = {
     music: N_('Background music and sounds'), rpc: N_('What Discord shows while you play'), goals: N_('What you’re working on, and how it’s going'),
     voice: N_('Talking with your opponent'), lobbies: N_('Your private lobbies and direct messages'), streamer: N_('Hiding names and an overlay for OBS')
 };
+// 4.8: a long page in parts (a block says which with tab: '...'; without it, it's in the first)
+const PANE_TABS = { appearance: [['look', N_('Look')], ['layout', N_('Layout')], ['game', N_('In the game')]] };
+const paneTab = {};                      // the one you had open, until Fightcade closes
+const tabOf = (sec, b) => (b && b.tab) || PANE_TABS[sec][0][0];
+function applyTabs(pane, sec) {
+    const all = PANE_TABS[sec];
+    if (!all || !pane) return;
+    const list = fc.settings.blocks(sec), tabs = all.filter(([t]) => list.some(b => tabOf(sec, b) === t));
+    if (!tabs.some(([t]) => t === paneTab[sec])) paneTab[sec] = tabs.length ? tabs[0][0] : '';
+    list.forEach(b => {
+        const el = pane.querySelector(':scope > [data-fc-block="' + b.id + '"]');
+        if (el) el.classList.toggle('fcordTabOff', tabOf(sec, b) !== paneTab[sec]);
+    });
+    let bar = pane.querySelector(':scope > .fcordTabs');
+    if (tabs.length < 2) { if (bar) bar.remove(); return; }
+    if (!bar) {
+        bar = document.createElement('div');
+        bar.className = 'fcordTabs';
+        pane.querySelector('.fcordHead').insertAdjacentElement('afterend', bar);
+    }
+    fc.ui.setHtml(bar, fc.ui.tabs(tabs, paneTab[sec]));
+}
 const is4 = () => { const l3 = fc.modules.get('layout3'); return !!(l3 && l3.is4 && l3.is4()); };
 
 // 4.0: the features list in groups (by file; anything not listed is an App one)
@@ -100,7 +122,7 @@ const PROFILES = {
     lite: { label: 'Lite', icon: 'bolt', desc: 'Fightcord’s look and the essentials. Lightest on your PC.',
         off: ['backgrounds.js', 'music.js', 'feed.js', 'inbox.js', 'context-menu.js', 'hover-cards.js', 'profile-card.js', 'channel-banner.js', 'challenge-filters.js', 'translate.js', 'fontstyle.js', 'snapshot.js'] },
     full: { label: 'Full', icon: 'star', desc: 'Everything Fightcord has.', off: ['snapshot.js'] },
-    competitive: { label: 'Competitive', icon: 'target', desc: 'Scouting, filters, stats and match screens — no music or moving background.',
+    competitive: { label: 'Competitive', icon: 'target', desc: 'Scouting, filters, stats and match screens. No music or moving background.',
         off: ['backgrounds.js', 'music.js', 'fontstyle.js', 'snapshot.js'] }
 };
 
@@ -268,7 +290,7 @@ function paneHtml(id) {
                 const here = PLUGINS.filter(([f]) => fs.existsSync(path.join(DIR, f)));
                 const row = ([f, label]) => {
                     const mod = fc.modules.list().find(x => x.file === f);
-                    const why = mod && mod.state === 'failed' ? ' — ' + T('couldn’t start: {error}', { error: (mod.error || '').split('\n')[0] }) : '';
+                    const why = mod && mod.state === 'failed' ? ': ' + T('couldn’t start: {error}', { error: (mod.error || '').split('\n')[0] }) : '';
                     return toggle(ET(label) + (why ? ' <em class="bad">' + E(why) + '</em>' : ''), '', !off.has(f), `data-plugin="${E(f)}" title="${E(f)}"`);
                 };
                 // (4.0: in groups; 3.0 and Classic keep the one list)
@@ -286,12 +308,12 @@ function paneHtml(id) {
             ${toggle(ET('Show opponent names'), '"vs KenjiRival"', c.showNames, 'data-rpc="showNames"')}
             ${toggle(ET('Show characters'), ET('"Akuma vs Yang", from the emulator (most games)'), c.showCharacters, 'data-rpc="showCharacters"')}
             ${toggle(ET('Tonight’s record'), ET('"· 7–3 tonight" from the session tracker'), c.showSession, 'data-rpc="showSession"')}
-            ${toggle(ET('Debug log'), ET('Writes discord-rpc-debug.log — leave off unless something is wrong'), c.debug, 'data-rpc="debug"')}</div>`;
+            ${toggle(ET('Debug log'), ET('Writes discord-rpc-debug.log. Leave off unless something is wrong'), c.debug, 'data-rpc="debug"')}</div>`;
     }
     if (id === 'updates') {
         const L = state.latest;
         return `<h2>${ET('Updates')}</h2>
-            ${hero(E(state.ready ? T('Fightcord {version} is installed — restart Fightcade to finish', { version: state.ready }) : state.status || (state.lastCheck ? T('Checked {when}', { when: new Date(state.lastCheck).toLocaleString(fc.t.locale()) }) : T('Not checked yet'))))}
+            ${hero(E(state.ready ? T('Fightcord {version} is installed. Restart Fightcade to finish', { version: state.ready }) : state.status || (state.lastCheck ? T('Checked {when}', { when: new Date(state.lastCheck).toLocaleString(fc.t.locale()) }) : T('Not checked yet'))))}
             <div class="fcordBtns">${fc.ui.btn('Check for updates', { icon: 'refresh', act: 'check' })}
                 ${L && newer(L.version, version()) && !state.ready ? fc.ui.btn(T('Install {version}', { version: L.version }), { kind: 'success', icon: 'download', act: 'install' }) : ''}
                 ${state.ready ? fc.ui.btn('Restart Fightcade', { kind: 'sec', icon: 'refresh', act: 'restart' }) : ''}</div>
@@ -352,13 +374,13 @@ function diagnosticsHtml() {
         ${d.safeMode ? '<div class="fc-note">' + ET('Safe mode: only the settings are running. Restart Fightcade to start normally.') + '</div>' : ''}
         <h3>${ET('Modules')}</h3>
         <div class="fcordMods">${mods.map(m => `<div class="fcordMod ${m.state}"><i></i><b>${ET(m.name || m.id)}</b>` +
-            `<span>${ET(m.state)}${m.legacy ? ' · ' + ET('old-style plugin') : ''}${m.error ? ' — ' + E(m.error.split('\n')[0]) : ''}</span></div>`).join('')}</div>
+            `<span>${ET(m.state)}${m.legacy ? ', ' + ET('old-style plugin') : ''}${m.error ? ': ' + E(m.error.split('\n')[0]) : ''}</span></div>`).join('')}</div>
         <h3>Fightcade</h3>
         <div class="fc-note">${missing.length ? ET('Not found (a Fightcade update may have changed these): {list}', { list: missing.join(', ') }) : ET('Everything Fightcord hooks into is where it should be.')}</div>
         <h3>${ET('Recent problems')}</h3>
-        <pre class="fcordLog">${E(d.errors.length ? d.errors.map(e => new Date(e.at).toLocaleTimeString() + ' ' + e.level + ' [' + e.scope + '] ' + e.text.split('\n')[0]).join('\n') : T('None — all quiet.'))}</pre>
+        <pre class="fcordLog">${E(d.errors.length ? d.errors.map(e => new Date(e.at).toLocaleTimeString() + ' ' + e.level + ' [' + e.scope + '] ' + e.text.split('\n')[0]).join('\n') : T('None. All quiet.'))}</pre>
         <div class="fcordBtns">${fc.ui.btn('Copy debug info', { icon: 'copy', act: 'copydiag' })}${fc.ui.btn('Open Fightcord folder', { kind: 'sec', act: 'folder' })}<span class="fcordNote" data-note="diag"></span></div>
-        <div class="fc-set">${toggle(ET('Debug log'), ET('Writes fightcord-debug.log next to the plugins — for bug reports'), !!cfg.debugLog, 'data-core="debugLog"')}
+        <div class="fc-set">${toggle(ET('Debug log'), ET('Writes fightcord-debug.log next to the plugins, for bug reports'), !!cfg.debugLog, 'data-core="debugLog"')}
         ${toggle(ET('Safe mode on the next start'), ET('Only the settings run (you can also hold Shift while Fightcade starts)'), manifest().safeMode === true, 'data-man="safeMode"')}</div>`;
 }
 
@@ -443,6 +465,7 @@ function show(sec) {
             let em = p.querySelector(':scope > .fc-empty');
             if (empty && !em) p.insertAdjacentHTML('beforeend', fc.ui.empty({ icon: 'gear', title: 'Nothing to set here', sub: 'The modules for this section are switched off (My Fightcord → Modules).' }));
             else if (!empty && em) em.remove();
+            applyTabs(p, current);
         }
     });
     m.querySelector('.fcordContent').scrollTop = 0;
@@ -538,6 +561,9 @@ function onSearchKey(e) {
 }
 
 function goToHit(h) {
+    const box = PANE_TABS[h.s.id] && h.el.closest('.fcBlock');
+    const b = box && fc.settings.blocks(h.s.id).find(x => x.id === box.getAttribute('data-fc-block'));
+    if (b) paneTab[h.s.id] = tabOf(h.s.id, b);
     show(h.s.id);
     setTimeout(() => {
         if (!h.el.isConnected) return;
@@ -567,6 +593,8 @@ function onModalClick(e) {
     if (e.target.closest('.fcordClose')) { close(); return; }
     const item = e.target.closest('.fcordNav .item');
     if (item) { show(item.dataset.sec); return; }
+    const tab = e.target.closest('.fcordTabs [data-tab]');
+    if (tab) { paneTab[current] = tab.dataset.tab; applyTabs(tab.closest('.fcordPane'), current); return; }
     const hit = e.target.closest('[data-hit]');
     if (hit) { const res = document.querySelector('#fcordModal .fcordResults'); goToHit(res.__hits[+hit.dataset.hit]); return; }
     const go = e.target.closest('[data-go]');
@@ -589,7 +617,7 @@ function onModalClick(e) {
     else if (act === 'setup-use') useSetup();
     else if (act === 'reset-field') { fc.settings.resetField(a.dataset.block, a.dataset.key); show('changed'); }
     else if (act === 'restore') document.querySelector('#fcordModal .fcordRestoreFile').click();
-    else if (act === 'copydiag') note('diag', T(fc.ui.copy(fc.diagText()) ? 'Copied — paste it in a bug report.' : 'Couldn’t copy.'));
+    else if (act === 'copydiag') note('diag', T(fc.ui.copy(fc.diagText()) ? 'Copied. Paste it in a bug report.' : 'Couldn’t copy.'));
 }
 
 function onModalChange(e) {
@@ -631,7 +659,7 @@ function setProfile(k) {
     const p = PROFILES[k];
     if (!p || !applyProfile(k)) return;
     show('home');
-    note('restart', T('{name} profile set — restart Fightcade to apply.', { name: T(p.label) }));
+    note('restart', T('{name} profile set. Restart Fightcade to apply.', { name: T(p.label) }));
 }
 
 function refreshProfiles() {
@@ -708,8 +736,8 @@ function openExternal(target) {
 function restartFightcade(popup) {
     fc.emu.running(true).then((busyGame) => {
         if (busyGame === true) {
-            note('restart', T('A match is running — restart after it.'));
-            if (popup) fc.ui.toast(T('A match is running — restart after it.'), { icon: 'refresh', kind: 'warning' });
+            note('restart', T('A match is running. Restart after it.'));
+            if (popup) fc.ui.toast(T('A match is running. Restart after it.'), { icon: 'refresh', kind: 'warning' });
             return;
         }
         fc.config.flush();
@@ -857,7 +885,7 @@ async function checkUpdates(manual) {
     if (r.installed) {
         state.ready = r.version;
         queueLine('ready', r.version, r.latest && r.latest.notes);
-        state.status = T('Fightcord {version} is installed — restart Fightcade to finish.', { version: r.version });
+        state.status = T('Fightcord {version} is installed. Restart Fightcade to finish.', { version: r.version });
         fc.ui.toast(T('Fightcord {version} is ready', { version: r.version }), { icon: 'download', kind: 'success', ms: 20000,
             sub: T('Restart Fightcade to finish updating.'), actions: [{ label: T('Restart now'), kind: 'success', fn: () => restartFightcade(true) }, { label: T('What’s new'), fn: () => open('updates') }] });
     } else if (r.error) {
@@ -867,7 +895,7 @@ async function checkUpdates(manual) {
         state.status = T('Fightcord {version} is available.', { version: r.latest.version });
         queueLine('out', r.latest.version, r.latest.notes);
     } else if (!state.ready) {
-        state.status = r.latest ? T('Up to date.') : T('No release published yet — you have the newest Fightcord.');
+        state.status = r.latest ? T('Up to date.') : T('No release published yet. You have the newest Fightcord.');
     }
     busy = false;
     saveState();
@@ -890,7 +918,7 @@ function refreshUpdateButton() {
             b.addEventListener('click', (e) => { e.stopPropagation(); restartFightcade(true); });
             bar.insertBefore(b, bar.firstChild);
         }
-        const t = T('Fightcord {version} is ready — click to restart Fightcade and finish updating', { version: state.ready });
+        const t = T('Fightcord {version} is ready. Click to restart Fightcade and finish updating', { version: state.ready });
         if (b.title !== t) b.title = t;
     });
 }
@@ -975,7 +1003,7 @@ function soundsWire(el) {
         t.value = '';
         if (!f || !kind) return;
         if (!/\.(wav|mp3|ogg)$/i.test(f.name)) { msg(T('Pick a WAV, MP3 or OGG file.'), true); return; }
-        if (f.size > fc.sound.maxMb * 1024 * 1024) { msg(T('That clip is over {n} MB — pick a shorter one.', { n: fc.sound.maxMb }), true); return; }
+        if (f.size > fc.sound.maxMb * 1024 * 1024) { msg(T('That clip is over {n} MB. Pick a shorter one.', { n: fc.sound.maxMb }), true); return; }
         const rd = new FileReader();
         rd.onload = () => {
             const err = fc.sound.setCustom(kind, f.name, Buffer.from(rd.result));
@@ -1070,7 +1098,7 @@ html.l3-tb #fcordModal { top: 32px; }
     box-shadow: inset 0 0 0 1px var(--fc-divider); transition: color var(--fc-fast), background-color var(--fc-fast); }
 #fcordModal .fcordClose:hover { color: var(--fc-head); }
 #fcordModal .fcordClose:hover .fc-ic { background: var(--fc-s4); }
-#fcordModal .fcordClose small { margin-top: 4px; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; }
+#fcordModal .fcordClose small { margin-top: 4px; font-size: var(--fc-fs-xs); font-weight: 700; letter-spacing: .04em; }
 #fcordModal .fcordPane { display: none; }
 #fcordModal .fcordPane.on { display: block; animation: fcIn var(--fc-fast) ease both; }
 #fcordModal .fcordPane > .fcBlock { margin: 0 0 16px; padding: 16px 18px; border-radius: var(--fc-r3); background: var(--fc-s2); box-shadow: var(--fc-elev-1); }
@@ -1135,7 +1163,7 @@ html.l3-tb #fcordModal { top: 32px; }
 #fcordModal .fcordHit { display: flex; align-items: center; padding: 10px 12px; margin-bottom: 4px; border-radius: var(--fc-r2); cursor: pointer; background: var(--fc-s2); }
 #fcordModal .fcordHit:hover { background: var(--fc-s4); }
 #fcordModal .fcordHit .fc-ic { width: 16px; height: 16px; margin-right: 10px; color: var(--fc-muted); }
-#fcordModal .fcordHit .where { flex: none; width: 180px; font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--fc-muted); }
+#fcordModal .fcordHit .where { flex: none; width: 180px; font-size: 12px; font-weight: 700; color: var(--fc-muted); }
 #fcordModal .fcordHit .what { flex: 1; min-width: 0; font-size: 14px; color: var(--fc-head); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #fcordModal .fcordFlash { animation: fcordFlash 1.4s ease; border-radius: var(--fc-r1); }
 @keyframes fcordFlash { 0%, 40% { background: var(--fc-accent-soft); box-shadow: 0 0 0 4px var(--fc-accent-soft); } 100% { background: transparent; box-shadow: none; } }
@@ -1157,7 +1185,7 @@ html.l4 #fcordModal .fcordHero .logo { border-radius: 4px; background: var(--fc-
 html.l4 #fcordModal .fcordHero b { font: 400 24px/1.1 var(--l4-display); letter-spacing: .02em; }
 html.l4 #fcordModal .fcordProfile { border-radius: 4px; }
 html.l4 #fcordModal .fcordProfile.on { background: var(--fc-s4); box-shadow: inset 0 0 0 2px var(--fc-accent); }
-html.l4 #fcordModal .fcordPane > .fcBlock, html.l4 #fcordModal .fcordHead > .fc-set, html.l4 #fcordModal .fcordCount .fc-tile { border-radius: 5px; box-shadow: inset 0 0 0 1px var(--fc-divider); }
+html.l4 #fcordModal .fcordPane > .fcBlock, html.l4 #fcordModal .fcordHead > .fc-set, html.l4 #fcordModal .fcordCount .fc-tile { border-radius: 6px; box-shadow: inset 0 0 0 1px var(--fc-divider); }
 html.l4 #fcordModal .fcordClose .fc-ic { border-radius: 4px; }
 /* the hero and the player count in one row; section hints; feature groups; the search's chosen row */
 html.l4 #fcordModal .fcordTop { display: flex; align-items: stretch; margin-bottom: 18px; }
@@ -1165,6 +1193,8 @@ html.l4 #fcordModal .fcordTop > .fcordHero { flex: 1 1 0; min-width: 0; margin: 
 html.l4 #fcordModal .fcordTop > .fcordCount { flex: 1.4 1 0; min-width: 0; margin: 0 0 0 12px; }
 html.l4 #fcordModal .fcordTop > .fcordCount .fchcTiles { height: 100%; }
 html.l4 #fcordModal .fcordTop > .fcordCount .fchcNote { display: none; }
+#fcordModal .fcordTabs { margin: 0 0 16px; }
+#fcordModal .fcBlock.fcordTabOff { display: none !important; }
 html.l4 #fcordModal h2 { margin-bottom: 6px; }
 html.l4 #fcordModal .fcordSub { display: flex; flex-wrap: wrap; align-items: center; margin: 0 0 20px; font-size: var(--fc-fs-md); color: var(--fc-muted); }
 html.l4 #fcordModal .fcordSub > span { margin-right: 14px; }
@@ -1175,7 +1205,7 @@ html.l4 #fcordModal h3::before { content: ''; position: absolute; left: 0; top: 
 html.l4 #fcordModal h3 small { font-family: var(--fc-font); letter-spacing: 0; }
 html.l4 #fcordModal .fcordGrp { margin: 16px 0 6px; font: 700 14px/1.2 var(--fc-font); letter-spacing: .01em; color: var(--fc-muted); }
 html.l4 #fcordModal .fcordSide .sec { font: 700 13px/1.2 var(--fc-font); letter-spacing: .01em; text-transform: none; }
-html.l4 #fcordModal .fc-set-title { font-family: var(--l4-display); font-weight: 400; font-size: 17px; letter-spacing: .03em; }
+html.l4 #fcordModal .fc-set-title { font-family: var(--l4-display); font-weight: 400; font-size: var(--fc-fs-h3); letter-spacing: .03em; }
 html.l4 #fcordModal .fcordHit { border-radius: 3px; }
 html.l4 #fcordModal .fcordHit.sel { background: var(--fc-s4); box-shadow: inset 3px 0 0 var(--fc-accent); }
 html.l4 #fcordModal .fcordPane > .fcBlock { padding-top: 14px; }
@@ -1239,7 +1269,7 @@ function start(f) {
     });
     fc.cmd('fightcord', 'Open the Fightcord settings', () => open());
     fc.cmd('help', 'Fightcord: every chat command', () => {
-        fc.ui.toast('Fightcord commands', { icon: 'info', ms: 15000, sub: fc.cmd.list().map(c => '/' + c.name + (c.args ? ' ' + c.args : '')).join(' · ') });
+        fc.ui.toast('Fightcord commands', { icon: 'info', ms: 15000, sub: fc.cmd.list().map(c => '/' + c.name + (c.args ? ' ' + c.args : '')).join(', ') });
     });
     fc.watch(decorateFcSettings, { selector: '.settingsWrapper' });
     fc.watch(refreshUpdateButton, { selector: '.mainToolbar' });

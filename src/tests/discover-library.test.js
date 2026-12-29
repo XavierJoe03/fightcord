@@ -131,3 +131,24 @@ test('a list that never came is asked for again, twice, then it says so', () => 
     D.takeList(R, 9000, none, page('fighters', [], { fetching: true }));
     assert.deepEqual([R.failed, R.tries], [false, 0]);
 });
+
+test('layout: details under a long row, beside a short one on a wide page, never beside a list', () => {
+    const long = L.layout(1072, 610, 30, false), short = L.layout(1552, 790, 2, false);
+    assert.equal(long.side, false);
+    assert.equal(short.side, true);
+    assert.equal(L.layout(1552, 790, 2, false, true).side, false);
+    assert.ok(short.h > L.layout(1552, 790, 30, false).h);
+    // the row and the text beside it both fit
+    assert.ok(short.x + 440 <= 1552);
+    // under: the case, its floor and the details share the height
+    assert.ok(long.h + long.floor + long.foot <= 610);
+    // a tiny window still gives a case
+    assert.equal(L.layout(500, 200, 5, false).h, 150);
+});
+
+test('titles on the cases behind: readable or left off', () => {
+    assert.equal(L.titled(1, .6), true);
+    assert.equal(L.titled(3, 1.1), true);
+    assert.equal(L.titled(3, .9), false);
+    assert.equal(L.titled(4, 3), false);      // (it's overlapped)
+});

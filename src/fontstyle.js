@@ -382,7 +382,7 @@ function isChatInput(el) {
 
 function toast(msg) {
     const lines = String(msg).split('\n').filter(Boolean);
-    fc.ui.toast(lines[0], { icon: 'edit', sub: lines.slice(1).join(' · '), ms: 5000 });
+    fc.ui.toast(lines[0], { icon: 'edit', sub: lines.slice(1).join(', '), ms: 5000 });
 }
 
 function styleList() {
@@ -415,7 +415,7 @@ function setStyle(key, why) {
 
 function cycleFavorite() {
     const favs = (config.favorites || []).filter(k => STYLES[k]);
-    if (!favs.length) { toast(T('No favorites set — star some styles in the picker')); return; }
+    if (!favs.length) { toast(T('No favorites set. Star some styles in the picker')); return; }
     const next = favs[(favs.indexOf(config.style) + 1) % favs.length];
     setStyle(next, fc.t('Favorite'));
 }
@@ -613,7 +613,7 @@ function renderBlock(el) {
         ${sw('inlineMarkup', 'Inline markup', '*bold* _italic_ ~strike~ `mono` __underline__')}
         ${sw('plainMentions', 'Plain @mentions', 'Never style player names, so pings still reach them')}
         ${sw('readableChat', 'Readable chat', 'Un-style other people’s text (hover shows the original)')}
-        <div class="fc-note">${E(T('Aa button by the chat box · Ctrl+Shift+F cycles favorites · Ctrl+Shift+X toggles · /font and /mac in chat'))}</div>`;
+        <div class="fc-note">${E(T('Aa button by the chat box, Ctrl+Shift+F cycles favorites, Ctrl+Shift+X toggles, /font and /mac in chat'))}</div>`;
     const pv = el.querySelector('.fsPreview');
     if (pv) pv.textContent = decorate(applyStyle(T('Good game! gg 123'), config.style));
 }

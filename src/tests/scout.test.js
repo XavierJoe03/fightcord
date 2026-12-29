@@ -37,14 +37,14 @@ test('nothing came: rank, odds and your own record still show, with one line and
     assert.deepEqual([d.h2h.w, d.h2h.l, +d.h2h.last], [2, 1, 3000]);
     const html = scout.sectionsHtml('Them', d);
     assert.match(html, /Vs you=2–1/);
-    assert.match(html, /Form=—\|;?/);
+    assert.match(html, /Form=–\|;?/);
     assert.doesNotMatch(html, /No recent sets|timed out/);
     assert.match(html, /didn’t answer.*\[Try again:scout-retry\]/);
 });
 
 test('someone new and nothing came: it does not claim this is the first time', async () => {
     const html = scout.sectionsHtml('New', await scout.scoutData('New'));
-    assert.match(html, /Vs you=—/);
+    assert.match(html, /Vs you=–/);
     assert.doesNotMatch(html, /first time/);
 });
 

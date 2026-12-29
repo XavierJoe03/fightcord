@@ -129,14 +129,14 @@ function render() {
     const fl = wrap.querySelector('#fcInboxFriends');
     const fhtml = tab !== 'friends' ? '' : alerts.length ? alerts.map(a => `<div class="fcinF${a.at > friendsSeenAt ? ' fcin-new' : ''}" data-name="${E(a.name)}">
             ${fc.ui.avatar(a.name, { size: 36 })}<div class="tx"><div class="t">${E(a.title)}</div>
-            <div class="s">${E(a.sub || '')}${a.sub ? ' · ' : ''}${fc.fmt.ago(a.at)}</div></div>
+            <div class="s">${E(a.sub || '')}${a.sub ? ', ' : ''}${fc.fmt.ago(a.at)}</div></div>
             ${a.name ? fc.ui.btn('', { kind: 'sec', size: 'sm', icon: 'chart', act: 'h2h', title: 'Head-to-head' }) + fc.ui.btn('', { kind: 'sec', size: 'sm', icon: 'search', act: 'scout', title: 'Scout' }) : ''}</div>`).join('')
         : fc.ui.empty({ icon: 'users', title: 'No friend activity yet', sub: 'Add friends from a scout card or the Friends page.' });
     if (fl.__html !== fhtml) { fl.__html = fhtml; fl.innerHTML = fhtml; }
     // an empty Mentions / Challenges tab says so
     const shown = tab === 'mentions' ? mentions : tab === 'challenges' ? challenges : -1;
     const em = wrap.querySelector('#fcInboxEmpty');
-    const etxt = shown === 0 ? T(tab === 'mentions' ? 'No mentions — nobody @’d you yet.' : 'No challenges right now.') : '';
+    const etxt = shown === 0 ? T(tab === 'mentions' ? 'No mentions. Nobody @’d you yet.' : 'No challenges right now.') : '';
     if (em.textContent !== etxt) em.textContent = etxt;
     em.classList.toggle('on', !!etxt);
 }

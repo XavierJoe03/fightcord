@@ -652,7 +652,7 @@ function start(f) {
     fc.on('match:end', () => setTimeout(() => sync(true), 8000));
     fc.on('ranks:changed', () => setTimeout(() => sync(true), 200));
     fc.settings.block({
-        id: 'emu-skin', section: 'appearance', title: 'Emulator overlay', hint: '— the bar with names and the score in your matches',
+        id: 'emu-skin', section: 'appearance', tab: 'game', title: 'Emulator overlay', hint: '— the bar with names and the score in your matches',
         store, order: 65,
         fields: [
             { key: 'enabled', type: 'switch', label: 'Fightcord style for the in-game bar', hint: 'Drawn in your theme colour. Fightcade’s rank badges and flags stay',

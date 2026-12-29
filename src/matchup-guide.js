@@ -977,7 +977,7 @@ const CSS = `
 .fc-mu-head > .fc-mu-face { margin-right: 10px; }
 .fc-mu-head b { display: block; color: var(--fc-head, #f2f3f5); font-size: 15px; }
 .fc-mu-head small { color: var(--fc-muted, #949ba4); font-size: 12px; }
-.fc-mu-sec small { display: block; margin-bottom: 3px; color: var(--fc-muted, #949ba4); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
+.fc-mu-sec small { display: block; margin-bottom: 3px; color: var(--fc-muted, #949ba4); font-size: 11px; font-weight: 700; }
 .fc-mu-sec ul { margin: 0; padding-left: 16px; list-style: disc outside; color: var(--fc-text, #dbdee1); font-size: 13px; line-height: 1.4; }
 .fc-mu-sec li + li { margin-top: 2px; }
 .fc-mu-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

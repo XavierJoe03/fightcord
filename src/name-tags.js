@@ -236,7 +236,7 @@ function start(f) {
     };
     const slider = (key, label, hint) => ({ key, type: 'slider', label, hint, min: LIMITS[key][0], max: LIMITS[key][1], unit: '%', live: keep, onChange: keep, show: (d) => d.enabled && !!d.rom });
     fc.settings.block({
-        id: 'name-tags', section: 'appearance', title: 'Names in the game picture', hint: '— each player’s name, flag and rank under the life bars in FBNeo games',
+        id: 'name-tags', section: 'appearance', tab: 'game', title: 'Names in the game picture', hint: '— each player’s name, flag and rank under the life bars in FBNeo games',
         store, order: 66,
         fields: SUPPORTED ? [
             { key: 'enabled', type: 'switch', label: 'Show names in the game picture', hint: 'Over the emulator’s picture while you play. Clicks go through to the game',

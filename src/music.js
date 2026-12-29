@@ -170,7 +170,7 @@ function tick() {
     const want = config.enabled && name && !(config.pauseInMatch && inMatch);
     const why = JSON.stringify({ want: !!want, enabled: config.enabled, track: name, inMatch });
     if (why !== lastWhy) { lastWhy = why; fc.log('decision', why); }
-    const reason = !config.enabled ? T('Off') : !name ? T('No track — add one below') : (config.pauseInMatch && inMatch) ? T('Paused — you’re in a match') : '';
+    const reason = !config.enabled ? T('Off') : !name ? T('No track. Add one below') : (config.pauseInMatch && inMatch) ? T('Paused: you’re in a match') : '';
     if (reason !== state.reason && !waitingForGesture) { state.reason = reason; fc.settings.refresh('music'); }
     if (!want) {
         if (audio && !audio.paused && target !== 0) fadeTo(0, () => { if (audio) audio.pause(); state.playing = false; fc.settings.refresh('music'); });
@@ -223,7 +223,7 @@ function listHtml() {
 function render(el) {
     const sw = (key, label, hint) => `<label class="fc-field"><span class="fc-field-text"><b>${E(T(label))}</b>${hint ? `<small>${E(T(hint))}</small>` : ''}</span>` +
         `<input type="checkbox" class="fc-switch-in" data-opt="${key}"${config[key] ? ' checked' : ''}><i class="fc-switch"></i></label>`;
-    el.innerHTML = `<div class="fc-set-title">${E(T('Background music'))} <small>${E(T('loops in the lobby · /music in chat'))}</small></div>
+    el.innerHTML = `<div class="fc-set-title">${E(T('Background music'))} <small>${E(T('loops in the lobby, /music in chat'))}</small></div>
         ${sw('enabled', N_('Play background music'))}
         ${sw('pauseInMatch', N_('Pause during matches'), N_('Fades back in after'))}
         <div class="fc-field"><span class="fc-field-text"><b>${E(T('Volume'))}</b></span>

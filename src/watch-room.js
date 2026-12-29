@@ -1039,6 +1039,8 @@ html.fc-still .fcrmLoad .bar i { animation: none; width: var(--p); }
 .fcrmMore { padding: 4px 8px; }
 .fcrmChat { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--fc-divider); }
 .fcrmCh { flex: none; display: flex; align-items: baseline; justify-content: space-between; padding: 12px 16px 8px; }
+html.l4 .fcrmCh b { position: relative; padding-left: 9px; }
+html.l4 .fcrmCh b::before { content: ''; position: absolute; left: 0; top: 3px; height: 14px; width: 3px; background: var(--fc-accent); transform: skewX(-12deg); }
 .fcrmCh b { color: var(--fc-head); font: 600 var(--fc-fs-chat)/1.3 var(--fc-font); }
 .fcrmCh small { color: var(--fc-muted); font: var(--fc-fs-ui)/1.3 var(--fc-font); }
 .fcrmLog { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 8px; }

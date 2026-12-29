@@ -476,7 +476,7 @@ function start(f) {
     fc.own(fc.ui.header.more({ id: 'switcher', label: N_('Quick switcher (Ctrl+K)'), icon: 'search', order: 5, fn: () => open() }));
     fc.own(fc.ui.header.more({ id: 'shortcuts', label: N_('Keyboard shortcuts'), icon: 'help', order: 96, fn: () => sheet() }));
     fc.settings.block({
-        id: 'switcher', section: 'appearance', title: 'Quick switcher & shortcuts', hint: '— Ctrl+K finds anything; Alt+↑ / ↓ moves between your games', store, order: 6,
+        id: 'switcher', section: 'appearance', tab: 'layout', title: 'Quick switcher & shortcuts', hint: '— Ctrl+K finds anything; Alt+↑ / ↓ moves between your games', store, order: 6,
         fields: [
             { key: 'enabled', type: 'switch', label: 'Keyboard shortcuts', hint: 'Ctrl+K, Ctrl+/, Alt+↑ / ↓, Ctrl+Shift+M and Ctrl+Shift+P' },
             { key: 'list', type: 'button', label: 'Every shortcut', button: 'Show the list', icon: 'help', onClick: () => sheet() },

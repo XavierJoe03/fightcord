@@ -148,7 +148,7 @@ function waitFor(test, ms) {
 const inGame = (name, ch) => { const u = fc.app.userInfo(name); return !!(u && u.channels.indexOf(ch) >= 0 && fc.app.channel(ch)); };
 
 const SAY = {
-    asked: [N_('{name} challenged you in Discord'), N_('{game} · press Accept there and Fightcade takes it from here')],
+    asked: [N_('{name} challenged you in Discord'), N_('{game}. Press Accept there and Fightcade takes it from here')],
     take: [N_('You accepted {name} in Discord'), N_('{game}: their challenge is on its way and gets accepted for you')],
     send: [N_('Challenging {name} from Discord'), N_('{game}: waiting for them in the channel')],
     declined: [N_('{name} declined in Discord'), ''],
@@ -270,7 +270,7 @@ function stateHtml() {
     }
     if (l && l.who) {
         const on = ws && ws.readyState === 1;
-        return `<div class="fc-note">${E(T('Linked to {name}', { name: l.who }))} · <span class="${on ? 'dlOn' : 'dlOff'}">${E(T(on ? 'connected' : 'not connected right now'))}</span></div>`;
+        return `<div class="fc-note">${E(T('Linked to {name}', { name: l.who }))}, <span class="${on ? 'dlOn' : 'dlOff'}">${E(T(on ? 'connected' : 'not connected right now'))}</span></div>`;
     }
     return `<div class="fc-note">${E(T('Not linked'))}</div>`;
 }
