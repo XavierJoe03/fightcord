@@ -306,7 +306,7 @@ const SCENES = [
         document.querySelectorAll('.fc-toast').forEach(t => t.remove());
         fightcord.modules.get('discover-library')._toShelf('fc0', 1);
         await sleep(900);` },
-    { name: 'discover-foryou', snap: BROWSE, view: 'home', wait: 9000, run: `
+    { name: 'discover-foryou', snap: BROWSE, view: 'home', q: 'art=fake', wait: 9000, run: `
         fightcord.modules.get('discover')._lib.config().look = 'cards';
         const F = fightcord, us = Object.keys(F.app.users()), fr = F.modules.get('friends');
         const free = us.filter(n => !F.app.playing(n) && !F.app.users()[n].away && !F.app.isMe(n));
@@ -314,9 +314,9 @@ const SCENES = [
         __sim.event('Saturday Showdown', 95); __sim.event('Blue Wolves #260', 60 * 26); __sim.event('SSEU #208', 60 * 50);
         F.modules.get('discover')._tick();
         await sleep(1500);
-        document.getElementById('fcdYours').scrollIntoView({ block: 'start' });
+        document.querySelector('.welcomeWrapper > .contentWrapper').scrollTop = 0;
         await sleep(500);` },
-    { name: 'login', snap: CHANNEL, q: 'login=1&known=1', wait: 6000, run: `await sleep(2500);` },
+    { name: 'login', snap: CHANNEL, q: 'login=1&known=1', wait: 6000, run: `await sleep(2500); { const w = document.createTreeWalker(document.body, 4); let n; while ((n = w.nextNode())) if (/harness/.test(n.data)) n.data = n.data.replace('harness', JSON.parse(_files['./fightcord.json']).version); }` },
     { name: 'scout', snap: CHANNEL, run: `
         // a B-ranked player near you (the harness API rates names 120-219 as B), on a normal connection
         const n = Object.keys(fightcord.app.users())[123];
@@ -388,7 +388,8 @@ const SCENES = [
         __sim.elo(null, 862, false);
         fm._list().forEach((c, i) => __sim.elo(c.name, [905, 831, 874, 948, 812, 889, 790, 856, 921, 843, 877, 802, 866, 899][i % 14], false));
         document.querySelector('.fcfmPill').click();
-        await sleep(1200);` },
+        await sleep(1200);
+        { const c = document.createElement('style'); c.textContent = '.fcfmTop.note, .fcmmStrip.note { display: none !important; }'; document.head.appendChild(c); } await sleep(300);          // (the demo has no Fightcord ID)` },
     // 3.12 matchmaking: the same believable channel as findmatch, then a Match found pop-up / the searching strip
     ...[['matchmaking', `fightcord.modules.get('matchmaking')._demo('HadoKid', { mode: 'ranked', ft: 3 }); await sleep(1400);`],
         ['mm-search', `const mmm = fightcord.modules.get('matchmaking'); const meU = fightcord.app.users()[fightcord.app.me()]; if (meU) meU.settings = Object.assign({}, meU.settings, { ranked: true }); mmm._queue('ranked', 3); ['a1', 'b2', 'c3'].forEach(h => mmm._mm.entries.set(h, { h, ch: mmm._mm.queue.ch, mode: 'ranked', ft: 3, at: Date.now() })); document.querySelector('.fcfmPill').click(); await sleep(1400);`],
@@ -435,7 +436,7 @@ const SCENES = [
         // made-up opponents with Fightcord (+ voice), an incoming challenge, a live voice pill
         const pr = fightcord.modules.get('presence'), vs = fightcord.config('voice');
         vs.data.enabled = true; vs.save();
-        const others = Object.keys(fightcord.app.users()).filter(n => !fightcord.app.isMe(n));
+        const others = Object.keys(fightcord.app.users()).filter(n => !fightcord.app.isMe(n) && !fightcord.app.playing(n));
         [0, 5, 9, 14, 17].forEach((i, j) => pr._heard(others[i], j % 2 === 0));
         __sim.elo(null, 1512, false); __sim.elo(others[0], 1546, false);           // a close set, not a 1% one
         await sleep(800);
@@ -672,7 +673,7 @@ const SCENES = [
         const ch = { id: fightcord.app.activeChannelId(), name: fightcord.app.activeChannel().name };
         [me, opp].forEach(n => { users[n].channelRank = Object.assign({}, users[n].channelRank, { [ch.name]: 4 }); }); Object.assign(users[opp], { ping: 38, wlan: false, proxy: false });
         __sim.elo(null, 1488, false); __sim.elo(opp, 1512, false);
-        window.__marks = {}; { const nt = fightcord.modules.get('notes'); if (nt) nt.isRagequitter = () => false; }
+        window.__marks = {}; { const nt = fightcord.modules.get('notes'); if (nt) nt.isRagequitter = () => false; } fightcord.config('scout').data.showQuits = false;
         const mark = (k, sel) => { const e = document.querySelector(sel); if (!e) return; const r = e.getBoundingClientRect(); window.__marks[k] = [r.left / innerWidth, r.top / innerHeight, r.width / innerWidth, r.height / innerHeight].map(v => +(v * 100).toFixed(2)); };
         await sleep(500);
         ${go}` })),
@@ -1064,6 +1065,9 @@ const SCENES = [
 
 // every scene: the made-up chat in view (scrolled to the bottom), no leftover toasts
 const PRELUDE = `
+    // a busy PC loads the modules late: a challenge shown before the match panel is there would never reach it
+    window.__late = !(window.fightcord && fightcord.modules.has('layout4'));
+    if (!/[?&]login=1/.test(location.search)) for (let i = 0; i < 100 && !(window.fightcord && fightcord.modules.has('layout4') && fightcord.modules.has('match-screens') && fightcord.modules.has('challenge-card')); i++) await sleep(200);
     window.__fcbgAlwaysOn = true;          // headless never has focus: keep the animated background drawing
     const w = fightcord.app.channelElement();
     if (w) w.querySelectorAll('.chatContent, .chatContent *').forEach(el => { if (el.scrollHeight > el.clientHeight + 20) el.scrollTop = el.scrollHeight; });
@@ -1080,6 +1084,8 @@ const SITE_POST = `
     {
         const own = (u) => !u || /^(data:|blob:)/.test(u) || u.indexOf(location.origin) === 0 || /^https?:\\/\\/localhost/.test(u) || /gravatar\\.com\\/avatar\\/[0-9a-f]{32}.*f=y/.test(u);
         window.__bare();
+        // avatars drawn before SITE_PRE: the same made-up one as everywhere else
+        await Promise.all([...document.querySelectorAll('img')].map(e => { const m = /gravatar\\.com\\/avatar\\/([0-9a-f]{32})/.exec(e.src || ''); if (!m || /f=y/.test(e.src)) return 0; e.src = 'https://www.gravatar.com/avatar/' + m[1] + '?s=80&d=retro&f=y'; return e.decode().catch(() => 0); })); await sleep(500);
         const CARDS = [['GG', '#f6b42c', '#14161d'], ['one more?', '#5865f2', '#fff'], ['PARRY', '#e0435c', '#fff'], ['clutch', '#23a55a', '#fff'], ['nice try', '#e9e4d8', '#14161d'], ['go next', '#2b3350', '#fff']];
         let n = 0;
         await document.fonts.load("40px Anton").catch(() => 0);
