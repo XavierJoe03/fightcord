@@ -1,6 +1,6 @@
 # Fightcord
 
-[Sitio web](https://fightcord.pages.dev/es/) · [English](README.md) · [Português (Brasil)](README.pt-BR.md) · **Español**
+[Sitio web](https://fightcord.pages.dev/es/) · [Wiki (en inglés)](https://github.com/XavierJoe03/fightcord/wiki) · [English](README.md) · [Português (Brasil)](README.pt-BR.md) · **Español**
 
 **Fightcade, pero se ve y funciona como Discord**, más un montón de herramientas para jugadores
 competitivos. Un instalador, ninguna otra descarga, todo funciona dentro de la app de Fightcade en
